@@ -71,6 +71,8 @@ __xdata uint16_t short_parsed;
 #define POSTBODY_CMD	1
 #define POSTBODY_LOGIN	2
 #define POSTBODY_TIMEOUT (5 * SYS_TICK_HZ)
+/* uIP has exactly one connection slot: reclaim it from a peer that connects and then says nothing */
+#define CONN_IDLE_POLLS 100
 __xdata uint8_t postbody_endpoint;
 static __xdata struct timer postbody_timer;
 
@@ -78,6 +80,7 @@ __xdata char passwd[21];
 // Up to four logins at once, see sessions.c
 __xdata uint8_t authenticated;
 __xdata uint32_t now;
+__xdata uint8_t conn_idle_polls;
 
 #define TSTATE_NONE		0
 #define TSTATE_TX		1
@@ -425,6 +428,96 @@ __xdata struct {
  * Input: upload_settings, set by the caller
  * Returns 1: More data to read, 0: Upload complete, all parts reads
  */
+/* ------------------------------------------------------------------------
+ * Optional theme store.
+ *
+ * The firmware image (0x00000 - 0x7FFFF) and the upload staging area
+ * (0x80000 - 0xFFFFF) keep their sizes.  A theme is a plain CSS file kept in
+ * the flash above both: an 8 byte header page at 0x100000, the CSS bytes from
+ * 0x101000 on.  Nothing below 0x100000 is ever touched, so a theme upload can
+ * never damage the running firmware or the staging area.
+ *
+ * Internal RAM is exhausted on this target, so these helpers keep every
+ * intermediate in __xdata instead of a local variable.
+ * ------------------------------------------------------------------------ */
+#define THEME_HDR_ADDR		0x100000ul
+#define THEME_DATA_ADDR		0x101000ul
+#define THEME_MAX_LEN		0x0c000u	/* 48 KB of CSS */
+#define THEME_MIN_FLASH		0x200000ul	/* the header page must exist */
+
+__xdata uint8_t theme_upload;
+__xdata uint16_t theme_crc_expected;
+__xdata uint8_t theme_hdr[8];
+__xdata uint16_t theme_total;
+__xdata uint16_t theme_done;
+__xdata uint8_t * __xdata post_query;
+
+static void theme_read_hdr(void)
+{
+	flash_region.addr = THEME_HDR_ADDR;
+	flash_region.len = 8;
+	flash_read_bulk(theme_hdr);
+}
+
+/* Header layout: 'T' 'H' 'M' '1', length lo/hi, crc16 lo/hi.  An erased sector
+ * reads back as 0xff, so the magic alone tells "no theme".  A file shorter
+ * than 32 bytes counts as "no theme" as well, which is how one is removed. */
+static uint8_t theme_present(void)
+{
+	if (flash_size < THEME_MIN_FLASH)
+		return 0;
+	theme_read_hdr();
+	if (theme_hdr[0] != 'T' || theme_hdr[1] != 'H' || theme_hdr[2] != 'M' || theme_hdr[3] != '1')
+		return 0;
+	return (theme_hdr[4] | ((uint16_t)theme_hdr[5] << 8)) >= 32 &&
+	       (theme_hdr[4] | ((uint16_t)theme_hdr[5] << 8)) <= THEME_MAX_LEN;
+}
+
+/* Bodies at or above this size have been seen to wedge the parser while the
+ * client is still streaming, leaving the switch unreachable until a power
+ * cycle. Refuse them before a single byte reaches the staging area. */
+#define THEME_SAFE_LEN	4608u
+
+/* Move the just-received bytes from the staging area to the theme area.  The
+ * last partial page is padded; the header length is what is served. */
+static void theme_store(void)
+{
+	theme_total = (uint16_t)(uptr - FIRMWARE_UPLOAD_START);
+	theme_done = 0;
+	print_string("Storing theme.\n");
+	while (theme_done < theme_total) {
+		if ((THEME_DATA_ADDR + theme_done) % FLASH_SECTOR_SIZE == 0) {
+			flash_region.addr = THEME_DATA_ADDR + theme_done;
+			flash_sector_erase();
+		}
+		flash_region.addr = FIRMWARE_UPLOAD_START + theme_done;
+		flash_region.len = FLASH_PAGE_SIZE;
+		flash_read_bulk(flash_buf);
+		flash_region.addr = THEME_DATA_ADDR + theme_done;
+		flash_region.len = FLASH_PAGE_SIZE;
+		flash_write_bytes(flash_buf);
+		theme_done += FLASH_PAGE_SIZE;
+	}
+
+	flash_region.addr = THEME_HDR_ADDR;
+	flash_sector_erase();
+	flash_buf[0] = 'T';
+	flash_buf[1] = 'H';
+	flash_buf[2] = 'M';
+	flash_buf[3] = '1';
+	flash_buf[4] = theme_total & 0xff;
+	flash_buf[5] = theme_total >> 8;
+	flash_buf[6] = theme_crc_expected & 0xff;
+	flash_buf[7] = theme_crc_expected >> 8;
+	flash_region.addr = THEME_HDR_ADDR;
+	flash_region.len = 8;
+	flash_write_bytes(flash_buf);
+
+	slen = strtox(outbuf, "HTTP/1.1 200 OK\r\nContent-Length: 17\r\n"
+		"Content-Type: text/plain\r\n\r\n"
+		"OK: theme stored\n");
+}
+
 uint8_t stream_upload(void)
 {
 	__xdata struct httpd_state * __xdata s = &(uip_conn->appstate);
@@ -455,7 +548,17 @@ uint8_t stream_upload(void)
 				// Both bodies are 33 bytes; Content-Length lets the
 				// browser complete the response without waiting for
 				// the connection close (which a reset would swallow)
-				if (crc_final == 0xb001) {
+				if (theme_upload) {
+					theme_upload = 0;
+					if (crc_final == theme_crc_expected) {
+						theme_store();
+					} else {
+						print_string("Theme checksum incorrect! Aborting.\n");
+						slen = strtox(outbuf, "HTTP/1.1 400 Bad Request\r\nContent-Length: 28\r\n"
+							"Content-Type: text/plain\r\n\r\n"
+							"NO: theme checksum mismatch\n");
+					}
+				} else if (crc_final == 0xb001) {
 					print_string("Checksum OK.\nUpload to flash done, will reset!\n");
 					slen = strtox(outbuf, "HTTP/1.1 200 OK\r\nContent-Length: 33\r\n"
 						"Content-Type: text/plain\r\n\r\n"
@@ -731,6 +834,48 @@ static uint16_t request_header_take(void)
 	return 0;
 }
 
+static void send_theme_json(void)
+{
+	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
+	if (theme_present()) {
+		str_code_to_html("{" JSONQUOTE("present") ":1," JSONQUOTE("size") ":");
+		itoa16_html(theme_hdr[4] | ((uint16_t)theme_hdr[5] << 8));
+		str_code_to_html("," JSONQUOTE("crc") ":");
+		itoa16_html(theme_hdr[6] | ((uint16_t)theme_hdr[7] << 8));
+		str_code_to_html("}");
+	} else {
+		str_code_to_html("{" JSONQUOTE("present") ":0}");
+	}
+}
+
+/* Serve the stored CSS straight out of flash with the same continuation
+ * mechanism the embedded files use. */
+static void send_theme_css(void)
+{
+	if (!theme_present()) {
+		send_not_found();
+		return;
+	}
+	slen = strtox(outbuf, "HTTP/1.1 200 OK\r\n"
+		"Content-Type: text/css; charset=utf-8\r\n"
+		"Cache-Control: no-store\r\n"
+		"Content-Length: ");
+	itoa16_html(theme_hdr[4] | ((uint16_t)theme_hdr[5] << 8));
+	str_code_to_html("\r\n\r\n");
+
+	theme_total = theme_hdr[4] | ((uint16_t)theme_hdr[5] << 8);
+	len_left = theme_total;
+	if (len_left > TCP_OUTBUF_SIZE - slen) {
+		cont_len = len_left - (TCP_OUTBUF_SIZE - slen);
+		len_left = TCP_OUTBUF_SIZE - slen;
+		cont_addr = THEME_DATA_ADDR + len_left;
+	}
+	flash_region.addr = THEME_DATA_ADDR;
+	flash_region.len = len_left;
+	flash_read_bulk(outbuf + slen);
+	slen += len_left;
+}
+
 void handle_post(uint16_t body_off)
 {
 	__xdata struct httpd_state * __xdata s = &(uip_conn->appstate);
@@ -752,8 +897,12 @@ void handle_post(uint16_t body_off)
 		// Find end of request path
 		while (*p && !is_separator(*p))
 			p++;
-		if (*p)
+		post_query = 0;
+		if (*p) {
+			if (*p == '?')
+				post_query = p + 1;	/* keep ?crc=... for the theme upload */
 			*p++ = NUL;
+		}
 
 		// Find end of request header
 		boundary[0] =NUL;
@@ -796,13 +945,44 @@ void handle_post(uint16_t body_off)
 			config_buf[0] = '\r';
 			config_buf[1] = '\n';
 			pre_acc = 2;
+		} else if (is_word(request_path, "theme")) {
+			if (!authenticated) {
+				send_unauthorized();
+				return;
+			}
+			if (flash_size < THEME_MIN_FLASH) {
+				print_string("Flash too small for a theme store!\n");
+				send_bad_request();
+				return;
+			}
+			/* The expected CRC-16/ARC travels as ?crc=<decimal>, so the body
+			 * stays pure CSS and the browser can compute it from the bytes. */
+			theme_crc_expected = 0;
+			if (post_query && post_query[0] == 'c' && post_query[1] == 'r' &&
+			    post_query[2] == 'c' && post_query[3] == '=' &&
+			    !parse_short(post_query + 4))
+				theme_crc_expected = short_parsed;
+			if (content_length > THEME_SAFE_LEN) {
+				print_string("Theme body too large, refusing.\n");
+				s->tstate = TSTATE_NONE;
+				send_bad_request();
+				return;
+			}
+			print_string("Theme upload started.\n");
+			theme_upload = 1;
+			config_upload = 0;
+			uptr = FIRMWARE_UPLOAD_START;
+			verify_crc = 1;
+			max_upload = THEME_MAX_LEN;
+			pre_acc = 0;
 		}
 		// Check for other POST requests, which are not multipart, below
 	} else {
 		dbg_string("Multipart request\n");
 	}
 
-	if (s->tstate == TSTATE_MULTIPART || is_word(request_path, "upload") || is_word(request_path, "config")) {
+	if (s->tstate == TSTATE_MULTIPART || is_word(request_path, "upload") || is_word(request_path, "config") ||
+	    is_word(request_path, "theme")) {
 		dbg_string("POST upload/config request\n");
 		if (!authenticated) {
 			send_unauthorized();
@@ -871,6 +1051,7 @@ void httpd_appcall(void)
 		dbg_string("Connected...\n");
 		s->tstate = TSTATE_NONE;
 		s->fw_reset_pending = 0; // explicitly initialize reused XDATA appstate
+		conn_idle_polls = 0;
 		if (uip_newdata())
 			goto newdata;
 	} else if (uip_closed()) {
@@ -893,6 +1074,12 @@ void httpd_appcall(void)
 			dbg_string("HTTP request never completed\n");
 			uip_abort();
 			s->tstate = TSTATE_CLOSED;
+		} else if (s->tstate == TSTATE_NONE) {
+			if (++conn_idle_polls > CONN_IDLE_POLLS) {
+				conn_idle_polls = 0;
+				uip_abort();
+				s->tstate = TSTATE_CLOSED;
+			}
 		}
 	} else if (uip_acked() && s->tstate == TSTATE_TX) {
 		dbg_string("ACK\n");
@@ -1051,6 +1238,10 @@ newdata:
 				send_stp_counters();
 			} else if (is_word(q, "/vlanlist.json")) {
 				send_vlanlist();
+			} else if (is_word(q, "/theme.css")) {
+				send_theme_css();
+			} else if (is_word(q, "/theme.json")) {
+				send_theme_json();
 			} else if (is_word(q, "/config")) {
 				send_config();
 			} else if (is_word(q, "/cmd_log")) {
