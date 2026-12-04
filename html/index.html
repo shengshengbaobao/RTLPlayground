@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -9,37 +9,41 @@
   --bg:#f4f6f8;--panel:#ffffff;--panel2:#eaeef2;--bd:#d7dde4;--fg:#1a222c;--fg2:#5c6773;
   --ac:#0969da;--acfg:#ffffff;--ok:#158744;--bad:#cf222e;--warn:#9a6700;--cy:#1b7c83;
   --sel:rgba(9,105,218,.10);--shadow:0 2px 10px rgba(20,30,40,.07);
-  --s10:#b58900;--s100:#b58900;--s1000:#159744;--s2g5:#0d9488;--s5g:#0d9488;--s10g:#2563eb;
+  --s10m:#b58900;--s100m:#b58900;--s500m:#b58900;--s1000m:#159744;--s2g5:#0d9488;--s5g:#0d9488;--s10g:#2563eb;
+  --control-height:32px;
 }
 :root[data-theme="dark"]{
   --bg:#0e1116;--panel:#161b22;--panel2:#1f262e;--bd:#2c333c;--fg:#e6edf3;--fg2:#8d96a0;
   --ac:#4c8ef7;--acfg:#ffffff;--ok:#3fb950;--bad:#f85149;--warn:#d29922;--cy:#39c5cf;
   --sel:rgba(76,142,247,.16);--shadow:0 2px 10px rgba(0,0,0,.35);
-  --s10:#d29922;--s100:#d29922;--s1000:#3fb950;--s2g5:#2dd4bf;--s5g:#2dd4bf;--s10g:#58a6ff;
+  --s10m:#d29922;--s100m:#d29922;--s500m:#d29922;--s1000m:#3fb950;--s2g5:#2dd4bf;--s5g:#2dd4bf;--s10g:#58a6ff;
 }
 :root[data-theme="sel-dark"]{
   --bg:#103c48;--panel:#184956;--panel2:#2d5b69;--bd:#2d5b69;--fg:#adbcbc;--fg2:#72898f;
   --ac:#4695f7;--acfg:#ffffff;--ok:#75b938;--bad:#fa5750;--warn:#dbb32d;--cy:#41c7b9;
   --sel:rgba(70,149,247,.18);--shadow:0 2px 10px rgba(0,20,26,.35);
-  --s10:#dbb32d;--s100:#dbb32d;--s1000:#75b938;--s2g5:#41c7b9;--s5g:#41c7b9;--s10g:#4695f7;
+  --s10m:#dbb32d;--s100m:#dbb32d;--s500m:#dbb32d;--s1000m:#75b938;--s2g5:#41c7b9;--s5g:#41c7b9;--s10g:#4695f7;
 }
 :root[data-theme="sel-light"]{
   --bg:#fbf3db;--panel:#ece3cc;--panel2:#d5cdb6;--bd:#d5cdb6;--fg:#53676d;--fg2:#909995;
   --ac:#0072d4;--acfg:#ffffff;--ok:#489100;--bad:#d2212d;--warn:#ad8900;--cy:#009c8f;
   --sel:rgba(0,114,212,.12);--shadow:0 2px 10px rgba(80,70,40,.12);
-  --s10:#ad8900;--s100:#ad8900;--s1000:#489100;--s2g5:#009c8f;--s5g:#009c8f;--s10g:#0072d4;
+  --s10m:#ad8900;--s100m:#ad8900;--s500m:#ad8900;--s1000m:#489100;--s2g5:#009c8f;--s5g:#009c8f;--s10g:#0072d4;
 }
 *{box-sizing:border-box;margin:0}
 html,body{height:100%}
 body{
   font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  background:var(--bg);color:var(--fg);display:flex;
+  background:var(--bg);color:var(--fg);display:flex;overflow:hidden;
 }
 button,input,select,textarea{font:inherit;color:var(--fg)}
 a{color:var(--ac);text-decoration:none}
 #nav{
   width:200px;flex:none;background:var(--panel);border-right:1px solid var(--bd);
   display:flex;flex-direction:column;position:sticky;top:0;height:100vh;
+}
+#nav-overlay {
+    display: none;
 }
 #brand{display:flex;align-items:center;gap:9px;padding:16px 16px 12px;font-weight:650;font-size:15px}
 #brand svg{flex:none;stroke:var(--ac)}
@@ -55,11 +59,11 @@ a{color:var(--ac);text-decoration:none}
 #navfoot{padding:10px 16px;border-top:1px solid var(--bd);font-size:12px;color:var(--fg2)}
 #wrap{flex:1;min-width:0;display:flex;flex-direction:column}
 #top{
-  display:flex;align-items:center;gap:10px;padding:10px 20px;
+  display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:8px 20px;
   background:var(--panel);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5;
 }
 #burger{display:none;background:none;border:0;cursor:pointer;padding:4px}
-#ttitle{font-size:16px;font-weight:650;flex:1}
+#ttitle{font-size:16px;font-weight:650;min-width:120px}
 #dirty{
   display:none;font-size:12px;font-weight:600;color:var(--warn);
   border:1px solid var(--warn);border-radius:20px;padding:2px 10px;
@@ -67,40 +71,101 @@ a{color:var(--ac);text-decoration:none}
 #dirty.show{display:inline-block}
 select.ctl,button.ctl{
   background:var(--panel2);border:1px solid var(--bd);border-radius:7px;
-  padding:5px 9px;cursor:pointer;font-size:13px;white-space:nowrap;
+  padding:5px 9px;min-height:var(--control-height);cursor:pointer;font-size:13px;white-space:nowrap;
 }
+.card>button.ctl{align-self:flex-start}
 button.pri{background:var(--ac);color:var(--acfg);border-color:transparent;font-weight:600}
 button.pri:hover,button.ctl:hover{filter:brightness(1.07)}
-button:disabled{opacity:.45;cursor:default;filter:none}
-main{padding:18px 20px 40px;max-width:1400px;width:100%}
-section.tab{display:none}
+button:disabled,.in:disabled{opacity:.45;cursor:default;filter:none}
+main{padding:18px 20px 40px;width:100%;overflow-y:auto;}
+section.tab{display:none;min-width:0}
 section.tab.act{display:block}
 .card{
   background:var(--panel);border:1px solid var(--bd);border-radius:10px;
-  box-shadow:var(--shadow);padding:16px 18px;margin-bottom:16px;
+  box-shadow:var(--shadow);padding:16px 18px;margin-bottom:16px;min-width:0;
 }
 .card h2{font-size:14px;font-weight:650;margin-bottom:12px;color:var(--fg)}
 .card h2 .hint{font-weight:400;font-size:12px;color:var(--fg2);margin-left:8px}
-.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;align-items:start}
-.grid2 .card{margin-bottom:0}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+section.tab.act.grid2{display:grid}
+.grid2>.card{margin-bottom:0}
+.sysinfo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--bd)}
+.sysinfo>div{
+  display:grid;grid-template-columns:minmax(6em,1fr) minmax(0,2fr);align-items:center;
+  gap:12px;padding:7px 12px;overflow-wrap:anywhere;
+}
+.sysinfo>div:not(:last-child){border-bottom:1px solid var(--bd)}
+.sysinfo>div:hover{background:var(--sel)}
+@media (min-width:571px){
+  .sysinfo>div:nth-child(odd):nth-last-child(2){border-bottom:0}
+  .sysinfo>div:nth-child(odd):hover+div,
+  .sysinfo>div:nth-child(odd):has(+div:hover){background:var(--sel)}
+  .sysinfo>div:nth-child(odd):last-child{position:relative}
+  .sysinfo>div:nth-child(odd):last-child::after{content:"";position:absolute;inset:0 auto 0 100%;width:100%}
+  .sysinfo>div:nth-child(odd):last-child:hover::after{background:var(--sel)}
+}
+.system-grid>.card{display:flex;flex-direction:column}
+.system-grid label.row>.lb+.in{max-width:100%}
+#sy-cout{flex:1;height:70px;min-height:70px;overflow:auto;margin-top:10px}
+#sy-cmd{flex:1;min-width:0}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.actions>span:empty{display:none}
+.scrollx+.actions{margin-top:12px}
+.scrollx+.actions+.small:not(:empty){margin-top:6px}
+.options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:10px;align-items:end}
+.options label{display:grid;gap:4px}
+.options .in{width:100%}
+.mirror-ports{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.mirror-port{display:grid;gap:6px;min-width:0;border:1px solid var(--bd);border-radius:7px;padding:8px}
+.mirror-port .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.mirror-port .seg button{padding:4px 2px;overflow-wrap:anywhere}
+@media (min-width:1440px){
+  .system-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:1000px){
+  .mirror-ports{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:920px){
+  .grid2{grid-template-columns:1fr}
+}
+@media (max-width:570px){
+  .sysinfo{grid-template-columns:1fr}
+  .mirror-ports{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 table.t{width:100%;border-collapse:collapse;font-size:13px}
 table.t th{
   text-align:left;font-weight:600;color:var(--fg2);font-size:12px;
-  padding:6px 8px;border-bottom:1px solid var(--bd);white-space:nowrap;
+  padding:6px 8px;
 }
 table.t th[data-sort]{cursor:pointer;user-select:none}
-table.t td{padding:6px 8px;border-bottom:1px solid var(--bd);vertical-align:middle}
-table.t tr:last-child td{border-bottom:0}
-table.t tr:hover td{background:var(--sel)}
+table.t th.num{text-align:right}
+table.t td{padding:6px 8px;vertical-align:middle}
+table.t tr{border-bottom:1px solid var(--bd)}
+table.t :is(th,td){overflow-wrap:anywhere}
+table.t tr.sel{background:var(--panel2); font-weight: bold;}
+table.t tr:hover{background:var(--sel)}
+table.with-actions tr>:last-child{width:1%;text-align:right;white-space:nowrap}
+table.with-actions:not(:has(tbody td:last-child>*)) tr>:last-child{display:none}
+table.with-actions .actions{display:inline-flex;flex-wrap:nowrap;gap:6px}
+table.t select.in{width:100%;min-width:max-content}
+.rate-field{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+table.t .rate-field select.in{width:auto}
+.row-info{display:inline-grid;place-items:center;width:var(--control-height);height:var(--control-height);color:var(--fg2)}
+button.ctl.icon{min-width:var(--control-height);padding-inline:5px}
 .num{font-variant-numeric:tabular-nums;text-align:right}
-.scrollx{overflow-x:auto}
+#traffic td.num{white-space:nowrap}
+.scrollx{max-width:100%;overflow-x:auto}
+:where(main,.scrollx,#strip,#navlist,#mbody,#sy-cout,textarea.cfg){scrollbar-width:thin;scrollbar-color:var(--fg2) transparent}
+:is(button.ctl,select.ctl,input.in,select.in){height:var(--control-height)}
 input.in,select.in,textarea.in{
-  background:var(--bg);border:1px solid var(--bd);border-radius:7px;padding:5px 8px;outline:none;
+  background:var(--bg);border:1px solid var(--bd);border-radius:7px;padding:5px 8px;
+  outline:none;min-height:var(--control-height);max-width:100%;
 }
 input.in:focus,select.in:focus,textarea.in:focus{border-color:var(--ac)}
 input.in.sm{width:7em}
-label.row{display:flex;align-items:center;gap:10px;margin:8px 0}
-label.row span.lb{width:110px;flex:none;color:var(--fg2);font-size:13px}
+label.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:8px 0}
+label.row span.lb{width:8em;flex:none;color:var(--fg2);font-size:13px}
+label.row>.lb+.in{flex:1 0 12rem;min-width:0;max-width:min(100%,22rem)}
 .switch{position:relative;display:inline-block;width:34px;height:19px;flex:none}
 .switch input{opacity:0;width:0;height:0}
 .switch i{
@@ -112,24 +177,34 @@ label.row span.lb{width:110px;flex:none;color:var(--fg2);font-size:13px}
 }
 .switch input:checked+i{background:var(--ok)}
 .switch input:checked+i:before{transform:translateX(15px)}
-#strip{display:flex;gap:8px;flex-wrap:wrap;padding:4px 0 2px}
+#strip{display:flex;gap:6px;flex:1;min-width:0;overflow-x:auto}
+.port:first-child{margin-left:auto}
+.port:last-child{margin-right:auto}
 .port{
-  width:46px;border:2px solid var(--bd);border-radius:7px;padding:5px 0 3px;
+  flex:0 0 68px;border:2px solid var(--bd);border-radius:7px;padding:3px 5px 2px;
   text-align:center;cursor:pointer;background:var(--panel2);position:relative;
 }
-.port.sfp{width:56px}
-.port .pn{font-weight:650;font-size:13px}
-.port .ps{font-size:10px;color:var(--fg2);display:block;line-height:1.2}
+.port.sfp{flex-basis:76px}
+.port .pn{font-weight:650;font-size:12px}
+.port .ps{font-size:10px;color:var(--fg2);display:block;line-height:1.2;overflow-wrap:anywhere}
 .port .jack{
-  display:block;width:18px;height:12px;margin:3px auto 2px;border-radius:2px;
-  border:2px solid var(--fg2);border-top-width:5px;opacity:.55;
+  display:block;width:21px;height:12px;margin:4px auto 2px;border-radius:2px;
+  border:2px solid var(--fg2);border-top-width:8px;opacity:.55;position:relative;
 }
-.port.sfp .jack{width:28px;height:10px;border-top-width:3px}
+.port .jack:before{content:"";
+  position:absolute;bottom:100%;left:50%;transform:translateX(-50%);
+  width:7px;height:5px;margin-bottom:7px;border-radius: 1px 1px 0 0;
+  background-color:var(--fg2);
+}
+.port.sfp .jack{width:24px;height:16px;margin:0 auto 2px;border-top-width:5px}
+.port.sfp .jack:before{width:10px;margin-bottom:2px;border-radius:0 0 1px 1px;background-color:var(--panel2)}
 .port.up{border-color:var(--pc);background:color-mix(in srgb,var(--pc) 10%,var(--panel2))}
 .port.up .jack{border-color:var(--pc);opacity:1}
+.port.up .jack:before{background-color:var(--pc)}
+.port.up.sfp .jack:before{background-color:color-mix(in srgb,var(--pc) 10%,var(--panel2))}
 .port.up .ps{color:var(--pc);font-weight:600}
 .port.dis{opacity:.45;border-style:dashed}
-.badge{font-size:11px;font-weight:600;border-radius:10px;padding:1px 8px;background:var(--panel2);color:var(--fg2)}
+.badge{display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;border-radius:10px;padding:1px 8px;background:var(--panel2);color:var(--fg2)}
 .badge.ok{color:var(--ok)}.badge.bad{color:var(--bad)}
 .seg{display:inline-flex;border:1px solid var(--bd);border-radius:7px;overflow:hidden}
 .seg button{
@@ -159,14 +234,20 @@ label.row span.lb{width:110px;flex:none;color:var(--fg2);font-size:13px}
 #mtitle{font-weight:650;font-size:15px;flex:1}
 #mx{background:none;border:0;font-size:19px;cursor:pointer;color:var(--fg2);padding:0 2px}
 #mbody{padding:14px 18px;overflow:auto}
-#mfoot{padding:12px 18px;border-top:1px solid var(--bd);display:flex;gap:10px;justify-content:flex-end}
+#mfoot{padding:12px 18px;border-top:1px solid var(--bd);display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
 #mfoot:empty{display:none}
+#ptip{position:fixed;display:none;z-index:35;pointer-events:none;max-width:calc(100vw - 16px);background:var(--panel);border:1px solid var(--bd);border-radius:6px;box-shadow:var(--shadow);padding:4px 8px}
+#ptip.show{display:block}
+#ptip::before{content:"";position:absolute;top:-6px;left:var(--ax,50%);width:9px;height:9px;background:var(--panel);border-top:1px solid var(--bd);border-left:1px solid var(--bd);transform:translateX(-50%) rotate(45deg)}
+#ptip table tr{border:0}
+#ptip td{padding:1px 0;font-size:11px}
+#ptip td.mut{padding-right:8px}
 pre.cfg{
   background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:10px 12px;
   font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-all;
 }
 textarea.cfg{
-  width:100%;min-height:200px;background:var(--bg);border:1px solid var(--bd);border-radius:8px;
+  width:100%;min-height:clamp(200px,28vh,360px);background:var(--bg);border:1px solid var(--bd);border-radius:8px;
   padding:10px 12px;font:12px/1.5 ui-monospace,Consolas,monospace;resize:vertical;outline:none;
 }
 .mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
@@ -176,12 +257,501 @@ textarea.cfg{
 button.danger{background:var(--bad);color:#fff;border-color:transparent}
 @media (max-width:820px){
   #nav{position:fixed;left:-210px;transition:left .18s;z-index:30;box-shadow:var(--shadow)}
-  #nav.open{left:0}
-  #burger{display:block}
+  #nav.open{left:0;z-index: 1001;}
+  #nav-overlay {display: none;position: fixed;inset: 0;z-index: 1000;border: 0;padding: 0;background: transparent;}
+  #nav.open + #nav-overlay {display: block;}
+  #burger{display:block;position:fixed;top:8px;left:10px;z-index:1002;background:var(--panel);border:0;border-radius:4px;cursor:pointer;padding:4px;}
+  #brand{padding-left:46px}
   main{padding:14px 12px 40px}
-  #top{padding:8px 10px;gap:7px}
+  #top{padding:8px 46px 8px 46px;gap:7px}
   #ttitle{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #dirty{padding:2px 7px}
+}
+@media (max-width:720px){
+  #ttitle{flex:1}
+  #strip{order:3;flex-basis:100%}
+}
+
+/* ============ 童话 × 二次元 主题包 v3 ============ */
+/* 配色：米燕麦白底 + 低饱和蜜桃橘 / 雾松灰绿 主色 + 灰调薰衣草紫 / 浅星光银 辅色
+   文字：柔和炭灰，不用纯黑、不用高饱和艳色、不用暗沉脏色
+   边框：每张卡片换一种线色与花纹，全部圆角软边，无尖刺无锯齿无厚重雕花
+   字体：主标题圆润手绘感、板块标题粗圆、正文柔和圆无衬线
+   注意：绝不覆盖任何 position 属性（v1 的 #nav,#wrap{position:relative} 曾把
+        移动端抽屉侧栏顶掉，导致窄屏被挤成一条）。 */
+
+/* ---------- 色板 ---------- */
+:root{
+  /* 五个线色：蜜桃橘 / 雾松绿 / 薰衣草紫 / 软南瓜橙 / 星光银 */
+  --c1:#e9a97f; --c2:#9dbcaa; --c3:#b4a7cf; --c4:#e2a862; --c5:#a7b6c2;
+  --fh:ui-rounded,"HarmonyOS Sans SC","MiSans","PingFang SC","Hiragino Sans GB",
+       "Noto Sans SC","Source Han Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  --fb:system-ui,-apple-system,"PingFang SC","HarmonyOS Sans SC","MiSans",
+       "Noto Sans SC","Microsoft YaHei",sans-serif;
+}
+
+/* ---------- 1. 燕麦童话（默认浅色） ---------- */
+:root,
+:root[data-theme="light"],
+:root[data-theme="candy"],
+:root[data-theme="oat"]{
+  --bg:#f6f0e4;--panel:#fffcf5;--panel2:#f8f0e2;--bd:#e7dbc6;--fg:#4b4642;--fg2:#8b8279;
+  --ac:#e09a6c;--acfg:#ffffff;--ok:#89b39b;--bad:#d38474;--warn:#d3a45c;--cy:#8bb2bc;
+  --sel:rgba(224,154,108,.15);--shadow:0 8px 22px rgba(146,116,84,.16);
+  --s10m:#c1923f;--s100m:#c1923f;--s500m:#c1923f;--s1000m:#7ba888;--s2g5:#d4826a;--s5g:#9a89c6;--s10g:#7d9ccf;
+  --control-height:36px;
+}
+
+/* ---------- 2. 松林晨雾（浅色替代） ---------- */
+:root[data-theme="forest"],
+:root[data-theme="sel-light"],
+:root[data-theme="pine"]{
+  --bg:#edf3e9;--panel:#fbfdf7;--panel2:#e8f0e4;--bd:#d2ddd0;--fg:#414a41;--fg2:#7d8a7c;
+  --ac:#82a888;--acfg:#ffffff;--ok:#6fa87f;--bad:#c98577;--warn:#c9a25c;--cy:#82aeb8;
+  --sel:rgba(130,168,136,.18);--shadow:0 8px 22px rgba(96,120,96,.16);
+  --s10m:#b8903f;--s100m:#b8903f;--s500m:#b8903f;--s1000m:#6aa87e;--s2g5:#c07f6c;--s5g:#8f83c0;--s10g:#7495c8;
+  --control-height:36px;
+}
+
+/* ---------- 3. 星夜南瓜（深色） ---------- */
+:root[data-theme="starlight"],
+:root[data-theme="dark"],
+:root[data-theme="sel-dark"],
+:root[data-theme="night"]{
+  --bg:#221b38;--panel:#2c2448;--panel2:#372d56;--bd:#4e4273;--fg:#f4eee2;--fg2:#bcb3c8;
+  --ac:#eec183;--acfg:#2f2412;--ok:#8fd2a8;--bad:#ef9a8c;--warn:#eec86f;--cy:#9bd4de;
+  --sel:rgba(238,193,131,.18);--shadow:0 10px 26px rgba(0,0,0,.42);
+  --s10m:#eec86f;--s100m:#eec86f;--s500m:#eec86f;--s1000m:#8fd2a8;--s2g5:#f0a68e;--s5g:#bda6ee;--s10g:#9db9ea;
+  --control-height:36px;
+}
+
+/* ================= 天空 / 燕麦纸底（挂在 html 上，body 透明） ================= */
+html{background-attachment:fixed}
+html,
+:root[data-theme="light"]{background-color:#f6f0e4}
+:root[data-theme="oat"]{background-color:#f6f0e4}
+
+html{
+  background-image:
+    radial-gradient(620px 300px at 8% -6%, rgba(255,247,235,.95), rgba(255,247,235,0) 62%),
+    radial-gradient(520px 260px at 92% 2%, rgba(238,224,232,.75), rgba(238,224,232,0) 60%),
+    radial-gradient(460px 300px at 82% 96%, rgba(222,236,226,.7), rgba(222,236,226,0) 62%),
+    radial-gradient(1.8px 1.8px at 14% 22%, rgba(255,255,255,.9), transparent),
+    radial-gradient(1.6px 1.6px at 37% 64%, rgba(255,255,255,.75), transparent),
+    radial-gradient(1.7px 1.7px at 61% 30%, rgba(255,255,255,.8), transparent),
+    radial-gradient(1.6px 1.6px at 79% 76%, rgba(255,255,255,.7), transparent),
+    linear-gradient(158deg,#fbf5e8 0%,#f7eee2 38%,#f3ece6 66%,#f0efe4 100%);
+}
+:root[data-theme="forest"] html,
+:root[data-theme="sel-light"] html,
+:root[data-theme="pine"] html{
+  background-color:#edf3e9;
+  background-image:
+    radial-gradient(600px 300px at 10% -6%, rgba(252,255,246,.95), rgba(252,255,246,0) 62%),
+    radial-gradient(520px 280px at 90% 4%, rgba(224,238,226,.8), rgba(224,238,226,0) 60%),
+    radial-gradient(1.8px 1.8px at 16% 26%, rgba(255,255,255,.9), transparent),
+    radial-gradient(1.6px 1.6px at 47% 70%, rgba(255,255,255,.75), transparent),
+    radial-gradient(1.7px 1.7px at 76% 32%, rgba(255,255,255,.8), transparent),
+    linear-gradient(160deg,#f2f8ec 0%,#e8f2e6 46%,#e4efe8 100%);
+}
+:root[data-theme="starlight"] html,
+:root[data-theme="dark"] html,
+:root[data-theme="sel-dark"] html,
+:root[data-theme="night"] html{
+  background-color:#221b38;
+  background-image:
+    radial-gradient(2px 2px at 11% 16%, #fff, transparent),
+    radial-gradient(1.8px 1.8px at 31% 58%, #ffe9b8, transparent),
+    radial-gradient(1.6px 1.6px at 56% 26%, #fff, transparent),
+    radial-gradient(1.9px 1.9px at 77% 70%, #dccdff, transparent),
+    radial-gradient(1.6px 1.6px at 88% 36%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 45% 86%, #fff, transparent),
+    radial-gradient(360px 220px at 85% 90%, rgba(238,193,131,.16), transparent 70%),
+    linear-gradient(168deg,#2a2148 0%,#211a38 48%,#2b2247 100%);
+}
+body{background:transparent !important}
+
+/* 呼吸星尘：铺在最底层，不拦点击、不参与布局 */
+body::after{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+  background-image:
+    radial-gradient(2px 2px at 18% 28%, rgba(255,255,255,.92), transparent),
+    radial-gradient(1.8px 1.8px at 68% 18%, rgba(255,246,225,.85), transparent),
+    radial-gradient(1.6px 1.6px at 38% 72%, rgba(255,255,255,.85), transparent),
+    radial-gradient(1.8px 1.8px at 84% 58%, rgba(236,226,255,.8), transparent),
+    radial-gradient(1.5px 1.5px at 54% 44%, rgba(255,255,255,.8), transparent),
+    radial-gradient(1.5px 1.5px at 26% 88%, rgba(255,255,255,.75), transparent);
+  animation:twinkle 4.2s ease-in-out infinite alternate;
+}
+@keyframes twinkle{from{opacity:.3}to{opacity:.92}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+@keyframes drift{from{transform:translateX(-4%)}to{transform:translateX(4%)}}
+@media (prefers-reduced-motion: reduce){body::after{animation:none;opacity:.6}}
+
+/* ================= 侧边栏（软云朵边） ================= */
+#nav{
+  background:linear-gradient(180deg,rgba(255,252,245,.96),rgba(250,242,229,.94)) !important;
+  border-right:2.5px solid var(--bd) !important;
+  box-shadow:6px 0 24px rgba(146,116,84,.13);
+}
+:root[data-theme="forest"] #nav,
+:root[data-theme="sel-light"] #nav,
+:root[data-theme="pine"] #nav{
+  background:linear-gradient(180deg,rgba(252,255,247,.96),rgba(232,242,229,.94)) !important;
+}
+:root[data-theme="starlight"] #nav,
+:root[data-theme="dark"] #nav,
+:root[data-theme="sel-dark"] #nav,
+:root[data-theme="night"] #nav{
+  background:linear-gradient(180deg,rgba(46,37,74,.97),rgba(34,27,56,.95)) !important;
+}
+
+/* 品牌区：小木屋 + 彩虹藤字 */
+#brand::before{content:"🏡";font-size:18px;line-height:1;margin-right:5px}
+#brand svg{stroke:var(--c1) !important}
+#brandname{
+  font-family:var(--fh);font-weight:800;letter-spacing:.4px;
+  background:linear-gradient(92deg,#e9a97f,#b4a7cf,#9dbcaa,#a7b6c2);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+:root[data-theme="starlight"] #brandname,
+:root[data-theme="dark"] #brandname,
+:root[data-theme="sel-dark"] #brandname,
+:root[data-theme="night"] #brandname{
+  background:linear-gradient(92deg,#eec183,#f0a68e,#bda6ee,#9bd4de);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+
+/* 导航项：圆角胶囊 + 每项线色轮换 + 精灵小路点线 */
+#navlist li{
+  border-radius:14px !important;
+  margin:3px 5px !important;
+  padding:8px 12px !important;
+  font-family:var(--fb);font-weight:600 !important;
+  border-bottom:2px dotted rgba(180,167,207,.5) !important;
+  transition:transform .14s ease,box-shadow .14s ease,background .14s ease;
+}
+#navlist li:nth-child(5n+1){border-bottom-color:rgba(233,169,127,.62) !important}
+#navlist li:nth-child(5n+2){border-bottom-color:rgba(157,188,170,.62) !important}
+#navlist li:nth-child(5n+3){border-bottom-color:rgba(180,167,207,.62) !important}
+#navlist li:nth-child(5n+4){border-bottom-color:rgba(226,168,98,.62) !important}
+#navlist li:nth-child(5n+5){border-bottom-color:rgba(167,182,194,.62) !important}
+#navlist li:hover{transform:translateX(3px);background:var(--sel) !important}
+#navlist li.act{
+  background:linear-gradient(120deg,#e9a97f,#b4a7cf 92%) !important;
+  color:#fff !important;
+  box-shadow:0 6px 16px rgba(180,167,207,.42);
+  border-bottom-color:transparent !important;
+}
+#navlist li:nth-child(5n+1) svg{stroke:var(--c1) !important}
+#navlist li:nth-child(5n+2) svg{stroke:var(--c2) !important}
+#navlist li:nth-child(5n+3) svg{stroke:var(--c3) !important}
+#navlist li:nth-child(5n+4) svg{stroke:var(--c4) !important}
+#navlist li:nth-child(5n+5) svg{stroke:var(--c5) !important}
+#navlist li.act svg{stroke:#fff !important}
+#nv-dash>span:last-child::before{content:"🏠 "}
+#nv-ports>span:last-child::before{content:"🍄 "}
+#nv-stp>span:last-child::before{content:"🌿 "}
+#nv-vlan>span:last-child::before{content:"🎃 "}
+#nv-l2>span:last-child::before{content:"🗺️ "}
+#nv-mirror>span:last-child::before{content:"🪞 "}
+#nv-isolate>span:last-child::before{content:"🚧 "}
+#nv-lag>span:last-child::before{content:"🧲 "}
+#nv-lldp>span:last-child::before{content:"📡 "}
+#nv-eee>span:last-child::before{content:"🌙 "}
+#nv-bw>span:last-child::before{content:"🍬 "}
+#nv-multicast>span:last-child::before{content:"📮 "}
+#nv-dhcp>span:last-child::before{content:"🏷️ "}
+#nv-tools>span:last-child::before{content:"🧰 "}
+#nv-system>span:last-child::before{content:"⚙️ "}
+#navfoot::before{content:"❧ ";color:var(--c2)}
+
+/* ================= 顶栏（波浪云朵软边） ================= */
+#top{
+  position:relative !important;
+  border-bottom:0 !important;
+  background:rgba(255,252,245,.66) !important;
+}
+:root[data-theme="starlight"] #top,
+:root[data-theme="dark"] #top,
+:root[data-theme="sel-dark"] #top,
+:root[data-theme="night"] #top{background:rgba(44,36,72,.66) !important}
+#top::after{
+  content:"";position:absolute;left:0;right:0;bottom:-9px;height:9px;pointer-events:none;
+  background:radial-gradient(circle at 9px 0,var(--panel) 8.5px,transparent 9px) 0 0/18px 9px repeat-x;
+}
+#ttitle{font-family:var(--fh) !important;font-weight:800 !important;letter-spacing:.3px}
+#ttitle::before{content:"🌸 "}
+#strip{border-radius:999px}
+
+/* ================= 卡片：每张换线色 + 花纹徽章 ================= */
+.card{
+  position:relative !important;
+  border-radius:22px !important;
+  border:2.5px solid var(--c1) !important;
+  box-shadow:var(--shadow) !important;
+  background:var(--panel) !important;
+  padding:17px 18px !important;
+  transition:transform .16s ease,box-shadow .16s ease;
+}
+.card:nth-of-type(5n+2){border-color:var(--c2) !important;border-style:dotted !important}
+.card:nth-of-type(5n+3){border-color:var(--c3) !important}
+.card:nth-of-type(5n+4){border-color:var(--c4) !important;border-style:dashed !important}
+.card:nth-of-type(5n+5){border-color:var(--c5) !important}
+.card:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(146,116,84,.22) !important}
+
+/* 左上角小徽章：轮换童话 / 万圣 / 二次元元素 */
+.card::before{
+  position:absolute;top:-13px;left:15px;line-height:1;font-size:15px;
+  background:var(--panel);padding:1px 4px;border-radius:999px;
+}
+.card:nth-of-type(10n+1)::before{content:"🍄"}
+.card:nth-of-type(10n+2)::before{content:"🎃"}
+.card:nth-of-type(10n+3)::before{content:"👻"}
+.card:nth-of-type(10n+4)::before{content:"🌿"}
+.card:nth-of-type(10n+5)::before{content:"🦌"}
+.card:nth-of-type(10n+6)::before{content:"🕯️"}
+.card:nth-of-type(10n+7)::before{content:"🍬"}
+.card:nth-of-type(10n+8)::before{content:"🎀"}
+.card:nth-of-type(10n+9)::before{content:"🌙"}
+.card:nth-of-type(10n)::before{content:"✨"}
+
+.card h2{
+  font-family:var(--fh) !important;
+  font-size:15px !important;font-weight:800 !important;letter-spacing:.3px;
+  border-bottom:0 !important;
+  padding-bottom:9px;margin-bottom:12px !important;
+  background-image:radial-gradient(circle,var(--c3) 1.4px,transparent 1.5px);
+  background-size:8px 3px;background-repeat:repeat-x;background-position:bottom;
+}
+.card h2::before{content:"⭐ ";font-size:13px}
+#tab-dash .card h2::before{content:"🏠 "}
+#tab-ports .card h2::before{content:"🍄 "}
+#tab-vlan .card h2::before{content:"🎃 "}
+#tab-stp .card h2::before{content:"🌿 "}
+#tab-system .card h2::before{content:"⚙️ "}
+#tab-tools .card h2::before{content:"🧰 "}
+#tab-eee .card h2::before{content:"🌙 "}
+#tab-lag .card h2::before{content:"🧲 "}
+#tab-lldp .card h2::before{content:"📡 "}
+
+/* ================= 端口磁贴：软南瓜弧形圆角 ================= */
+.port{
+  border-radius:15px 15px 17px 17px / 12px 12px 17px 17px !important;
+  border:2px solid var(--bd) !important;
+  background:var(--panel2) !important;
+  transition:transform .14s ease,box-shadow .14s ease;
+}
+.port:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(146,116,84,.22)}
+.port.up{
+  box-shadow:0 4px 12px rgba(146,116,84,.18);
+  background:var(--panel) !important;
+}
+.port.up::after{content:"✨";position:absolute;top:0;right:3px;font-size:9px;line-height:1}
+.port .pn{font-family:var(--fh) !important;font-weight:800 !important}
+.port .jack{border-radius:3px !important}
+
+/* ================= 表格 ================= */
+table.t thead th{
+  background:var(--panel2) !important;
+  font-family:var(--fb);font-weight:800 !important;
+  border-bottom:2px dotted var(--c3) !important;
+}
+table.t tbody tr{transition:background .12s ease}
+table.t tbody tr:hover{background:var(--sel) !important}
+table.t td,table.t th{border-color:var(--bd) !important}
+
+/* ================= 按钮与表单 ================= */
+button.ctl,.ctl{
+  border-radius:999px !important;border:2px solid var(--bd) !important;
+  font-family:var(--fb);font-weight:700 !important;background:var(--panel) !important;
+  transition:transform .12s ease,box-shadow .12s ease,filter .12s ease;
+}
+button.ctl:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(146,116,84,.24)}
+button.ctl.pri,#saveBtn{
+  background:linear-gradient(120deg,#e9a97f,#b4a7cf) !important;
+  color:#fff !important;border-color:transparent !important;
+  box-shadow:0 6px 18px rgba(180,167,207,.38);
+}
+button.ctl.pri:hover,#saveBtn:hover{filter:brightness(1.06)}
+#saveBtn::before{content:"💾 "}
+
+.in,input[type=text],input[type=password],input[type=number],select,textarea{
+  border-radius:13px !important;border:2px solid var(--bd) !important;
+  background:var(--panel) !important;padding:6px 10px !important;
+  font-family:var(--fb);
+}
+.in:focus,input:focus,select:focus,textarea:focus{
+  outline:none !important;border-color:var(--c1) !important;
+  box-shadow:0 0 0 4px var(--sel) !important;
+}
+textarea.cfg{font-family:ui-monospace,Consolas,monospace;border-radius:14px !important}
+
+/* ================= 杂项 ================= */
+*::-webkit-scrollbar{width:12px;height:12px}
+*::-webkit-scrollbar-thumb{
+  background:linear-gradient(180deg,var(--c1),var(--c3));border-radius:999px;
+  border:3px solid transparent;background-clip:content-box;
+}
+*::-webkit-scrollbar-track{background:transparent}
+#toasts>div{
+  border-radius:16px !important;border:2px solid var(--bd) !important;
+  box-shadow:var(--shadow) !important;font-family:var(--fb);
+}
+#toasts>div::before{content:"🎀 ";}
+
+/* ================= 手机端微调 ================= */
+@media (max-width:820px){
+  #brand{padding-left:46px !important}
+  .card{padding:14px 13px !important;border-radius:18px !important}
+  .card h2{font-size:14px !important}
+  #ttitle::before{content:""}
+  .port{flex:0 0 62px !important;border-radius:12px 12px 14px 14px !important}
+  .port .pn{font-size:11px}
+  .port .ps{font-size:9px}
+  #navlist li{padding:10px 12px !important}
+  button.ctl,.ctl{min-height:34px}
+  #top::after{bottom:-7px;height:7px;background-size:14px 7px}
+}
+@media (max-width:570px){
+  .port{flex:0 0 58px !important}
+  .card h2::before{font-size:12px}
+  .card::before{font-size:13px}
+}
+
+/* ================= 童话小屋（随机小故事） ================= */
+#fairy{
+  position:fixed;right:16px;bottom:16px;z-index:60;
+  display:flex;flex-direction:column;align-items:flex-end;gap:8px;
+  font:13px/1.65 var(--fb);
+}
+#fairyBubble{
+  display:none;width:52px;height:52px;border-radius:50%;
+  border:2.5px solid var(--c4);
+  background:linear-gradient(135deg,#f3d29a,#e9a97f);font-size:24px;line-height:1;
+  cursor:pointer;box-shadow:0 8px 20px rgba(146,116,84,.34);
+  animation:bob 2.6s ease-in-out infinite;
+}
+#fairy.min #fairyBubble{display:block}
+#fairy.min #fairyCard{display:none}
+#fairyCard{
+  width:326px;max-width:calc(100vw - 32px);
+  background:var(--panel);border:2.5px solid var(--c1);border-radius:22px;
+  box-shadow:0 14px 34px rgba(146,116,84,.28);overflow:hidden;
+}
+#fairyTop{
+  display:flex;align-items:center;gap:6px;padding:9px 12px;
+  background:linear-gradient(120deg,#f3d29a,#e9a97f 55%,#b4a7cf);
+  color:#3a2c1c;font-family:var(--fh);font-weight:800;
+}
+#fairyTop span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+#fairyTop button{
+  border:0;background:rgba(255,255,255,.6);border-radius:999px;cursor:pointer;
+  font-size:13px;line-height:1;padding:3px 7px;
+}
+#fairyTop button:hover{background:#fff}
+#fairyText{
+  padding:12px 14px;max-height:38vh;overflow-y:auto;color:var(--fg);
+  white-space:pre-wrap;font-size:12.5px;
+}
+#fairyText b{color:var(--ac)}
+#fairyMin{}
+@media (max-width:820px){
+  #fairy{right:8px;left:8px;bottom:8px;align-items:stretch}
+  #fairyCard{width:auto;max-width:none}
+  #fairyText{max-height:22vh;font-size:12px}
+  #fairyBubble{align-self:flex-end}
+}
+
+/* ============ v4 补丁：图标统一 / 圆体 / 磁贴 / 表格控件 / 卡片虚线 / 背景暗纹 ============ */
+
+/* ---- 1. 干掉原生 SVG 图标，只保留主题 emoji ---- */
+#navlist li > span:first-child,
+#navlist li > svg,
+#nav svg, #top svg, .card h2 svg { display: none !important; }
+#navlist li { gap: 0 !important; padding-left: 10px !important; }
+#navlist li::before {
+  font-size: 15px; width: 22px; text-align: center;
+  margin-right: 8px; line-height: 1; flex: none;
+  filter: saturate(.85) drop-shadow(0 1px 0 rgba(255,255,255,.6));
+}
+
+/* ---- 2. 全站圆体 + 标题柔光渐变 ---- */
+body, table, input, select, button, textarea, #nav, #top, .card, .port, th, td {
+  font-family: var(--fb) !important; letter-spacing: .2px;
+}
+h1, h2, #brandname, #ttitle, .card h2 {
+  font-family: var(--fh) !important; font-weight: 800 !important;
+  background: linear-gradient(100deg, var(--c1), var(--c3) 45%, var(--c2) 75%, var(--c4));
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(255,255,255,.7));
+}
+.card h2 { font-size: 16px !important; }
+.card h2::after { content: none !important; }
+
+/* ---- 3. 端口磁贴：南瓜弧形 + 主题状态色 ---- */
+.port {
+  border-radius: 15px 15px 18px 18px / 12px 12px 18px 18px !important;
+  background: var(--panel) !important;
+  border: 2px solid var(--c1) !important;
+  box-shadow: 0 3px 0 rgba(0,0,0,.05), inset 0 1px 0 rgba(255,255,255,.8) !important;
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+.port:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0,0,0,.10) !important; }
+.port.up, .port.s2g5, .port.s1000m, .port.s5g, .port.s10g { border-color: var(--c2) !important; }
+.port.down { border-color: var(--bd) !important; opacity: .82; }
+
+/* ---- 4. 表格 / 控件主题化 ---- */
+table.t { border-collapse: separate !important; border-spacing: 0 !important; }
+table.t th {
+  background: var(--panel2) !important; color: var(--fg2) !important;
+  font-weight: 700 !important; border-bottom: 2px dashed var(--c2) !important;
+  font-size: 12.5px !important; letter-spacing: .4px;
+}
+table.t td { border-bottom: 1px dotted var(--bd) !important; }
+table.t tbody tr:hover td { background: rgba(233,169,127,.07) !important; }
+table.t tbody tr:last-child td { border-bottom: none !important; }
+input, select, textarea, .in {
+  border-radius: 14px !important; border: 2px solid var(--bd) !important;
+  background: var(--panel) !important;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+input:focus, select:focus, textarea:focus, .in:focus {
+  border-color: var(--c1) !important;
+  box-shadow: 0 0 0 4px rgba(233,169,127,.18) !important; outline: none !important;
+}
+button, .btn, #saveBtn {
+  border-radius: 999px !important; border: none !important;
+  background: linear-gradient(100deg, var(--c1), var(--c3)) !important;
+  color: #fff !important; font-weight: 700 !important;
+  box-shadow: 0 3px 0 rgba(0,0,0,.08) !important;
+  transition: transform .12s ease, filter .12s ease;
+}
+button:hover, .btn:hover, #saveBtn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+button:active, .btn:active, #saveBtn:active { transform: translateY(1px); }
+input[type=checkbox], input[type=radio] { accent-color: var(--c1) !important; width: 17px; height: 17px; }
+.badge, .pill, .tag, .state {
+  border-radius: 999px !important; border: 1.5px solid var(--c2) !important;
+  background: rgba(255,255,255,.55) !important; font-weight: 700 !important;
+}
+
+/* ---- 5. 卡片内部分隔线换成主题虚线 ---- */
+.card hr, .card .sep, .card .divider { border: none !important; border-top: 2px dashed var(--c2) !important; opacity: .55; }
+
+/* ---- 6. 背景氛围：极低透明度暗纹 + 边角装饰 ---- */
+html::after {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(233,169,127,.10) 0 2px, transparent 3px),
+    radial-gradient(circle at 78% 62%, rgba(157,188,170,.10) 0 2px, transparent 3px),
+    radial-gradient(circle at 45% 88%, rgba(180,167,207,.10) 0 2px, transparent 3px);
+  background-size: 120px 120px, 160px 160px, 200px 200px;
+}
+body::before {
+  content: "🍄  🌿  🎃  ✨  🦌  🌙"; position: fixed; left: 14px; bottom: 10px;
+  font-size: 13px; letter-spacing: 14px; opacity: .28; z-index: 0; pointer-events: none;
 }
 </style>
 <script>
@@ -206,40 +776,51 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
     <span id="brandname">Switch</span>
   </div>
   <ul id="navlist"></ul>
-  <div id="navfoot"><span id="fver"></span></div>
+  <div id="navfoot">
+    <div>RTLPlayground</div>
+    <div id="fver"></div>
+    <div id="fhash"></div>
+  </div>
 </nav>
 
+<button id="nav-overlay" type="button"
+        aria-label="Close navigation menu">
+</button>
+
+<button id="burger" title="Menu">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--fg)" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+</button>
+  
 <div id="wrap">
   <header id="top">
-    <button id="burger" title="Menu">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--fg)" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-    </button>
+
     <span id="ttitle"></span>
+    <div id="strip"></div>
     <span id="dirty" data-i18n="hdr_dirty" data-i18n-t="hdr_dirty_t">unsaved changes</span>
-    <button class="ctl pri" id="saveBtn" data-i18n="hdr_save" data-i18n-t="hdr_save_t">Save to flash</button>
+    <button class="ctl" id="saveBtn" data-i18n="hdr_save" data-i18n-t="hdr_save_t">Save to flash</button>
   </header>
 
   <main>
     <section class="tab act" id="tab-dash">
-      <div class="card"><h2><span data-i18n="d_ports">Ports</span> <span class="hint" data-i18n="d_ports_h">click a port for details</span></h2>
-        <div id="strip"></div>
-      </div>
-      <div class="grid2">
-        <div class="card"><h2 data-i18n="d_system">System</h2><table class="t" id="sysinfo"></table></div>
-        <div class="card"><h2><span data-i18n="d_traffic">Traffic</span> <span class="hint" data-i18n="d_traffic_h">packets/s, live</span></h2>
-          <div class="scrollx"><table class="t" id="traffic">
-            <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="c_link">Link</th><th class="num" data-i18n="d_txpps">TX pps</th><th class="num" data-i18n="d_rxpps">RX pps</th><th class="num" data-i18n="d_txbad">TX bad</th><th class="num" data-i18n="d_rxbad">RX bad</th></tr></thead>
-            <tbody></tbody></table></div>
-        </div>
+      <div class="card"><h2 data-i18n="d_system">System</h2><dl class="sysinfo" id="sysinfo"></dl></div>
+      <div class="card"><h2 data-i18n="c_port">Port</h2>
+        <div class="scrollx"><table class="t with-actions" id="traffic">
+          <thead><tr>
+            <th data-i18n="c_port">Port</th><th data-i18n="c_link">Link</th><th>VLAN ID</th>
+            <th class="num" data-i18n="d_tx_rate">TX rate</th><th class="num" data-i18n="st_txg">TX good</th><th class="num" data-i18n="st_txb">TX errors</th>
+            <th class="num" data-i18n="d_rx_rate">RX rate</th><th class="num" data-i18n="st_rxg">RX good</th><th class="num" data-i18n="st_rxb">RX errors</th>
+            <th data-i18n="st_details">Details</th>
+          </tr></thead>
+          <tbody></tbody></table></div>
       </div>
     </section>
 
     <section class="tab" id="tab-ports">
       <div class="card"><h2 data-i18n="pt_title">Port configuration</h2>
-        <div class="scrollx"><table class="t" id="ptable">
-          <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="c_name">Name</th><th data-i18n="c_link">Link</th><th data-i18n="pt_conn">Connected</th><th data-i18n="pt_speed">Speed</th><th data-i18n="c_enabled">Enabled</th><th data-i18n="pt_mtu">MTU</th><th></th></tr></thead>
+        <div class="scrollx"><table class="t with-actions" id="ptable">
+          <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="c_name">Name</th><th data-i18n="c_link">Link</th><th data-i18n="pt_conn">Devices learned</th><th data-i18n="pt_speed">Speed</th><th data-i18n="c_enabled">Enabled</th><th data-i18n="pt_mtu">MTU</th><th></th></tr></thead>
           <tbody></tbody></table></div>
-        <p class="small mut" style="margin-top:8px" data-i18n="pt_sfp_note">SFP speed is set per slot and is not saved in the startup config.</p>
+        <p class="small mut" style="margin-top:8px" data-i18n="pt_sfp_note">Use Save to flash to keep SFP speed after reboot.</p>
       </div>
     </section>
 
@@ -248,91 +829,134 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
         <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
           <span class="switch"><input type="checkbox" id="stpen"><i></i></span></label>
         <p class="small mono" id="stpids">-</p>
-        <div id="stpbridge" style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-top:10px">
-          <label><span class="small mut" data-i18n="stp_version">Version</span><br><select class="in" id="stpver"><option value="rstp">RSTP</option><option value="stp" data-i18n="stp_v_stp">STP compatible</option></select></label>
-          <label><span class="small mut" data-i18n="stp_prio">Bridge priority</span><br><select class="in" id="stpprio"></select></label>
-          <label><span class="small mut" data-i18n="stp_hello">Hello [s]</span><br><input class="in sm" id="stphello" type="number" min="1" max="10"></label>
-          <label><span class="small mut" data-i18n="stp_maxage">Max age [s]</span><br><input class="in sm" id="stpmaxage" type="number" min="6" max="40"></label>
-          <label><span class="small mut" data-i18n="stp_fwd">Forward delay [s]</span><br><input class="in sm" id="stpfwd" type="number" min="4" max="30"></label>
-          <label><span class="small mut" data-i18n="stp_txhold">TX hold</span><br><input class="in sm" id="stptxhold" type="number" min="1" max="10"></label>
+        <div id="stpbridge" class="options" style="margin-top:10px">
+          <label><span class="small mut" data-i18n="stp_version">Version</span><select class="in" id="stpver"><option value="rstp">RSTP</option><option value="stp" data-i18n="stp_v_stp">STP compatible</option></select></label>
+          <label><span class="small mut" data-i18n="stp_pcs">Path cost</span><select class="in" id="stppcs"><option value="long" data-i18n="stp_pcs_long">Long (32 bit)</option><option value="short" data-i18n="stp_pcs_short">Short (16 bit)</option></select></label>
+          <label><span class="small mut" data-i18n="stp_bh">BPDUs while disabled</span><select class="in" id="stpbh"><option value="flood" data-i18n="stp_bh_flood">Flood</option><option value="filter" data-i18n="stp_bh_filter">Filter</option></select></label>
+          <label><span class="small mut" data-i18n="stp_prio">Bridge priority</span><select class="in" id="stpprio"></select></label>
+          <label><span class="small mut" data-i18n="stp_hello">Hello [s]</span><input class="in" id="stphello" type="number" min="1" max="10"></label>
+          <label><span class="small mut" data-i18n="stp_maxage">Max age [s]</span><input class="in" id="stpmaxage" type="number" min="6" max="40"></label>
+          <label><span class="small mut" data-i18n="stp_fwd">Forward delay [s]</span><input class="in" id="stpfwd" type="number" min="4" max="30"></label>
+          <label><span class="small mut" data-i18n="stp_txhold">TX hold</span><input class="in" id="stptxhold" type="number" min="1" max="10"></label>
         </div>
         <div style="margin-top:10px"><button class="ctl pri" id="stpbapply" data-i18n="stp_bridge_apply">Apply bridge settings</button></div>
         <p class="small mut" style="margin-top:8px" data-i18n="stp_prio_note">Lower priority wins the root election (default 8 = 32768). Settings apply immediately; use Save to flash to keep them.</p>
       </div>
       <div class="card"><h2 data-i18n="stp_portcfg">Port configuration</h2>
-        <div class="scrollx"><table class="t" id="stpcfg">
+        <div class="scrollx"><table class="t with-actions" id="stpcfg">
           <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="c_enabled">Enabled</th><th data-i18n="stp_edge">Edge</th><th data-i18n="stp_pcost">Path cost</th><th data-i18n="stp_pprio">Priority</th><th data-i18n="stp_guard">Guard</th><th data-i18n="stp_filter">BPDU filter</th><th data-i18n="stp_p2p">Point-to-point</th><th></th></tr></thead>
           <tbody></tbody></table></div>
         <p class="small mut" style="margin-top:8px" data-i18n="stp_port_note">Edge ports forward immediately and cause no topology change; Auto treats a port as edge after 3 s without BPDUs, and any received BPDU revokes it. Path cost 0 = automatic.</p>
       </div>
       <div class="card"><h2 data-i18n="stp_status">Port status</h2>
-        <div class="scrollx"><table class="t" id="stpstat">
-          <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="stp_role">Role</th><th data-i18n="c_state">State</th><th data-i18n="stp_db">Designated bridge</th><th data-i18n="stp_dp">Designated port</th><th data-i18n="stp_dc">Designated cost</th><th data-i18n="stp_oedge">Oper. edge</th><th data-i18n="stp_op2p">Oper. P2P</th></tr></thead>
+        <div class="scrollx"><table class="t with-actions" id="stpstat">
+          <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="stp_role">Role</th><th data-i18n="c_state">State</th><th data-i18n="stp_db">Designated bridge</th><th data-i18n="stp_dp">Designated port</th><th data-i18n="stp_dc">Designated cost</th><th data-i18n="stp_oedge">Oper. edge</th><th data-i18n="stp_op2p">Oper. P2P</th><th data-i18n="stp_proto">Protocol</th><th></th></tr></thead>
           <tbody></tbody></table></div>
       </div>
-    </section>
-
-    <section class="tab" id="tab-stats">
-      <div class="card"><h2><span data-i18n="st_title">Port statistics</span> <span class="hint" data-i18n="st_h">totals since boot</span></h2>
-        <div class="scrollx"><table class="t" id="stable">
-          <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="c_name">Name</th><th data-i18n="c_link">Link</th><th class="num" data-i18n="st_txg">TX good</th><th class="num" data-i18n="st_txb">TX bad</th><th class="num" data-i18n="st_rxg">RX good</th><th class="num" data-i18n="st_rxb">RX bad</th><th></th></tr></thead>
-          <tbody></tbody></table></div>
+      <div class="card"><details id="stpcntd"><summary><h2 style="display:inline" data-i18n="stp_cnt">Counters</h2></summary>
+        <div class="scrollx"><table class="t" id="stpcnt">
+          <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="stp_crx">BPDUs received</th><th data-i18n="stp_ctx">BPDUs sent</th><th data-i18n="stp_ctrx">TC received</th><th data-i18n="stp_cttx">TC sent</th><th data-i18n="stp_cage">Last BPDU [s]</th></tr></thead>
+          <tbody></tbody></table></div></details>
       </div>
     </section>
 
     <section class="tab" id="tab-vlan">
-      <div class="card"><h2><span data-i18n="v_title">VLANs</span> <span class="hint"><span data-i18n="v_mgmt">Management VLAN</span>: <span id="vmgmtcur">-</span></span></h2>
-        <div class="scrollx"><table class="t" id="vtable">
+      <div class="card"><h2><span data-i18n="v_title">VLANs</span><span id="vmgmtcur"></span></h2>
+        <div class="scrollx"><table class="t with-actions" id="vtable">
           <thead><tr><th data-i18n="v_vid">VID</th><th data-i18n="c_name">Name</th><th data-i18n="v_members">Members</th><th data-i18n="v_tagged">Tagged</th><th data-i18n="v_untagged">Untagged</th><th data-i18n="v_pvid_on">PVID on</th><th></th></tr></thead>
           <tbody></tbody></table></div>
-        <p class="small mut" id="vempty" style="display:none;margin-top:6px" data-i18n="v_empty">No VLANs configured.</p>
-      </div>
-      <div class="card"><h2 data-i18n="v_editor">VLAN editor</h2>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
-          <label><span data-i18n="v_vid">VID</span> <input class="in sm" id="vvid" type="number" min="1" max="4094"></label>
-          <label><span data-i18n="c_name">Name</span> <input class="in" id="vname" size="12" maxlength="15" data-i18n-p="v_optional"></label>
-          <button class="ctl" id="vload" data-i18n="c_load">Load</button>
-          <button class="ctl pri" id="vapply" data-i18n="c_apply">Apply</button>
-          <button class="ctl" id="vmgmt" data-i18n="v_setmgmt" data-i18n-t="v_setmgmt_t">Set as mgmt VLAN</button>
+        <div class="actions">
+          <button class="ctl pri" id="vlan_add" data-i18n="v_add">Add a new VLAN</button>
         </div>
-        <div class="scrollx"><table class="t" id="vedit"><tbody></tbody></table></div>
-        <p class="small mut" style="margin-top:6px" data-i18n="v_legend">U = untagged member, T = tagged member, - = not a member. PVID assigns this VLAN to untagged ingress traffic.</p>
+        <p class="small mut" id="vempty" style="display:none" data-i18n="v_empty">No VLANs configured.</p>
       </div>
-      <div class="card"><h2><span data-i18n="v_ingress">Ingress filtering</span> <span class="hint" data-i18n="v_ingress_h">write-only: the state is not readable from the switch</span></h2>
-        <div class="scrollx"><table class="t" id="ingress"><tbody></tbody></table></div>
-        <div style="margin-top:10px"><button class="ctl pri" id="ingapply" data-i18n="v_ing_apply">Apply ingress modes</button></div>
+      <div class="card"><h2><span data-i18n="v_editor">VLAN editor</span> <span class="hint" id="vtitle"></span></h2>
+        <div><label class="row"><span class="lb" style="width:150px;" data-i18n="v_setmgmt_t"></span>
+          <span class="switch"><input type="checkbox" id="vmgmtpromote"><i></i></span>
+        </label></div>
+        <div class="scrollx"><table class="t" id="vedit"><tbody></tbody></table></div>
+        <div class="actions"><button class="ctl pri" id="vapply" data-i18n="c_apply">Apply</button></div>
+        <p class="small mut" data-i18n="v_legend">U = untagged member, T = tagged member, - = not a member. PVID assigns this VLAN to untagged ingress traffic.</p>
       </div>
     </section>
 
     <section class="tab" id="tab-l2">
-      <div class="card"><h2><span data-i18n="l2_title">MAC address table</span>
+      <div class="card">
+        <form class="row" id="l2aging-form">
+          <label class="row"><span data-i18n="l2_aging">Aging time</span>
+            <input class="in sm" id="l2aging" type="number" min="1" max="13107" required disabled>
+            <span class="small mut" data-i18n="l2_aging_hint">Seconds (1–13107, default ≈300)</span>
+          </label>
+          <button class="ctl pri" id="l2aging-apply" data-i18n="c_apply" disabled>Apply</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2 data-i18n="l2_static_title">Static MAC table</h2>
+        <div class="scrollx"><table class="t with-actions" id="l2-static-table">
+          <thead><tr><th>MAC</th><th data-i18n="l2_static_name">Hostname (optional)</th><th>VLAN</th><th data-i18n="c_port">Port</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+        <div class="actions">
+          <button class="ctl pri" id="l2-static-add" data-i18n="l2_static_add" disabled>Add entry</button>
+        </div>
+        <p class="small mut" id="l2-static-status" role="status" hidden></p>
+      </div>
+      <div class="card"><h2><span data-i18n="l2_title">IP/MAC table</span>
         <span class="hint"><input class="in" id="l2filter" data-i18n-p="l2_filter" size="14"></span></h2>
-        <div style="display:flex;gap:10px;margin-bottom:10px">
+        <div class="actions" style="margin-bottom:10px">
           <button class="ctl" id="l2refresh" data-i18n="c_refresh">Refresh</button>
-          <button class="ctl" id="l2flush" data-i18n="l2_flush">Flush learned entries</button>
+          <button class="ctl danger" id="l2flush" data-i18n="l2_flush">Flush learned entries</button>
           <span class="small mut" id="l2count" style="align-self:center"></span>
         </div>
-        <div class="scrollx"><table class="t" id="l2table">
-          <thead><tr><th data-sort="pport"><span data-i18n="c_port">Port</span><span class="arrow"></span></th><th data-sort="mac">MAC<span class="arrow"></span></th><th data-sort="vlan">VLAN<span class="arrow"></span></th><th data-sort="stat"><span data-i18n="c_type">Type</span><span class="arrow"></span></th><th></th></tr></thead>
+        <div class="scrollx"><table class="t with-actions" id="l2table">
+          <thead><tr><th data-sort="pport"><span data-i18n="c_port">Port</span><span class="arrow"></span></th><th data-sort="mac">MAC<span class="arrow"></span></th><th data-sort="ip">IPv4<span class="arrow"></span></th><th data-i18n="l2_hostname">Hostname</th><th data-sort="vlan">VLAN<span class="arrow"></span></th><th data-sort="stat"><span data-i18n="c_type">Type</span><span class="arrow"></span></th><th></th></tr></thead>
           <tbody></tbody></table></div>
       </div>
     </section>
 
     <section class="tab" id="tab-mirror">
       <div class="card"><h2 data-i18n="m_title">Port mirroring</h2>
-        <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+        <div class="actions" style="margin-bottom:10px">
           <span class="badge" id="mstate">off</span>
           <label><span data-i18n="m_monitor">Monitor port</span> <select class="in" id="mport"></select></label>
           <button class="ctl pri" id="mapply" data-i18n="c_apply">Apply</button>
           <button class="ctl" id="moff" data-i18n="c_disable">Disable</button>
         </div>
-        <div class="scrollx"><table class="t" id="mtable"><tbody></tbody></table></div>
+        <div class="mirror-ports" id="mirror-ports"></div>
         <p class="small mut" style="margin-top:6px" data-i18n="m_note">Both = mirror RX and TX of the port to the monitor port.</p>
+      </div>
+    </section>
+
+    <section class="tab" id="tab-lldp">
+      <div class="card"><h2 data-i18n="lldp_title">LLDP</h2>
+        <label class="row"><span class="lb" data-i18n="lldp_enabled">Enabled</span>
+          <span class="switch"><input type="checkbox" id="lldp_en"><i></i></span>
+        </label>
+        <div class="scrollx"><table class="t" id="lldp_table">
+          <thead><tr><th data-i18n="c_port">Port Number</th><th data-i18n="lldp_portname">Name</th><th data-i18n="lldp_enable">Send Frames</th></tr></thead>
+          <tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <section class="tab" id="tab-isolate">
+      <div class="card"><h2 data-i18n="iso_title">Port isolation</h2>
+        <p class="small mut" style="margin-bottom:10px" data-i18n="iso_intro">A frame entering a port may only leave through the ports ticked in its row.</p>
+        <div class="scrollx"><table class="t" id="isotbl"><thead></thead><tbody></tbody></table></div>
+        <div class="actions">
+          <button class="ctl pri" id="isoapply" data-i18n="c_apply">Apply</button>
+          <button class="ctl" id="isoall" data-i18n="iso_all">Allow all</button>
+        </div>
+        <p class="small mut" data-i18n="iso_legend">The cell of the port itself is always allowed.</p>
       </div>
     </section>
 
     <section class="tab" id="tab-lag">
       <div id="lagwrap" class="grid2"></div>
+      <div class="card" style="margin-top:14px"><h2 data-i18n="lacp_heading">LACP (802.3ad)</h2>
+        <div class="scrollx"><table class="t" id="lacptbl">
+          <thead><tr><th data-i18n="c_port">Port</th><th>LAG</th><th data-i18n="lacp_actor">Actor</th><th data-i18n="lacp_partner">Partner</th><th data-i18n="lacp_rxstate">RX state</th><th data-i18n="lacp_rx">LACPDUs received</th><th data-i18n="lacp_psys">Partner system</th></tr></thead>
+          <tbody></tbody></table></div>
+      </div>
       <p class="small mut" style="margin-top:10px" data-i18n="lag_note">A LAG needs at least one member to be saved in the startup config; applying an empty group clears it.</p>
     </section>
 
@@ -347,91 +971,244 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
 
     <section class="tab" id="tab-bw">
       <div class="card"><h2><span data-i18n="bw_title">Bandwidth limits</span> <span class="hint" data-i18n="bw_h">Mbit/s, 0.016-10000</span></h2>
-        <div class="scrollx"><table class="t" id="btable">
+        <div class="scrollx"><table class="t with-actions" id="btable">
           <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="bw_in">Ingress limit</th><th>Mbit/s</th><th data-i18n="bw_exceed">When exceeded</th><th data-i18n="bw_out">Egress limit</th><th>Mbit/s</th><th></th></tr></thead>
           <tbody></tbody></table></div>
+      </div>
+      <div class="card"><h2><span data-i18n="sc_title">Storm control</span> <span class="hint" data-i18n="sc_h">per port and traffic type, empty = off</span></h2>
+        <div class="scrollx"><table class="t with-actions" id="sctable">
+          <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="sc_bcast">Broadcast</th><th data-i18n="sc_mcast">Multicast</th><th data-i18n="sc_ucast">Unknown unicast</th><th data-i18n="sc_umcast">Unknown multicast</th><th></th></tr></thead>
+          <tbody></tbody></table></div>
+        <p class="small mut" style="margin-top:8px" data-i18n="sc_note">Frames of a type above its limit are dropped where they enter the switch.</p>
+      </div>
+    </section>
+
+    <section class="tab grid2" id="tab-multicast">
+      <div class="card"><h2 data-i18n="nav_igmp">IGMP Snooping</h2>
+        <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
+          <span class="switch"><input type="checkbox" id="igmp-enabled" disabled><i></i></span></label>
+        <button class="ctl pri" id="igmp-apply" data-i18n="c_apply" disabled>Apply</button>
+        <button class="ctl" id="igmp-refresh" data-i18n="c_refresh">Refresh</button>
+      </div>
+      <div class="card"><h2 data-i18n="nav_mld">MLD Snooping</h2>
+        <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
+          <span class="switch"><input type="checkbox" id="mld-enabled" disabled><i></i></span></label>
+        <p class="small mut" data-i18n="mld_note">MLDv1 uses hardware snooping. MLDv2 reports and unknown IPv6 multicast are flooded.</p>
+        <button class="ctl pri" id="mld-apply" data-i18n="c_apply" disabled>Apply</button>
+        <button class="ctl" id="mld-refresh" data-i18n="c_refresh">Refresh</button>
       </div>
     </section>
 
     <section class="tab" id="tab-system">
-      <div class="grid2">
+      <div class="grid2 system-grid">
         <div class="card"><h2 data-i18n="sy_network">Network</h2>
           <label class="row"><span class="lb" data-i18n="i_host">Hostname</span><input class="in" id="sy-host" maxlength="23"></label>
+          <label class="row"><span class="lb" data-i18n="sy_mode">Addressing</span><select class="in" id="sy-mode" data-i18n-t="sy_dhcp_t"><option value="static" data-i18n="sy_static">Static</option><option value="dhcp">DHCP</option></select></label>
           <label class="row"><span class="lb" data-i18n="i_ip">IP address</span><input class="in" id="sy-ip" size="15"></label>
           <label class="row"><span class="lb" data-i18n="i_mask">Netmask</span><input class="in" id="sy-mask" size="15"></label>
           <label class="row"><span class="lb" data-i18n="i_gw">Gateway</span><input class="in" id="sy-gw" size="15"></label>
+          <label class="row"><span class="lb" data-i18n="sy_dns1">DNS server</span><input class="in" id="sy-dns1" size="15"></label>
+          <label class="row"><span class="lb" data-i18n="sy_dns2">Second DNS</span><input class="in" id="sy-dns2" size="15"></label>
+          <p class="small mut" id="sy-dnsdhcp"></p>
           <div style="display:flex;gap:10px;margin-top:12px">
             <button class="ctl pri" id="sy-apply" data-i18n="c_apply">Apply</button>
-            <button class="ctl" id="sy-dhcp" data-i18n="sy_dhcp" data-i18n-t="sy_dhcp_t">Use DHCP</button>
           </div>
         </div>
         <div class="card"><h2 data-i18n="sy_services">Services</h2>
-          <label class="row" style="justify-content:space-between"><span data-i18n="sy_igmp">IGMP snooping</span>
-            <span class="switch"><input type="checkbox" id="sy-igmp"><i></i></span></label>
           <label class="row" style="justify-content:space-between"><span data-i18n="i_syslog">Syslog</span>
             <span class="switch"><input type="checkbox" id="sy-syslog"><i></i></span></label>
-          <div class="row" style="display:flex;gap:8px;align-items:center;margin:-2px 0 10px">
-            <span class="small mut" data-i18n="sy_server">Server</span>
-            <input class="in" id="sy-sysip" style="flex:1;min-width:0;width:0" data-i18n-p="sy_sysip">
-            <span class="small mut" data-i18n="sy_port">Port</span>
-            <input class="in" id="sy-sysport" style="width:64px" type="number" min="1" max="65535"></div>
+          <label class="row"><span class="lb" data-i18n="sy_server">Server</span>
+            <input class="in" id="sy-sysip" data-i18n-p="sy_sysip"></label>
+          <label class="row"><span class="lb" data-i18n="sy_port">Port</span>
+            <input class="in" id="sy-sysport" type="number" min="1" max="65535"></label>
+          <label class="row"><span class="lb" data-i18n="sy_sesstmo">Session timeout (s)</span>
+            <input class="in" id="sy-sesstmo" type="number" min="1" max="65535"></label>
           <p class="small mut" data-i18n="sy_services_note">Service state reflects the startup config; runtime state is not readable.</p>
         </div>
+        <div class="card" id="sy-ntpcard"><h2 data-i18n="sy_time">Time</h2>
+          <label class="row" style="justify-content:space-between"><span data-i18n="sy_ntp">NTP</span>
+            <span class="switch"><input type="checkbox" id="sy-ntp"><i></i></span></label>
+          <label class="row"><span class="lb" data-i18n="sy_ntpsrv">NTP server</span><input class="in" id="sy-ntpsrv" maxlength="47" data-i18n-p="sy_ntpsrv_p"></label>
+          <label class="row"><span class="lb" data-i18n="sy_ntpint">Poll interval [min]</span><input class="in sm" id="sy-ntpint" type="number" min="1" max="1440"></label>
+          <label class="row"><span class="lb" data-i18n="sy_tz">Time zone</span><select class="in" id="sy-tz"></select></label>
+          <label class="row"><span class="lb" data-i18n="sy_dst">Daylight saving</span><select class="in" id="sy-dst"><option value="off" data-i18n="c_offc">Off</option><option value="eu" data-i18n="sy_dst_eu">Europe</option><option value="us" data-i18n="sy_dst_us">United States</option></select></label>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px">
+            <button class="ctl pri" id="sy-ntpapply" data-i18n="c_apply">Apply</button>
+            <button class="ctl" id="sy-ntprefresh" data-i18n="c_refresh">Refresh</button>
+            <button class="ctl" id="sy-browser-sync" data-i18n="sy_browser_sync">Sync with browser</button>
+          </div>
+          <label class="row" style="margin-top:10px"><span class="lb" data-i18n="sy_now">Local time</span><span class="mono" id="sy-now">-</span></label>
+          <label class="row"><span class="lb" data-i18n="sy_sync">Last synchronisation</span><span id="sy-sync">-</span></label>
+          <label class="row"><span class="lb" data-i18n="sy_ntpaddr">Server address</span><span class="mono" id="sy-ntpaddr">-</span></label>
+          <p class="small mut" style="margin-top:8px" data-i18n="sy_time_note">The switch has no battery backed clock.</p>
+        </div>
         <div class="card"><h2 data-i18n="sy_password">Admin password</h2>
-          <label class="row"><span class="lb" data-i18n="sy_newpw">New password</span><input class="in" id="sy-pw1" type="password" maxlength="20"></label>
-          <label class="row"><span class="lb" data-i18n="sy_repeat">Repeat</span><input class="in" id="sy-pw2" type="password" maxlength="20"></label>
+          <label class="row"><span class="lb" data-i18n="sy_newpw">New password</span><input class="in" id="sy-pw1" type="password" autocomplete="new-password"></label>
+          <label class="row"><span class="lb" data-i18n="sy_repeat">Repeat</span><input class="in" id="sy-pw2" type="password" autocomplete="new-password"></label>
           <button class="ctl pri" id="sy-pwapply" style="margin-top:8px" data-i18n="sy_pwapply">Change password</button>
           <p class="small mut" style="margin-top:8px" data-i18n="sy_pw_note">Takes effect immediately; save to flash to keep it after reboot.</p>
         </div>
         <div class="card"><h2 data-i18n="sy_console">Console</h2>
           <div style="display:flex;gap:8px">
-            <input class="in" id="sy-cmd" style="flex:1" data-i18n-p="sy_cmd" spellcheck="false">
+            <input class="in" id="sy-cmd" data-i18n-p="sy_cmd" spellcheck="false">
             <button class="ctl pri" id="sy-send" data-i18n="sy_send">Send</button>
           </div>
-          <pre class="cfg" id="sy-cout" style="margin-top:10px;min-height:70px;max-height:180px;overflow:auto"></pre>
+          <pre class="cfg" id="sy-cout"></pre>
         </div>
         <div class="card"><h2 data-i18n="sy_display">Display</h2>
           <label class="row"><span class="lb" data-i18n="sy_lang">Language</span>
             <select class="in" id="langSel">
               <option value="en">English</option>
-              <option value="ja">日本語</option>
-              <option value="zh">中文</option>
+              <option value="zh">简体中文</option>
             </select></label>
           <label class="row"><span class="lb" data-i18n="sy_theme">Theme</span>
             <select class="in" id="themeSel">
-              <option value="auto" data-i18n="th_auto">System</option>
-              <option value="auto-sel" data-i18n="th_auto_sel">System (Selenized)</option>
-              <option value="light" data-i18n="th_light">Light</option>
-              <option value="dark" data-i18n="th_dark">Dark</option>
-              <option value="sel-light" data-i18n="th_sel_light">Selenized Light</option>
-              <option value="sel-dark" data-i18n="th_sel_dark">Selenized Dark</option>
+              <option value="light">🌾 燕麦童话</option>
+              <option value="sel-light">🌿 松林晨雾</option>
+              <option value="dark">🎃 星夜南瓜</option>
+              <option value="sel-dark">🦄 南瓜夜色</option>
+              <option value="auto">跟随系统</option>
             </select></label>
           <p class="small mut" data-i18n="sy_display_note">Stored in this browser only.</p>
         </div>
       </div>
-      <div class="card" style="margin-top:16px"><h2><span data-i18n="sy_startup">Startup configuration</span>
-        <span class="hint"><span id="cfgbytes"></span>, <span data-i18n="sy_replayed">replayed on every boot</span></span></h2>
-        <textarea class="cfg" id="cfgedit" spellcheck="false"></textarea>
-        <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
-          <button class="ctl" id="cfgreload" data-i18n="sy_reload">Reload from flash</button>
-          <button class="ctl pri" id="cfgwrite" data-i18n="sy_write">Write to flash</button>
-          <span class="small mut" style="align-self:center" data-i18n="sy_unknown_note">Unknown lines are highlighted before writing.</span>
+      <div class="grid2" style="margin:16px 0">
+        <div class="card"><h2><span data-i18n="sy_startup">Startup configuration</span>
+          <span class="hint"><span id="cfgbytes"></span>, <span data-i18n="sy_replayed">replayed on every boot</span></span></h2>
+          <textarea class="cfg" id="cfgedit" spellcheck="false"></textarea>
+          <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
+            <button class="ctl" id="cfgreload" data-i18n="sy_reload">Reload from flash</button>
+            <button class="ctl pri" id="cfgwrite" data-i18n="sy_write">Write to flash</button>
+            <span class="small mut" style="align-self:center" data-i18n="sy_unknown_note">Unknown lines are highlighted before writing.</span>
+          </div>
+        </div>
+        <div class="card dangerzone"><h2 data-i18n="sy_maint">Maintenance</h2>
+          <div class="actions">
+            <button class="ctl danger" id="sy-reboot" data-i18n="sy_reboot">Reboot switch</button>
+            <button class="ctl danger" id="sy-factory-reset" data-i18n="sy_factory_reset">Restore factory settings</button>
+          </div>
         </div>
       </div>
-      <div class="card dangerzone" style="margin-top:16px"><h2 data-i18n="sy_maint">Maintenance</h2>
-        <button class="ctl danger" id="sy-reboot" data-i18n="sy_reboot">Reboot switch</button>
+      <div class="card" id="firmware-update"><h2 data-i18n="fw_title">Firmware update</h2>
+        <p class="small mut" style="margin-bottom:12px" data-i18n="fw_intro">Upload an RTLPlayground image (512 KiB .bin). The image is staged to flash and CRC-checked; on success the switch reboots itself, re-verifies the image and applies it. The startup configuration is preserved.</p>
+        <input type="file" id="fwfile" accept=".bin" style="max-width:100%" disabled>
+        <div id="fwinfo" class="small" style="margin:10px 0"></div>
+        <div class="actions">
+          <button class="ctl pri" id="fwup" disabled data-i18n="fw_upload">Upload</button>
+          <progress id="fwprog" max="100" value="0" style="display:none;width:min(100%,220px)"></progress>
+          <span class="small" id="fwstat"></span>
+        </div>
+      </div>
+    </section>
+    <section class="tab grid2" id="tab-dhcp">
+      <div class="card"><h2 data-i18n="nav_dhcp-server">DHCP Server</h2>
+        <fieldset id="dhcpd-controls" disabled style="border:0;padding:0;min-width:0">
+          <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
+            <span class="switch"><input type="checkbox" id="dhcpd-on"><i></i></span></label>
+          <label class="row"><span class="lb" data-i18n="dhcpd_vlan">VLAN</span>
+            <select class="in" id="dhcpd-vlan"></select></label>
+          <label class="row" id="dhcpd-address-row" style="display:none"><span class="lb" data-i18n="dhcpd_address">Server IP</span>
+            <input class="in" id="dhcpd-address" size="15" placeholder="0.0.0.0"></label>
+          <label class="row"><span class="lb" data-i18n="dhcpd_first">Start address</span>
+            <input class="in" id="dhcpd-first" size="15"></label>
+          <label class="row"><span class="lb" data-i18n="dhcpd_last">End address</span>
+            <input class="in" id="dhcpd-last" size="15"></label>
+          <label class="row"><span class="lb" data-i18n="i_gw">Gateway</span>
+            <input class="in" id="dhcpd-gateway" size="15"></label>
+          <label class="row"><span class="lb">DNS 1</span><input class="in" id="dhcpd-dns1" size="15"></label>
+          <label class="row"><span class="lb">DNS 2</span><input class="in" id="dhcpd-dns2" size="15"></label>
+          <label class="row"><span class="lb" data-i18n="dhcpd_lease">Lease (seconds)</span>
+            <input class="in" id="dhcpd-lease" type="number" min="1" max="65535"></label>
+          <label class="row"><span class="lb" data-i18n="dhcpd_option_mode">Option 43 mode</span>
+            <select class="in" id="dhcpd-option-mode"><option value="0" data-i18n="dhcpd_none">None</option>
+              <option value="1">HEX</option><option value="2">ASCII</option></select></label>
+          <label class="row"><span class="lb" data-i18n="dhcpd_option_value">Option 43 value</span>
+            <input class="in" id="dhcpd-option-value" maxlength="64" size="34" disabled></label>
+          <button class="ctl pri" id="dhcpd-apply" data-i18n="c_apply">Apply</button>
+        </fieldset>
+        <p class="small mut" id="dhcpd-client-note" data-i18n="dhcpd_client_note" hidden>Switch management addressing to Static to enable the DHCP server.</p>
+        <p class="small mut" data-i18n="dhcpd_note">Use any range from .1 through .254 in the /24. The server and gateway addresses are reserved. Blank gateway and DNS 1 inherit the system settings.</p>
+      </div>
+      <div class="card"><h2 data-i18n="nav_dhcp-snooping">DHCP Snooping</h2>
+        <fieldset id="dhcp-snoop" disabled style="border:0;padding:0;min-width:0">
+          <label class="row"><span data-i18n="c_enabled">Enabled</span>
+            <span class="switch"><input type="checkbox" id="dhcp-snoop-on"><i></i></span></label>
+          <div class="row" id="dhcp-snoop-trust" role="group" aria-labelledby="dhcp-snoop-trust-label" style="display:flex;gap:8px;flex-wrap:wrap">
+            <span class="small mut" id="dhcp-snoop-trust-label" data-i18n="sy_dhcp_trust">Trusted ports</span>
+            <span id="dhcp-snoop-trust-ports" style="display:flex;gap:8px;flex-wrap:wrap"></span>
+          </div>
+          <button class="ctl pri" id="dhcp-snoop-apply" data-i18n="c_apply" disabled>Apply</button>
+        </fieldset>
       </div>
     </section>
 
-    <section class="tab" id="tab-fw">
-      <div class="card"><h2 data-i18n="fw_title">Firmware update</h2>
-        <p class="small mut" style="margin-bottom:12px" data-i18n="fw_intro">Upload an RTLPlayground image (512 KiB .bin). The image is staged to flash and CRC-checked; on success the switch reboots itself, re-verifies the image and applies it. The startup configuration is preserved.</p>
-        <input type="file" id="fwfile" accept=".bin">
-        <div id="fwinfo" class="small" style="margin:10px 0"></div>
-        <div style="display:flex;gap:10px;align-items:center">
-          <button class="ctl pri" id="fwup" disabled data-i18n="fw_upload">Upload</button>
-          <progress id="fwprog" max="100" value="0" style="display:none;width:220px"></progress>
-          <span class="small" id="fwstat"></span>
+    <section class="tab" id="tab-tools">
+      <div class="card"><h2 data-i18n="wol_title">Wake-on-LAN</h2>
+        <p class="small mut" data-i18n="wol_intro">Send a magic packet to a MAC address. Without a VLAN the management VLAN is used; VLAN 0 sends the packet untagged.</p>
+        <label class="row"><span class="lb" data-i18n="wol_mac">MAC address</span>
+          <input class="in mono" id="wolmac" maxlength="17" spellcheck="false" data-i18n-p="wol_mac_p" placeholder="aa:bb:cc:dd:ee:ff"></label>
+        <label class="row"><span class="lb" data-i18n="wol_vlan">VLAN (optional)</span>
+          <input class="in sm" id="wolvlan" type="number" min="0" max="4094" data-i18n-p="wol_vlan_p" placeholder="Auto"></label>
+        <div style="margin-top:10px"><button class="ctl pri" id="wolsend" data-i18n="wol_send">Send magic packet</button></div>
+      </div>
+      <div class="card">
+        <h2 data-i18n="wol_schedule">Scheduled wake-up</h2>
+        <p class="small mut" data-i18n="wol_schedule_note">Uses the switch's local time after clock synchronization. Leave the time blank for manual wake-up only.</p>
+        <div class="scrollx"><table class="t with-actions" id="wol-hosts">
+          <thead><tr><th data-i18n="c_name">Name</th><th data-i18n="wol_mac">MAC address</th><th data-i18n="wol_daily">Daily time</th><th>VLAN</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+        <div class="actions">
+          <button class="ctl pri" id="wol-add" data-i18n="wol_add" disabled>Add host</button>
+        </div>
+        <p class="small mut" id="wol-status" role="status"></p>
+      </div>
+      <div class="grid2" style="margin-bottom:16px">
+      <div class="card"><h2 data-i18n="ping_settings">Settings</h2>
+        <form id="ping-form">
+          <label class="row"><span class="lb" data-i18n="ping_type">Address type</span>
+            <select class="in" id="ping-type">
+              <option value="host" data-i18n="ping_host">Hostname</option>
+              <option value="ip">IPv4</option>
+            </select>
+          </label>
+          <label class="row"><span class="lb" data-i18n="ping_target">Target address</span>
+            <input class="in mono" id="ping-target" maxlength="47" spellcheck="false" required>
+          </label>
+          <label class="row"><span class="lb" data-i18n="ping_count">Packet count</span>
+            <input class="in sm" id="ping-count" type="number" min="1" max="65535" value="4" required>
+            <span class="small mut">1–65535</span>
+          </label>
+          <div class="row">
+            <button class="ctl pri" id="ping-start" type="submit">Ping</button>
+            <button class="ctl" id="ping-stop" type="button" data-i18n="ping_stop" disabled>Stop</button>
+          </div>
+        </form>
+      </div>
+      <div class="card"><h2 data-i18n="ping_results">Ping results</h2>
+        <table class="t"><tbody>
+          <tr><th scope="row" data-i18n="ping_status">Status</th><td id="ping-status" role="status">—</td></tr>
+          <tr><th scope="row" data-i18n="ping_sent">Packets sent</th><td id="ping-sent">0</td></tr>
+          <tr><th scope="row" data-i18n="ping_received">Packets received</th><td id="ping-received">0</td></tr>
+          <tr><th scope="row" data-i18n="ping_loss">Packet loss</th><td id="ping-loss">0%</td></tr>
+          <tr><th scope="row" data-i18n="ping_min">Minimum RTT</th><td id="ping-min">—</td></tr>
+          <tr><th scope="row" data-i18n="ping_max">Maximum RTT</th><td id="ping-max">—</td></tr>
+          <tr><th scope="row" data-i18n="ping_avg">Average RTT</th><td id="ping-avg">—</td></tr>
+        </tbody></table>
+      </div>
+      </div>
+      <div class="card">
+        <h2 data-i18n="nav_cabletest">Cable diagnostics</h2>
+        <label class="row"><span class="lb" data-i18n="c_port">Port</span>
+          <select class="in" id="cable-port" disabled></select></label>
+        <button class="ctl pri" id="cable-start" data-i18n="cable_start" disabled>Run test</button>
+        <p class="small mut" id="cable-status" role="status"></p>
+        <div class="scrollx" id="cable-results" hidden>
+          <table class="t"><thead><tr>
+            <th scope="col" data-i18n="cable_pair">Pair</th>
+            <th scope="col" data-i18n="ping_status">Status</th>
+            <th scope="col" data-i18n="cable_distance">Estimated fault distance</th>
+          </tr></thead><tbody id="cable-pairs"></tbody></table>
         </div>
       </div>
     </section>
@@ -443,7 +1220,153 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
   <div id="mhead"><span id="mtitle"></span><button id="mx">&#x2715;</button></div>
   <div id="mbody"></div><div id="mfoot"></div>
 </div></div>
+<div id="ptip"></div>
 
 <script src="/app.js"></script>
+<!-- FAIRY-TALES-START -->
+<script>
+/* 主题仓库：CSS 存在交换机 flash 的 0x100000 之后，这里取回来套上。
+   CRC-16/ARC（poly 0xA001）与固件侧 crc16.asm 一致。 */
+(function () {
+  var CRC = [];
+  for (var i = 0; i < 256; i++) { var c = i; for (var k = 0; k < 8; k++) c = (c & 1) ? (c >> 1) ^ 0xA001 : c >> 1; CRC[i] = c; }
+  window.fairyCrc = function (buf) {
+    var c = 0;
+    for (var i = 0; i < buf.length; i++) c = (c >> 8) ^ CRC[(c ^ buf[i]) & 0xff];
+    return c & 0xffff;
+  };
+  window.fairyApply = function () {
+    fetch("/theme.json", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : { present: 0 }; })
+      .then(function (d) {
+        if (!d || !d.present) return null;
+        return fetch("/theme.css?t=" + Date.now(), { cache: "no-store" })
+          .then(function (r) { if (!r.ok) throw 0; return r.text(); })
+          .then(function (css) {
+            var st = document.createElement("style");
+            st.id = "userTheme";
+            st.textContent = css;
+            document.head.appendChild(st);
+            document.documentElement.setAttribute("data-user-theme", "1");
+          });
+      })
+      .catch(function () {});
+  };
+  window.fairyApply();
+})();
+</script>
+<div id="fairy">
+  <button id="fairyBubble" title="打开童话小屋">🧚‍♀️</button>
+  <div id="fairyCard">
+    <div id="fairyTop">
+      <span>📖 <b id="fairyName">童话小屋</b></span>
+      <button id="fairyDice" title="换一篇">🎲</button>
+      <button id="fairyTheme" title="换主题（上传 .css）">🎨</button>
+      <button id="fairyMin" title="收起来">✕</button>
+    </div>
+    <div id="fairyText">正在翻开故事书…</div>
+    <input type="file" id="themeFile" accept=".css,text/css" style="display:none">
+  </div>
+</div>
+<script>
+(function () {
+  var TALES = [
+    ["🍎 白雪公主", "从前有一位小公主，皮肤白得像雪，嘴唇红得像莓果，头发黑得像乌木，大家叫她白雪公主。\n\n王后有一面魔镜，每天问它：魔镜魔镜，谁是世界上最美的人？有一天魔镜说：白雪公主比你美。王后气得直跺脚，叫猎人在森林里害她。猎人不忍心，放她跑进大森林。\n\n白雪公主在森林深处找到一间小房子，里面住着七个小矮人。他们每天叮叮当当去矿山，回来就听她唱最甜的歌。\n\n后来王后拿着一只红苹果来了。白雪公主咬了一口，轻轻睡去。七个小矮人哭了三天，把她放进水晶棺。\n\n最后是一位王子经过，一吻落下，苹果从她喉咙里滑出来——她睁开眼睛，森林的鸟儿全都唱起来了。\n\n✨ 后来他们一起住在城堡里，魔镜再也不敢乱说话啦。"],
+    ["🔥 卖火柴的小女孩", "大年夜，雪下得很大。小女孩光着脚站在街角，围裙里兜着一把火柴。\n\n她一天没卖出过一根。橱窗里亮着暖暖的灯，飘出烤鹅的香味。她冻得发抖，缩进墙角的缝里，擦亮了一根火柴。\n\n呼——火光里出现一只大大的铁火炉，暖烘烘的。火灭了，她又擦第二根：桌上铺着白桌布，烤鹅背上插着刀叉，摇摇摆摆朝她走来。\n\n第三根火柴，她看见了奶奶。奶奶是唯一疼她的人。她赶紧把整把火柴都擦亮，因为她怕奶奶也像火炉和烤鹅那样消失。\n\n奶奶把她抱起来，飞向没有寒冷、没有饥饿的地方。\n\n第二天清晨，人们看见小女孩坐在墙角，脸上挂着笑，手里还捏着烧过的火柴。\n\n🕯️ 这个故事有一点难过。但它想说的是：请对街角的人温柔一点，也请记得——火光是暖的，你并不孤单。"],
+    ["👠 灰姑娘", "灰姑娘每天擦地板、洗衣服，两位姐姐却穿着漂亮裙子去参加王子的舞会。\n\n她一个人坐在炉边哭。忽然，一位小仙女出现，把南瓜变成马车、把老鼠变成白马、把旧衣裳变成闪光的裙子，还给了她一双水晶鞋。\n\n「记住，十二点之前一定要回来。」\n\n舞会上，王子只和她跳。钟声响到第十二下，她吓得跑掉，落下了一只水晶鞋。\n\n王子拿着鞋走遍全国，试了所有的姑娘。姐姐们挤不进去，最后轮到灰姑娘——鞋刚刚好。\n\n✨ 小老鼠在旁边吱吱叫，好像在说：我早就知道啦。"],
+    ["🐺 小红帽", "妈妈让小红帽给奶奶送蛋糕和葡萄酒，说：走大路，不要和陌生人说话。\n\n她在林子里遇到了大灰狼。狼笑眯眯地问：你奶奶住在哪呀？小红帽就指给它看了。\n\n狼抢先跑到奶奶家，把奶奶藏进了衣柜，然后穿上她的睡裙躺在床上。\n\n「奶奶，你的耳朵怎么这么大呀？」\n「为了听你说话呀，孩子。」\n「奶奶，你的嘴巴怎么这么大呀？」\n「为了抱抱你呀！」\n\n幸好一位猎人路过，听见屋里有奇怪的鼾声，推开柜门把奶奶救了出来。\n\n🌰 后面俩人在狼的帽子里塞满石头，狼再也跑不快了。小红帽从此记住：大路虽然远一点，但安全呀。"],
+    ["🌹 睡美人", "国王和王后终于有了一个女儿，请来七位仙女祝福她：美丽、聪明、善良、会唱歌、会跳舞、会弹琴。\n\n最后一位仙女还没说话，坏仙女闯进来诅咒：公主十五岁会被纺锤刺到，然后死去。\n\n最后一位仙女赶紧补上一句：她不会死，只是睡一百年。\n\n国王下令烧掉所有的纺锤。可是十五岁生日那天，公主在塔楼里遇见一位老奶奶，正纺着线。她一碰——手指被刺破，睡着了。\n\n整座城堡一起睡着了。玫瑰藤爬满城墙，渐渐把城堡抱在怀里。\n\n一百年后，一位王子穿过荆棘，走进塔楼，轻轻叫醒她。城堡里所有的钟同时响起来。\n\n🌹 玫瑰藤开出白花，像在说：等待也可以很温柔。"],
+    ["🍞 森林里的面包店（原创）", "森林深处有一家面包店，招牌上写着一个圆滚滚的字：🍞。\n\n店主是一只灰扑扑的大毛球，夜里才开门。它在烤箱前蹲着，尾巴一摇一摇，把面团揉成小月亮、小云朵、还有小星星。\n\n面包出炉的时候，整座森林都是黄油的味道。松鼠拿橡果来换，狐狸拿一朵小野花来换，兔子什么都不带，就趴在门口看。\n\n毛球先生说：没关系，看也算。\n\n有一天，一个小女孩迷路了，蹲在店门口哭。毛球先生递给她一个热乎乎的星星面包，说：吃完就有力气找回家的路了。\n\n她咬了一口，面包里真的有星星的味道。她抬头，发现自己已经站在家门口了。\n\n🎐 后来她常常回去，可是再也没有找到那家店。她想：也许它只在需要的时候出现吧。"],
+    ["✨ 会发光的小精灵（原创）", "每个路由器里都住着一只小精灵，负责把光变成看不见的信。\n\n她的名字叫「闪」，个子只有一粒面包屑那么大，翅膀是半透明的，飞起来会留下一串小小的光点。\n\n闪最喜欢做的事，是在深夜大家睡着的时候，把白天的消息一条一条送出去：一朵花开了，一只猫打了个哈欠，有人吃了好吃的面。\n\n有一次线路堵得厉害，闪累得坐在端口上直喘气。指示灯一闪一闪，那就是她在喊：等等我，我马上就来！\n\n所以下次你看到网口的灯一闪一闪，可以对它说一句：辛苦啦。\n\n💫 闪会听见的。"],
+    ["🧚 三种颜色的灯", "童话里的小精灵最喜欢三种颜色。\n\n🟠 蜜桃色的灯：有小伙伴在说话。它一闪一闪，像在敲门：咚咚，有人在家吗？\n🟢 绿色的灯：一路畅通。它安安静静亮着，像一盏小夜灯。\n🟡 黄色的灯：慢一点哦。它在提醒你：别急，路有点挤，大家都慢慢走。\n\n精灵们的规矩很简单：灯亮着，就说明有朋友在等你回话；灯灭了，就说明大家都在睡觉，你也可以睡了。\n\n🌙 晚安。"],
+    ["🦄 会数星星的独角兽", "森林边上住着一只独角兽。它不吃草，只喝月光。\n\n每天晚上它都要数星星。数到第一千颗的时候会打一个哈欠，数到第一万颗的时候会睡着，然后就忘记刚才数到哪了。\n\n所以它永远也数不完。\n\n小鸟问它：那你不会难过吗？\n\n独角兽说：不会呀。数不完，就说明明天还有星星可以数。\n\n✨ 这句话被风带走了，后来变成了一句祝福：愿你每天都有还没数完的星星。"],
+    ["🎃 南瓜先生不怕黑（原创）", "菜园里最大的那只南瓜，被摘下来的时候还在打呼噜。\n\n主人拿小刀在它脸上刻了两只圆眼睛、一张小嘴——笑歪了的那种。里面放了一根蜡烛。\n\n晚上，南瓜先生第一次照着自己的光。它有点害怕：万一我看起来太奇怪怎么办？\n\n这时一只小兔子跑过来，蹲在它面前说：哇，你笑起来真好看。\n\n后来又来了小刺猬、小鼹鼠，还有一个提着篮子的小女孩。大家围着它坐成一圈，谁也不觉得它的光奇怪。\n\n🕯️ 南瓜先生想：原来被照亮的不只是别人，还有我自己。"],
+    ["👻 小幽灵的第一次晚安（原创）", "小幽灵阿飘住在老阁楼的窗帘后面。它很软，像一团会飘的棉花糖。\n\n它不会吓人。它试过一次，结果人家转过头来摸摸它说：好软呀。阿飘就红着脸飘走了。\n\n有一天夜里，一个小孩搬进了阁楼。小孩怕黑，一直睡不着。\n\n阿飘鼓起勇气飘出来，小声说：我可以陪你一会儿吗？我只会发光，不会叫。\n\n小孩点点头。阿飘就飘到天花板上，把自己拧成一盏很暗很暗的小灯。\n\n🌙 小孩睡着了。阿飘也第一次觉得，原来当一盏灯比当一只幽灵舒服多了。"],
+    ["🕯️ 一根小蜡烛（原创）", "火柴盒里有一根最小最小的蜡烛，短到没人愿意点它。\n\n它每天听同伴说话：今天我照亮了一顿晚饭，今天我照亮了一封信。\n\n它很着急，怕自己还没用上就被丢掉了。\n\n冬天的最后一天，外面下了大雪，整条街都停电了。一个小女孩摸索着找到它，擦亮火柴，点燃了它。\n\n火苗小小的，只照亮了一张桌子。但小女孩高兴地喊：好亮呀！\n\n小蜡烛一下就不难过了。它想：原来照亮一张桌子，也够。"],
+    ["🌰 松塔里的小房子（原创）", "森林北边有一棵很老的松树，树上住着一颗松塔。\n\n松塔里有一间小房子，房门只有蚂蚁那么大。住户是一只戴针织帽的松鼠。\n\n它的屋子里铺着苔藓地毯，天花板挂着一盏用橡果做的小灯。每当下雪，它就把门关好，煮一壶热热的松针茶。\n\n有天敲门声响起——是一只冻得发抖的小鸟。松鼠把门开大一点，说：进来吧，地方小，但很暖。\n\n小鸟在门口坐下，把羽毛抖开。\n\n🌰 那一夜，小房子挤得刚刚好。"],
+    ["🦌 驯鹿的铃铛（原创）", "北方有一片白白的雪原，雪原上住着一只小驯鹿。\n\n它脖子上挂着一只铃铛，可是从来不响。它怎么跳都不响。它以为自己坏了，很沮丧。\n\n老驯鹿说：你的铃铛只会在有人需要你的时候响。\n\n小驯鹿半信半疑，天天在雪里等。\n\n有一天，大雪把路都盖住了，一个迷路的旅人坐在树下发抖。小驯鹿跑过去，铃铛突然——叮铃。\n\n旅人跟着铃声走出了雪原。\n\n🔔 小驯鹿这才明白：这铃声不是给别人听的方向，是给自己听的理由。"],
+    ["🍄 蘑菇伞下的雨（原创）", "下雨了，森林里的小动物都在跑。\n\n只有一朵大蘑菇慢慢地张开伞盖。它早就等着这一场雨了。\n\n最先钻进来的是蜗牛，然后是一只湿透的小甲虫，再后来是两只挤成一团的萤火虫。\n\n蘑菇伞下越来越挤，雨也越下越大。大家把伞盖顶得歪来歪去，谁也不肯把谁挤出去。\n\n雨停的时候，阳光从叶缝里漏下来，蘑菇伞下的每一只小虫身上都有一小块彩虹。\n\n🍄 蘑菇想：这不是我的伞，是我们的屋檐。"],
+    ["☁️ 云朵裁缝店（原创）", "天上有一家云朵裁缝店，店主是一位戴圆眼镜的老奶奶。\n\n她做的衣服很轻，穿上几乎没重量。小风来做一件条纹斗篷，晚霞来订一条渐变裙子，连害羞的月亮都来量过尺寸。\n\n有一天，一个女孩跑进店里，说：奶奶，我想做一件送给妈妈的衣服，可是我没有钱。\n\n老奶奶说：不要钱，你帮我揉三百下云就行了。\n\n女孩揉得满头汗。衣服做好了，是暖黄色的，像家门口的那盏灯。\n\n☁️ 后来那件衣服一直挂在妈妈的衣柜里，轻得像一句晚安。"],
+    ["🎀 蝴蝶结的魔法（原创）", "文具盒里住着一条粉粉的丝带。它每天都被系成蝴蝶结，又每天都被解开。\n\n它有点生气：为什么我不能一直保持着那个漂亮的样子呢？\n\n有一天主人要去看望生病的同学。她拿起丝带，系了一个特别大的蝴蝶结，然后把它绑在礼物盒上。\n\n同学拿到盒子的那一刻，眼睛亮了起来。\n\n🎀 丝带忽然想通了：被解开不叫消失。它只是去准备下一次让人开心。"],
+    ["🧸 小熊的星星罐子（原创）", "小熊有一只玻璃罐子，专门装从河边、屋檐、树梢上捡来的星星。\n\n罐子快满的时候，它发现最底下那颗星星暗了。它很着急，跑去问猫头鹰。\n\n猫头鹰说：星星不是装起来就亮的，它得照过谁才会亮。\n\n小熊想了想，抱着罐子跑遍了森林：给迷路的鼹鼠照路，给害怕打雷的小兔照床底，给写作业的小刺猬照桌子。\n\n罐子空了一点，可是每一颗星星都特别特别亮。\n\n✨ 小熊想：原来罐子不是用来存的，是用来送的。"],
+    ["🍭 糖果街的第七盏灯（原创）", "小镇有一条糖果街，路两边立着七盏灯，每一盏都是一个颜色。\n\n前面六盏都亮着，只有第七盏一直不亮。修灯的先生说：它没坏，就是还没找到想照的人。\n\n万圣节的晚上，街上挤满了南瓜和幽灵，吵吵嚷嚷。一个小朋友躲在路灯下面，有点不敢往前走。\n\n第七盏灯忽然亮了，是很温柔的橙色。\n\n🍬 小朋友笑了一下，抬脚往前走。第七盏灯就想：我等的人，原来是这个。"],
+    ["🌙 月牙的理发店（原创）", "天上有一家理发店，老板是月亮，只在晚上开门。\n\n它给云剪头发，剪下来的一小片就变成了一片雪；给星星磨尖角，磨下来的碎屑就变成了流星。\n\n有一天，一颗星星说：老板，我想变圆一点。\n\n月亮说：那我可做不到了，我自己也不圆呢。\n\n星星说：但你弯弯的时候最好看呀。\n\n🌙 月亮高兴得忘了收钱，第二天就偷偷圆了一点点。"],
+    ["🐟 一条会唱歌的鱼（原创）", "深海里有一条小鱼，它不会吹泡泡，也不会吐圈圈，它只会唱歌。\n\n可是深海太吵了，没人听得见。它唱了整整一年，声音都散在水里了。\n\n有一年，海面结了冰，海底下安静得可怕。小鱼又开始唱。\n\n这一次，整片海都听见了。鲸鱼停下来，水母亮起灯，连石头缝里的虾都探出头。\n\n🫧 小鱼才知道：不是它唱得不好，是以前大家都有别的声音听。"],
+    ["❄️ 雪女的红围巾（改编自日本童话）", "山里住着一位雪女，她走的地方都会结一层薄薄的霜。\n\n她其实很怕冷，可是她碰过的东西都会冻住，所以没有人敢靠近她。\n\n一个樵夫在雪夜里迷了路，冻得走不动。雪女犹豫了很久，还是走过去。\n\n她没有碰他，只把自己脖子上的红围巾解下来，放在他怀里，然后远远地站着。\n\n第二天樵夫醒过来，怀里只有一条红围巾，山上的雪全化了。\n\n❄️ 后来每年春天，山顶都会开出一小片红红的花。"],
+    ["🕸️ 蜘蛛奶奶的蕾丝（原创）", "屋檐下住着一位蜘蛛奶奶，她织的网是整条街最漂亮的。\n\n她不用普通的线，她用的是月光、露水，还有一点点早晨的雾。\n\n小燕子说：奶奶，你的网织得这么好，为什么不去集市上卖呀？\n\n蜘蛛奶奶笑着说：卖掉了，就没人能撞进来看风景啦。\n\n清晨，一滴露水挂在网心，正好接住第一缕阳光。\n\n🕸️ 那一刻，整张网变成了一串会发光的珠子。"],
+    ["🎐 风铃与夏天的信（原创）", "窗台上挂着一串风铃，是玻璃做的，蓝色，很小。\n\n每年夏天，风都会来找它玩。风铃就叮叮当当地回答。\n\n有一年夏天特别热，风一直没来。风铃等了很久，玻璃上落了一层灰。\n\n直到八月最后一天，风终于来了，跑得气喘吁吁：对不起，我去很远的地方送信了。\n\n风铃响了一整夜。\n\n🎐 第二天秋天就到了。风铃想：原来夏天是被我的声音送走的。"],
+    ["🌻 向日葵的座位（原创）", "田野里有一排向日葵，每天一起看太阳。\n\n有一棵长得最矮，总是在队伍的最后面，看到的是别人挡住的半个太阳。\n\n它很羡慕前面的高个子。\n\n秋天到了，向日葵们低下头，把种子撒在土里。\n\n第二年春天，田里长出更多向日葵，最矮的那棵发现：自己站的这个位置，正好能看见两边的太阳。\n\n🌻 它想：原来每个位置都有它的光。"],
+    ["🐻‍❄️ 白熊的毛线球（原创）", "雪原上有一只白熊，它的爱好是织毛线。\n\n它织围巾、织帽子、织袜子，织完就放在树桩上，谁冷谁穿。\n\n有一天它发现自己只剩最后一团毛线了。它舍不得用，抱着睡了一夜。\n\n第二天早上，一只冻红鼻子的小狐狸站在门口。\n\n白熊看了看毛线团，又看了看小狐狸，叹了口气，开始织。\n\n🧶 它织了一条特别长的围巾，长到可以绕小狐狸三圈。小狐狸说：我们一人一半吧。"],
+    ["🌟 星星掉下来的那一夜（原创）", "有一天晚上，一颗小星星没抓稳，掉进了村口的池塘。\n\n全村的人都跑来看。有人拿网捞，有人拿钩子勾，星星越沉越深，一急就哭，池水就亮成了一片。\n\n最后是一个放牛的小孩脱了鞋下水，用双手把它捧了起来。\n\n星星说：我回不去了，你们把我放回天上吧。\n\n大家一起把手举起来，星星顺着他们的手心，一跳一跳地回到了原来的位置。\n\n🌟 那天晚上，村里每个人都觉得自己手心还是热的。"]
+  ];
+
+  function pick(not) {
+    if (TALES.length < 2) return 0;
+    var i;
+    do { i = Math.floor(Math.random() * TALES.length); } while (i === not);
+    return i;
+  }
+
+  function paint(idx) {
+    var el = document.getElementById("fairyName");
+    var tx = document.getElementById("fairyText");
+    if (!el || !tx) return;
+    el.textContent = TALES[idx][0];
+    tx.textContent = TALES[idx][1];
+    tx.scrollTop = 0;
+  }
+
+  var cur = pick(-1);
+  paint(cur);
+
+  function on(id, fn) {
+    var el = document.getElementById(id);
+    if (el) el.addEventListener("click", fn);
+  }
+  on("fairyDice", function () { cur = pick(cur); paint(cur); });
+  on("fairyMin", function () {
+    var f = document.getElementById("fairy");
+    if (f) f.classList.add("min");
+  });
+  on("fairyBubble", function () {
+    var f = document.getElementById("fairy");
+    if (f) f.classList.remove("min");
+  });
+
+  on("fairyTheme", function () {
+    var fi = document.getElementById("themeFile");
+    if (fi) fi.click();
+  });
+  on("fairyThemeClear", function () {
+    fetch("/theme?crc=0", { method: "POST", body: new FormData() })
+      .then(function () { location.reload(); }).catch(function () {});
+  });
+  var tf = document.getElementById("themeFile");
+  if (tf) tf.addEventListener("change", function () {
+    var f = tf.files && tf.files[0];
+    if (!f) return;
+    var tx = document.getElementById("fairyText");
+    var fr = new FileReader();
+    fr.onload = function () {
+      var bytes = new Uint8Array(fr.result);
+      var crc = window.fairyCrc ? window.fairyCrc(bytes) : 0;
+      var fd = new FormData();
+      fd.append("file", f, f.name);
+      if (tx) tx.textContent = "正在把主题装进小精灵的口袋…（" + bytes.length + " 字节，CRC 0x" + crc.toString(16) + "）";
+      fetch("/theme?crc=" + crc, { method: "POST", body: fd })
+        .then(function (r) { return r.text(); })
+        .then(function (t) {
+          if (t && t.indexOf("OK") === 0) {
+            if (tx) tx.textContent = "换好啦，刷新一下就能看到 ✨";
+            setTimeout(function () { location.reload(); }, 900);
+          } else if (tx) tx.textContent = "失败了：" + t;
+        })
+        .catch(function (e) { if (tx) tx.textContent = "上传出错：" + e; });
+    };
+    fr.readAsArrayBuffer(f);
+  });
+})();
+</script>
+<!-- FAIRY-TALES-END -->
 </body>
 </html>

@@ -1,52 +1,121 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh-Hans">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Switch Login</title>
+<title>童话小交换机</title>
 <style>
 :root{
-  --bg:#f4f6f8;--panel:#ffffff;--bd:#d7dde4;--fg:#1a222c;--fg2:#5c6773;
-  --ac:#0969da;--acfg:#ffffff;--bad:#cf222e;
+  --bg:#f6f0e4;--panel:#fffcf5;--panel2:#f8f0e2;--bd:#e7dbc6;--fg:#4b4642;--fg2:#8b8279;
+  --ac:#e09a6c;--acfg:#ffffff;--bad:#c9806f;
+  --c1:#e9a97f;--c2:#9dbcaa;--c3:#b4a7cf;--c4:#e2a862;--c5:#a7b6c2;
+  --fh:ui-rounded,"HarmonyOS Sans SC","MiSans","PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  --fb:system-ui,-apple-system,"PingFang SC","HarmonyOS Sans SC","MiSans","Noto Sans SC","Microsoft YaHei",sans-serif;
 }
-:root[data-theme="dark"]{
-  --bg:#0e1116;--panel:#161b22;--bd:#2c333c;--fg:#e6edf3;--fg2:#8d96a0;
-  --ac:#4c8ef7;--acfg:#ffffff;--bad:#f85149;
+:root[data-theme="dark"],:root[data-theme="sel-dark"],:root[data-theme="starlight"]{
+  --bg:#221b38;--panel:#2c2448;--panel2:#372d56;--bd:#4e4273;--fg:#f4eee2;--fg2:#bcb3c8;
+  --ac:#eec183;--acfg:#2f2412;--bad:#ef9a8c;
 }
-:root[data-theme="sel-dark"]{
-  --bg:#103c48;--panel:#184956;--bd:#2d5b69;--fg:#adbcbc;--fg2:#72898f;
-  --ac:#4695f7;--acfg:#ffffff;--bad:#fa5750;
-}
-:root[data-theme="sel-light"]{
-  --bg:#fbf3db;--panel:#ece3cc;--bd:#d5cdb6;--fg:#53676d;--fg2:#909995;
-  --ac:#0072d4;--acfg:#ffffff;--bad:#d2212d;
+:root[data-theme="sel-light"],:root[data-theme="forest"]{
+  --bg:#edf3e9;--panel:#fbfdf7;--panel2:#e8f0e4;--bd:#d2ddd0;--fg:#414a41;--fg2:#7d8a7c;
+  --ac:#82a888;--acfg:#ffffff;--bad:#c98577;
 }
 *{box-sizing:border-box;margin:0}
 body{
-  font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  background:var(--bg);color:var(--fg);
-  min-height:100vh;display:flex;align-items:center;justify-content:center;
+  font:15px/1.6 var(--fb);
+  color:var(--fg);min-height:100vh;display:flex;align-items:center;justify-content:center;
+  padding:24px;position:relative;overflow:hidden;
+  background-color:var(--bg);
+  background-image:
+    radial-gradient(560px 300px at 10% -6%, rgba(255,247,235,.95), rgba(255,247,235,0) 62%),
+    radial-gradient(460px 260px at 92% 4%, rgba(238,224,232,.75), rgba(238,224,232,0) 60%),
+    radial-gradient(420px 280px at 84% 98%, rgba(222,236,226,.72), rgba(222,236,226,0) 62%),
+    linear-gradient(158deg,#fbf5e8 0%,#f7eee2 40%,#f3ece6 68%,#f0efe4 100%);
+  background-attachment:fixed;
 }
+/* 会呼吸的小星星 */
+body::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:
+    radial-gradient(2px 2px at 16% 24%, rgba(255,255,255,.95), transparent),
+    radial-gradient(1.8px 1.8px at 72% 18%, rgba(255,246,225,.9), transparent),
+    radial-gradient(1.6px 1.6px at 38% 76%, rgba(255,255,255,.85), transparent),
+    radial-gradient(1.8px 1.8px at 86% 62%, rgba(236,226,255,.85), transparent),
+    radial-gradient(1.5px 1.5px at 56% 40%, rgba(255,255,255,.8), transparent);
+  animation:tw 4.2s ease-in-out infinite alternate;
+}
+@keyframes tw{from{opacity:.35}to{opacity:.95}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes sway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+@keyframes drift{0%{transform:translateX(0)}100%{transform:translateX(14px)}}
+
+/* 四周飘着的小角色 */
+.deco{position:absolute;font-size:22px;line-height:1;pointer-events:none;opacity:.9;
+      filter:drop-shadow(0 4px 8px rgba(146,116,84,.18))}
+.d1{left:7%;top:16%;animation:bob 3.4s ease-in-out infinite}
+.d2{right:9%;top:24%;animation:sway 3.8s ease-in-out infinite;font-size:26px}
+.d3{left:13%;bottom:20%;animation:bob 4.2s ease-in-out infinite;font-size:20px}
+.d4{right:14%;bottom:16%;animation:sway 4.6s ease-in-out infinite}
+.d5{left:46%;top:9%;animation:drift 5.5s ease-in-out infinite alternate;font-size:18px}
+.d6{right:26%;bottom:8%;animation:bob 5s ease-in-out infinite;font-size:18px}
+
 .card{
-  background:var(--panel);border:1px solid var(--bd);border-radius:12px;
-  padding:36px 32px;width:min(360px,92vw);
-  box-shadow:0 8px 30px rgba(0,0,0,.12);
+  position:relative;background:var(--panel);border-radius:26px;
+  padding:44px 34px 34px;width:min(380px,100%);
+  border:2.5px solid var(--c4);
+  box-shadow:0 14px 38px rgba(146,116,84,.20), 0 0 0 6px rgba(233,169,127,.10);
 }
-.logo{display:flex;align-items:center;gap:10px;margin-bottom:6px}
-h1{font-size:19px;font-weight:650}
-p.sub{color:var(--fg2);font-size:13px;margin-bottom:24px}
-label{display:block;font-size:13px;color:var(--fg2);margin-bottom:6px}
+/* 卡片顶上趴一只小城堡 */
+.card::before{
+  content:"🏰";position:absolute;top:-26px;left:50%;transform:translateX(-50%);
+  font-size:36px;line-height:1;
+  filter:drop-shadow(0 6px 10px rgba(146,116,84,.22));
+}
+/* 卡片右上角的小蘑菇 */
+.card::after{
+  content:"🍄";position:absolute;top:-10px;right:16px;font-size:20px;line-height:1;
+  animation:sway 4.4s ease-in-out infinite;
+}
+.logo{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:4px}
+.logo svg{stroke:var(--c1);filter:drop-shadow(0 3px 6px rgba(233,169,127,.4))}
+h1{
+  font-family:var(--fh);font-size:20px;font-weight:800;letter-spacing:.4px;text-align:center;
+  background:linear-gradient(92deg,#e9a97f,#b4a7cf 55%,#9dbcaa);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  margin-top:2px;
+}
+p.sub{color:var(--fg2);font-size:12.5px;margin:6px 0 22px;text-align:center;font-family:var(--fb)}
+label{display:block;font-size:12.5px;color:var(--fg2);margin-bottom:7px;font-weight:600}
 input[type=password]{
-  width:100%;padding:10px 12px;font-size:15px;color:var(--fg);
-  background:var(--bg);border:1px solid var(--bd);border-radius:8px;outline:none;
+  width:100%;padding:11px 14px;font-size:15px;color:var(--fg);
+  background:var(--panel2);border:2px solid var(--c1);border-radius:999px;outline:none;
+  font-family:var(--fb);transition:box-shadow .15s ease,border-color .15s ease;
 }
-input[type=password]:focus{border-color:var(--ac)}
+input[type=password]:focus{
+  border-color:var(--c4);box-shadow:0 0 0 5px rgba(233,169,127,.18);
+}
 button{
-  width:100%;margin-top:18px;padding:10px;font-size:15px;font-weight:600;
-  color:var(--acfg);background:var(--ac);border:0;border-radius:8px;cursor:pointer;
+  width:100%;margin-top:20px;padding:12px;font-size:15px;font-weight:800;
+  font-family:var(--fh);letter-spacing:.6px;
+  color:#fff;border:0;border-radius:999px;cursor:pointer;
+  background:linear-gradient(120deg,#e9a97f,#b4a7cf);
+  box-shadow:0 8px 20px rgba(180,167,207,.36);
+  transition:transform .12s ease,filter .12s ease;
 }
-button:hover{filter:brightness(1.1)}
-#err{color:var(--bad);font-size:13px;min-height:20px;margin-top:14px;text-align:center}
+button:hover{filter:brightness(1.06);transform:translateY(-1px)}
+button:active{transform:translateY(1px)}
+#err{color:var(--bad);font-size:12.5px;min-height:20px;margin-top:14px;text-align:center}
+#err:not(:empty)::before{content:"🎈 "}
+.tip{
+  margin-top:16px;text-align:center;font-size:11.5px;color:var(--fg2);
+  font-family:var(--fb);
+}
+@media (max-width:420px){
+  .card{padding:40px 22px 28px;border-radius:22px}
+  .deco{font-size:17px}
+  .d1,.d3{left:3%}
+  .d2,.d4{right:3%}
+}
 </style>
 <script>
 (function(){
@@ -61,41 +130,60 @@ button:hover{filter:brightness(1.1)}
 </script>
 </head>
 <body>
+<span class="deco d1">🍄</span>
+<span class="deco d2">🎃</span>
+<span class="deco d3">🌿</span>
+<span class="deco d4">👻</span>
+<span class="deco d5">☁️</span>
+<span class="deco d6">🦌</span>
+
 <div class="card">
   <div class="logo">
-    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--ac)" stroke-width="2">
-      <rect x="2" y="7" width="20" height="10" rx="2"/>
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="var(--c1)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2" y="7" width="20" height="10" rx="3"/>
       <path d="M6 11v2M10 11v2M14 11v2M18 11v2"/>
     </svg>
-    <h1 id="hn">Switch Login</h1>
+    <h1 id="hn">童话小交换机</h1>
   </div>
-  <p class="sub" id="sub">RTLPlayground management interface</p>
+  <p class="sub" id="sub">RTLPlayground 管理界面</p>
   <form method="post" action="login">
-    <label for="pwd" id="lp">Password</label>
+    <label for="pwd" id="lp">密码</label>
     <input id="pwd" name="pwd" type="password" autocomplete="current-password" autofocus required
            oninput="document.getElementById('err').textContent=''">
-    <button type="submit" id="lb">Sign in</button>
+    <button type="submit" id="lb">登录</button>
     <div id="err"></div>
   </form>
+  <div class="tip" id="tip">🍬 今天也来小屋里坐坐吧</div>
 </div>
 <script>
 (function(){
   var L={
-    en:["Switch Login","RTLPlayground management interface","Password","Sign in","Wrong password, try again."],
-    ja:["スイッチ ログイン","RTLPlayground 管理インターフェース","パスワード","ログイン","パスワードが違います。もう一度お試しください。"],
-    zh:["交换机登录","RTLPlayground 管理界面","密码","登录","密码错误，请重试。"]
+    en:["Fairy Switch","RTLPlayground control panel","Password","Enter","Oops, wrong password. Try again."],
+    zh:["童话小交换机","RTLPlayground 管理界面","密码","登录","密码不对，再试一次吧。"]
+  };
+  var T={
+    en:["🍬 Come in and say hi","🌿 A little house full of stars","🎈 Every port has a story"],
+    zh:["🍬 今天也来小屋里坐坐吧","🌿 满屋子都是小星星","🎈 每个网口都住着一个故事"]
   };
   var l=null;
   try{l=localStorage.getItem("rtl_lang");}catch(e){}
-  if(!L[l])l=(navigator.language||"en").slice(0,2);
-  var s=L[l]||L.en;
-  document.title=s[0];
-  document.getElementById("hn").textContent=s[0];
+  if(l!=="en"&&l!=="zh"){
+    var browserLanguage=(navigator.language||"en").split("-")[0].toLowerCase();
+    l=browserLanguage==="zh"?"zh":"en";
+  }
+  document.documentElement.lang=l==="zh"?"zh-Hans":"en";
+  var s=L[l];
+  var host=null;
+  try{host=localStorage.getItem("rtl_host");}catch(e){}
+  document.title=(host||location.hostname)+" – "+s[0];
+  document.getElementById("hn").textContent=host||s[0];
   document.getElementById("sub").textContent=s[1];
   document.getElementById("lp").textContent=s[2];
   document.getElementById("lb").textContent=s[3];
   if(document.referrer.endsWith("login.html"))document.getElementById("err").textContent=s[4];
+  document.getElementById("tip").textContent=T[l][Math.floor(Math.random()*T[l].length)];
 })();
 </script>
 </body>
 </html>
+
