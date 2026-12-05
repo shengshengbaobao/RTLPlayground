@@ -1,9 +1,10 @@
 /* =====================================================================
-   7018-2.5G 主题模板 v1  (RTLPlayground)
+   7018-2.5G 主题模板 v2  (RTLPlayground)
    用法：改下面的颜色 → 后台「主题」上传 → 刷新页面
    规则：① 这里只放 CSS，不要 @import / url()
         ② 要盖掉内置样式必须带 !important
         ③ 文件别超过 4600 字节（实测更大的会上传卡死）
+        ④ 别用 background-attachment:fixed —— 手机端会糊成一大块
    ===================================================================== */
 
 /* ---------- ① 配色：改这一组，全站跟着变 ---------- */
@@ -15,14 +16,26 @@
   --c1:#f472b6;  --c2:#4ade80;   --c3:#a78bfa;   --c4:#fbbf24; --c5:#93c5fd;
 }
 
-/* ---------- ② 背景与氛围光 ---------- */
+/* ---------- ② 背景与氛围光（不跟随视口，手机上才不会糊一块） ---------- */
 body{
   background:
-    radial-gradient(circle at 10% 6%,  #3b1e5e 0%, transparent 46%),
-    radial-gradient(circle at 90% 94%, #0e3550 0%, transparent 46%),
+    radial-gradient(circle at 10% 4%,  rgba(59,30,94,.85)  0%, transparent 38%) 0 0 / 100% 520px no-repeat,
+    radial-gradient(circle at 90% 96%, rgba(14,53,80,.85)  0%, transparent 38%) 0 100% / 100% 520px no-repeat,
     var(--bg) !important;
-  background-attachment:fixed !important;
+  background-attachment: scroll !important;
 }
+#wrap, #main, #top{
+  background: transparent !important;
+}
+/* 手机端：氛围光再压小一点，避免盖住抽屉 */
+@media (max-width:820px){
+  body{
+    background:
+      radial-gradient(circle at 8% 2%,  rgba(59,30,94,.55) 0%, transparent 42%) 0 0 / 100% 300px no-repeat,
+      var(--bg) !important;
+  }
+}
+
 #navlist li > a{ border-radius:12px !important; }
 #navlist li.on > a{
   background:linear-gradient(135deg,var(--c1),var(--c3)) !important;
@@ -55,4 +68,7 @@ body::after{
   opacity:.75 !important;
   pointer-events:none !important;
   z-index:9999 !important;
+}
+@media (max-width:820px){
+  body::after{ font-size:15px !important; opacity:.55 !important; }
 }
