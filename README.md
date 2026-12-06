@@ -24,6 +24,8 @@
 
 ## 📸 界面
 
+固件内置两套主题：**燕麦童话**（浅色）与**星夜南瓜**（深色）。全部颜色、图标、装饰都由 CSS 变量和 emoji 实现，不引用任何外部字体或图片，因此不额外占用 Flash，断网也能正常显示。
+
 ### 🌾 燕麦童话（浅色）
 
 <img src="doc/screenshots/login.png" width="760" />
@@ -31,6 +33,10 @@
 <img src="doc/screenshots/dashboard.png" width="860" />
 
 ### 🎃 星夜南瓜（深色）
+
+<img src="doc/screenshots/login-night.png" width="760" />
+
+<img src="doc/screenshots/dashboard-night.png" width="860" />
 
 在「系统 → 显示 → 主题」里切换即可，**跟随系统**会跟着操作系统的深浅色自动变。
 
