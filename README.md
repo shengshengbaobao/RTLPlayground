@@ -24,13 +24,28 @@
 
 ## 📸 界面
 
-### 登录页
+### 🌾 燕麦童话（浅色）
 
 <img src="doc/screenshots/login.png" width="760" />
 
-### 仪表盘
-
 <img src="doc/screenshots/dashboard.png" width="860" />
+
+### 🎃 星夜南瓜（深色）
+
+在「系统 → 显示 → 主题」里切换即可，**跟随系统**会跟着操作系统的深浅色自动变。
+
+| | 燕麦童话 `oat` | 星夜南瓜 `night` |
+|---|---|---|
+| 页面底色 | `#f6f0e4` | `#1a1625` |
+| 卡片 | `#fffbf3` | `#231d33` |
+| 主色 | `#e9a97f` 蜜桃南瓜橘 | `#e88a4a` 万圣南瓜橙 |
+| 主色2 | `#9dbcaa` 雾松灰绿 | `#8b7cb8` 幽灵雾紫 |
+| 辅色 | `#b4a7cf` 薰衣草 | `#f2c98a` 星光暖金 |
+| 正文 / 次级 | `#4a4540` / `#7d766e` | `#f0e8d9` / `#a89fc2` |
+
+字族统一走 `ui-rounded → HarmonyOS Sans SC → MiSans → PingFang SC → 系统圆体`，图标是 emoji 而不是图片，所以不额外占用 Flash。
+
+> 手机端（≤820px）会自动关掉大半径的柔光装饰层，避免渐变溢出视口；桌面端保留完整光晕。
 
 ---
 
@@ -75,7 +90,30 @@ curl -b ck -F 'file=@rtlplayground-*.bin' http://<交换机IP>/upload
 - 必须是 `multipart/form-data` 表单上传；直接 POST 裸文件会 400
 - 主题样式**追加**在内置样式之后，覆盖内置规则需要 `!important`
 - 不要引用外部图片/字体，设备访问不到外网
-- 起手模板：[`doc/themes/example.css`](doc/themes/example.css)
+- 主题存在 SPI Flash 的 `0x100000` 起、48 KB 空间里，**和固件、配置互不影响**，刷机不会冲掉
+
+**参考文件**
+
+| 文件 | 用途 |
+|---|---|
+| [`doc/themes/7018-2.5G-themes.css`](doc/themes/7018-2.5G-themes.css) | 本机在用的完整双主题，拿来改最省事 |
+| [`doc/themes/example.css`](doc/themes/example.css) | 最小骨架，带分区注释 |
+
+拿 `7018-2.5G-themes.css` 起手的话，改这几处就能换风格：
+
+```css
+/* 1. 换配色：只改变量，其它地方自动跟着变 */
+:root[data-theme="night"]{
+  --bg:#1a1625;  --panel:#231d33;  --ac:#e88a4a;  --fg:#f0e8d9;
+}
+
+/* 2. 换导航图标：每条 #nv-xxx > span:last-child::before 对应一个菜单项 */
+html[data-theme="night"] #nv-dash>span:last-child::before{content:"🏰 "}
+
+/* 3. 换卡片徽章：.card:nth-of-type(10n+N)::before 是第 N 张卡的角标 */
+html[data-theme="night"] .card:nth-of-type(10n+1)::before{content:"🎃"}
+```
+
 
 命令行上传：
 
