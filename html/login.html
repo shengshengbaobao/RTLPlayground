@@ -12,7 +12,7 @@
   --fh:ui-rounded,"HarmonyOS Sans SC","MiSans","PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
   --fb:system-ui,-apple-system,"PingFang SC","HarmonyOS Sans SC","MiSans","Noto Sans SC","Microsoft YaHei",sans-serif;
 }
-:root[data-theme="dark"],:root[data-theme="sel-dark"],:root[data-theme="starlight"]{
+:root[data-theme="dark"],:root[data-theme="sel-dark"],:root[data-theme="starlight"],:root[data-theme="night"]{
   --bg:#221b38;--panel:#2c2448;--panel2:#372d56;--bd:#4e4273;--fg:#f4eee2;--fg2:#bcb3c8;
   --ac:#eec183;--acfg:#2f2412;--bad:#ef9a8c;
 }
@@ -116,6 +116,51 @@ button:active{transform:translateY(1px)}
   .d1,.d3{left:3%}
   .d2,.d4{right:3%}
 }
+
+
+/* ===== v8 login · 星夜南瓜暗色 ===== */
+:root[data-theme="night"]{
+  --bg:#1a1625 !important; --panel:#231d33 !important; --panel2:#2a2340 !important;
+  --bd:#3a3350 !important; --fg:#f0e8d9 !important; --fg2:#a89fc2 !important;
+  --ac:#e88a4a !important; --acfg:#ffffff !important; --bad:#e8686a !important;
+  color-scheme:dark;
+}
+:root[data-theme="night"] body{
+  background-color:#1a1625 !important;
+  background-image:
+    radial-gradient(700px 360px at 12% -10%, rgba(232,138,74,.16), transparent 62%),
+    radial-gradient(520px 280px at 88% 4%, rgba(139,124,184,.18), transparent 62%),
+    radial-gradient(1.8px 1.8px at 31% 58%, #f2c98a, transparent),
+    radial-gradient(2px 2px at 71% 22%, #fff, transparent),
+    radial-gradient(1.6px 1.6px at 46% 82%, #cdbff0, transparent),
+    linear-gradient(168deg,#1d1830 0%,#171326 52%,#1f1935 100%) !important;
+}
+:root[data-theme="night"] .card{
+  background:var(--panel) !important;
+  border-color:var(--bd) !important;
+  box-shadow:0 0 0 1px rgba(255,255,255,.04), 0 14px 44px rgba(0,0,0,.55) !important;
+}
+:root[data-theme="night"] .card::before{content:"\1F383" !important}
+:root[data-theme="night"] input{
+  background:var(--panel2) !important; color:var(--fg) !important;
+  border-color:var(--bd) !important;
+}
+:root[data-theme="night"] input:focus{
+  border-color:var(--ac) !important;
+  box-shadow:0 0 0 3px rgba(232,138,74,.22) !important;
+}
+:root[data-theme="night"] button{
+  background:linear-gradient(135deg,#e88a4a,#8b7cb8) !important;
+  color:#fff !important;
+  box-shadow:0 8px 22px rgba(232,138,74,.32) !important;
+}
+:root[data-theme="night"] :is(h1,h2,label,p,.p,.sub,.title,#hostname,#hname){
+  color:var(--fg) !important;
+}
+:root[data-theme="night"] p.sub,
+:root[data-theme="night"] .sub,
+:root[data-theme="night"] label{color:var(--fg2) !important}
+
 </style>
 <script>
 var selectedTheme;
@@ -185,6 +230,106 @@ applyTheme();
   document.getElementById("lb").textContent=s[3];
   if(document.referrer.endsWith("login.html"))document.getElementById("err").textContent=s[4];
   document.getElementById("tip").textContent=T[l][Math.floor(Math.random()*T[l].length)];
+})();
+</script>
+
+<style id="night-v9">
+html[data-theme="night"]{background:#1a1625 !important}
+html[data-theme="night"] body{
+  background-color:#1a1625 !important;
+  background-image:
+    radial-gradient(640px 350px at 12% -8%, rgba(232,138,74,.22), rgba(232,138,74,0) 64%),
+    radial-gradient(540px 310px at 90% 2%, rgba(139,124,184,.26), rgba(139,124,184,0) 62%),
+    radial-gradient(440px 270px at 84% 100%, rgba(242,201,138,.12), rgba(242,201,138,0) 64%),
+    linear-gradient(158deg,#1f1934 0%,#181326 44%,#1b1630 72%,#221b3a 100%) !important;
+  background-attachment:fixed !important;
+  color:#f0e8d9 !important;
+}
+html[data-theme="night"] body::before,html[data-theme="night"] body::after{
+  opacity:.5 !important; filter:hue-rotate(-28deg) saturate(.9) brightness(.9) !important;
+}
+html[data-theme="night"] .card{
+  background:#231d33 !important; border-color:#3a3350 !important;
+  box-shadow:0 0 0 1px rgba(255,255,255,.05),0 20px 56px rgba(0,0,0,.62) !important;
+}
+html[data-theme="night"] .card::before{content:"F383" !important}
+html[data-theme="night"] :is(h1,h2,p,label,span){color:#f0e8d9 !important}
+html[data-theme="night"] :is(p.sub,.p.sub,label,.small,small){color:#a89fc2 !important}
+html[data-theme="night"] input{
+  background:#2a2340 !important; color:#f0e8d9 !important;
+  border-color:#5a4a78 !important; box-shadow:none !important;
+}
+html[data-theme="night"] input:focus{
+  border-color:#e88a4a !important; box-shadow:0 0 0 3px rgba(232,138,74,.28) !important;
+}
+html[data-theme="night"] button{
+  background:linear-gradient(120deg,#e88a4a,#8b7cb8) !important; color:#fff !important;
+  box-shadow:0 12px 30px rgba(232,138,74,.38) !important;
+}
+</style>
+
+<style id="night-v10">
+/* ========== v10 夜间收尾 ========== */
+html[data-theme="night"] #fairyCard{
+  background:#231d33 !important; border-color:#e88a4a !important;
+  box-shadow:0 0 0 1px rgba(232,138,74,.35),0 22px 60px rgba(0,0,0,.65) !important;
+}
+html[data-theme="night"] #fairyTop{
+  background:linear-gradient(120deg,#e88a4a,#8b7cb8) !important;
+  border-bottom:0 !important;
+}
+html[data-theme="night"] #fairyTop :is(span,b,#fairyName){color:#fff !important;-webkit-text-fill-color:#fff !important;text-shadow:none !important}
+html[data-theme="night"] #fairyTop button{
+  background:rgba(255,255,255,.24) !important; color:#fff !important;
+  border:1px solid rgba(255,255,255,.42) !important; box-shadow:none !important;
+}
+html[data-theme="night"] #fairyTop button:hover{background:rgba(255,255,255,.42) !important}
+html[data-theme="night"] #fairyText,html[data-theme="night"] #fairyText *{
+  background:transparent !important; color:#f0e8d9 !important;
+  -webkit-text-fill-color:#f0e8d9 !important; text-shadow:none !important;
+  border-color:transparent !important;
+}
+html[data-theme="night"] #fairyText{scrollbar-color:#4a3f65 transparent !important}
+html[data-theme="night"] #fairyBubble{background:#2a2340 !important;border-color:#e88a4a !important}
+/* 徽章/标题文字硬化为纯色，去掉描边与渐变裁字残留 */
+html[data-theme="night"] :is(.badge,.tag,.pill,.chip,.em){
+  color:#f2c98a !important; -webkit-text-fill-color:#f2c98a !important;
+  text-shadow:none !important; -webkit-text-stroke:0 !important; background:#3a3350 !important;
+}
+html[data-theme="night"] :is(h1,h2,.card>h2,.card h2 span,#lagCard h2){
+  color:#f2c98a !important; -webkit-text-fill-color:#f2c98a !important;
+  text-shadow:none !important; -webkit-text-stroke:0 !important; background-image:none !important;
+}
+/* 登录页：彻底清掉浅色背景 */
+html[data-theme="night"], html[data-theme="night"] body{
+  background:#1a1625 none !important; background-image:none !important;
+}
+html[data-theme="night"] body{
+  background-image:
+    radial-gradient(640px 350px at 12% -8%, rgba(232,138,74,.22), rgba(232,138,74,0) 64%),
+    radial-gradient(540px 310px at 90% 2%, rgba(139,124,184,.26), rgba(139,124,184,0) 62%),
+    radial-gradient(440px 270px at 84% 100%, rgba(242,201,138,.12), rgba(242,201,138,0) 64%),
+    linear-gradient(158deg,#1f1934 0%,#181326 44%,#1b1630 72%,#221b3a 100%) !important;
+  background-attachment:fixed !important;
+}
+html[data-theme="night"] body::before,html[data-theme="night"] body::after{
+  background-image:none !important; opacity:0 !important;
+}
+</style>
+<script id="night-bg">
+(function(){
+  function night(){
+    try{
+      var d=document.documentElement.getAttribute("data-theme");
+      if(d!=="night"||!document.body){return;}
+      var b=document.body.style;
+      b.setProperty("background-color","#1a1625","important");
+      b.setProperty("background-image","radial-gradient(640px 350px at 12% -8%,rgba(232,138,74,.22),rgba(232,138,74,0) 64%),radial-gradient(540px 310px at 90% 2%,rgba(139,124,184,.26),rgba(139,124,184,0) 62%),linear-gradient(158deg,#1f1934 0%,#181326 44%,#1b1630 72%,#221b3a 100%)","important");
+      b.setProperty("background-attachment","fixed","important");
+      var ps=document.querySelectorAll("body::before");
+    }catch(e){}
+  }
+  if(document.body){night();}else{document.addEventListener("DOMContentLoaded",night);}
 })();
 </script>
 </body>

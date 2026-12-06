@@ -1,0 +1,55 @@
+/* 7018-2.5G 主题 v3 —— 网页右下角 🎨 上传本文件 */
+:root,:root[data-theme="oat"],:root[data-theme="light"]{
+--bg:#f6f0e4!important;--panel:#fffbf3!important;--panel2:#f8f0e2!important;--bd:#e9dcc6!important;
+--fg:#4a4540!important;--fg2:#7d766e!important;--ac:#e9a97f!important;--acfg:#fff!important;
+--cy:#b4a7cf!important;--ok:#9dbcaa!important;--warn:#e2a862!important;--bad:#d98c8c!important;
+--c1:#e9a97f!important;--c2:#9dbcaa!important;--c3:#b4a7cf!important;--c4:#e2a862!important;--c5:#a7b6c2!important}
+:root[data-theme="night"],:root[data-theme="dark"],:root[data-theme="sel-dark"],:root[data-theme="starlight"]{
+--bg:#1a1625!important;--panel:#231d33!important;--panel2:#2a2340!important;--bd:#3a3350!important;
+--fg:#f0e8d9!important;--fg2:#a89fc2!important;--ac:#e88a4a!important;--acfg:#fff!important;
+--cy:#8b7cb8!important;--ok:#8fbfa8!important;--warn:#f2c98a!important;--bad:#e8686a!important;
+--c1:#e88a4a!important;--c2:#8b7cb8!important;--c3:#f2c98a!important;--c4:#3a3350!important;--c5:#a89fc2!important;
+--shadow:0 0 0 1px rgba(255,255,255,.05),0 22px 60px rgba(0,0,0,.6)!important}
+:root:not([data-theme]) :is(h1,h2,.card>h2),:root[data-theme="oat"] :is(h1,h2,.card>h2){
+background-image:linear-gradient(92deg,#e9a97f,#b4a7cf 55%,#9dbcaa)!important;
+-webkit-background-clip:text!important;background-clip:text!important;
+-webkit-text-fill-color:transparent!important;color:transparent!important}
+:root[data-theme="night"] :is(h1,h2,.card>h2){
+background-image:none!important;color:#f2c98a!important;-webkit-text-fill-color:#f2c98a!important;
+text-shadow:0 0 18px rgba(242,201,138,.35)!important}
+:root[data-theme="night"] :is(.badge,.tag,.pill,.chip){
+color:#f2c98a!important;-webkit-text-fill-color:#f2c98a!important;background:#3a3350!important;
+border-color:#4a3f65!important;text-shadow:none!important;-webkit-text-stroke:0!important}
+/* 夜间页面底色：只用一个渐变，半径用相对单位，避免手机上溢出成大色块 */
+:root[data-theme="night"] body{
+background-color:#1a1625!important;
+background-image:linear-gradient(162deg,#201a36 0%,#181326 52%,#211a3a 100%)!important;
+background-attachment:fixed!important}
+/* 桌面才显示柔光与暗纹 */
+@media (min-width:821px){
+:root[data-theme="night"] body{
+background-image:
+radial-gradient(min(42vw,680px) min(24vw,360px) at 10% -8%,rgba(232,138,74,.18),rgba(232,138,74,0) 62%),
+radial-gradient(min(36vw,560px) min(21vw,320px) at 92% 0%,rgba(139,124,184,.22),rgba(139,124,184,0) 60%),
+linear-gradient(162deg,#201a36 0%,#181326 52%,#211a3a 100%)!important}}
+/* 手机：关掉所有大半径装饰层（就是那块橙色圆弧） */
+@media (max-width:820px){
+html::after,body::before,body::after{background-image:none!important;opacity:0!important}
+:root[data-theme="night"] body{background-image:linear-gradient(162deg,#201a36 0%,#181326 52%,#211a3a 100%)!important}
+}
+:root[data-theme="night"] #fairyCard{background:#231d33!important;border-color:#e88a4a!important;
+box-shadow:0 0 0 1px rgba(232,138,74,.35),0 22px 60px rgba(0,0,0,.66)!important}
+:root[data-theme="night"] #fairyTop{background:linear-gradient(120deg,#e88a4a,#8b7cb8)!important;border-bottom:0!important}
+:root[data-theme="night"] #fairyTop :is(span,b){color:#fff!important}
+:root[data-theme="night"] #fairyTop button{background:rgba(255,255,255,.24)!important;color:#fff!important;
+border:1px solid rgba(255,255,255,.42)!important}
+:root[data-theme="night"] #fairyText,:root[data-theme="night"] #fairyText *{background:transparent!important;
+color:#f0e8d9!important;-webkit-text-fill-color:#f0e8d9!important;text-shadow:none!important}
+:root[data-theme="night"] #strip .port{background:#2a2340!important;border-color:#4a3f65!important}
+:root[data-theme="night"] #strip .port.up{background:linear-gradient(180deg,#3d2b42,#2a2340)!important;
+border-color:#e88a4a!important;box-shadow:0 0 0 1px rgba(232,138,74,.55),0 0 16px rgba(232,138,74,.45)!important}
+:root[data-theme="night"] table.t thead th{color:#f2c98a!important}
+:root[data-theme="night"] table.t tbody tr:nth-child(even) td{background:rgba(255,255,255,.045)!important}
+:root[data-theme="night"] table.t tbody tr:hover td{background:rgba(232,138,74,.13)!important}
+/* 登录页（如果浏览器允许主题样式作用其上） */
+:root[data-theme="night"] body{color:#f0e8d9!important}
