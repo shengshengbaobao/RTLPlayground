@@ -1,494 +1,110 @@
-# RTLPlayground
-A Playground for Firmware development for advanced user of RTL8372/RTL8373 based 2.5GBit Switches.
+<div align="center">
 
-For each hardware configuration of these devices, there is usually a managed and an
-unmanaged version sold, with mostly identical hardware. The aim is to provide management
-features also for unmanaged devices with additional features such as Management VLAN,
-DHCP servers, multi-language support, IPv6 and TLS-encrypted web-pages. At present, however
-only the following features are provided:
-- A modern web-interface with mouse-over to display further information
-- A serial console interface to configure all features
-- IGMP to configure Multicast streaming
-- Port configuration showing detailed information about own and Link-partner advertised
-  Speed settings and configuration of these settings on the local side
-- Per-port configuration of frame sizes (MTUs) for Jumbo-Frame support or limiting MTUs
-  for particular devices
-- EEE (Energy Efficient Ethernet) can be configured per-port. Detailed information is
-  provided for support offered by the link partner and the EEE status of a port.
-- VLAN configuration
-- SFP information is displayed on the inserted modules, the current sensor values such as
-  temperatures, RX and TX power are displayed in the CLI and as mouse-over on the web
-- Mirror configuration
-- Link Aggregation Groups can be set up
-- ACL rules on layer 2 to layer 4 fields that drop, redirect, copy, mirror, retag,
-  remark, police or count frames
-- DHCP snooping: DHCP server replies only from trusted ports, and a table of
-  the bindings it saw
-- DHCP server with a configurable address range within a /24
-- Detailed information on port packet statistics
-- Configuration saved to flash via the web-interface
-- Firmware updates via the web
-- Installation as a firmware upgrade from the original web-interface
+# 🌙 RTLPlayground · 7018-2.5G 定制版
 
-<img width="1673" height="977" alt="GUI" src="doc/images/gui.png" />
+**基于 [VIKINGYFY/RTLPlayground](https://github.com/VIKINGYFY/RTLPlayground) 的个人定制固件**
 
-While the firmware provides already considerable improvements over the original managed firmware,
-the firmware still lacks support for the proprietary loop prevention
-protocols. Spanning Tree is available (see doc/stp.md), but is
-a simplified implementation - read that document before enabling it on a
-switch you administer over the network. If you need these features, do not install the playground on your managed
-devices. In any case, installation is strongly discouraged unless you can at least make
-a backup of the original flash content via a SOIC clamp such as also used for BIOS
-backups and can re-install that firmware in case something is wrong. For this no soldering
-skills are necessary.
+为 *光年微 7018-2.5G*（`F7008-2.5GPOE V1.2`，RTL8373N + RTL8224N，8×2.5G + 1×SFP+）打造
 
-The firmware supports all hardware features of devices with
-- 4 2.5GBit ports + 2 SFP+ ports
-- 5 2.5GBIT + 1 SFP+ port
-- 8 2.5GBit + 1 SFP+ port
-Devices sold usually have a fairly common design, however there may be differences in the LED
-configuration (switches have LEDs with different colours and use types of LEDs). The list
-of tested devices can be found in [Supported devices](doc/supported_devices.md).
+[上游项目](https://github.com/VIKINGYFY/RTLPlayground) · [设备文档](https://github.com/RTLPlayground/firmware/blob/main/doc/devices/F7008-2.5GPOE-V1.2.md) · [硬件改动 PR #524](https://github.com/RTLPlayground/firmware/pull/524)
 
-To do meaningful development you will need to use a serial console, so soldering skills
-are required. Flashing must be done via a SOIC-8 PatchClamp or by soldering a socket
-for the flash chip.
+</div>
 
-If you don't want to open your device, you can use the project's code to learn about the
-devices by looking at the image using e.g. Ghidra. If you want to contribute to the
-design of the web-interface or get a feeling for the interface first, a standalone
-device simulator is provided, which runs entirely under Linux as a local webserver.
+---
 
-## (0) Compiling Requirements
+## ✨ 这个版本多了什么
 
-Install the following particular build requisites (Debian 12/13):
-```
-sudo apt install make gcc g++ pkg-config bison flex libboost-dev patch bzip2 curl xxd jq python-is-python3 libjson-c-dev zlib1g-dev
+| | 特性 | 说明 |
+|---|---|---|
+| 🎨 | **童话风界面** | 燕麦底色、圆角卡片、糖果按钮、手绘感分隔线，全站中文化 |
+| 🌗 | **主题上传** | 在网页里直接上传 CSS 换皮肤，**不用重新编译、不用刷机** |
+| 📖 | **故事小屋** | 右下角浮窗，每次刷新换一个小故事 |
+| 🔧 | **SFP 修复** | 光模块检测脚与指示灯修复**已合入上游**（PR #524） |
+| ⚡ | **性能改进** | 跟随上游：减少送往 CPU 的 LLDP 报文、收敛 CPU 端口 VLAN 成员 |
+
+## 📸 界面
+
+### 登录页
+
+<img src="doc/screenshots/login.png" width="760" />
+
+### 仪表盘
+
+<img src="doc/screenshots/dashboard.png" width="860" />
+
+---
+
+## 🚀 编译
+
+需要 **SDCC 4.6.0**，`make` 会自动下载源码并打补丁（首次约 25 MB，国内网络偏慢）。
+
+```bash
+git clone https://github.com/shengshengbaobao/RTLPlayground.git
+cd RTLPlayground
+make CI=1 MACHINE=GUANGNIANWEI_7018_2_5G -j4
 ```
 
-The first `make` downloads SDCC 4.6.0, applies the fixes in `sdcc/` and builds it into
-`toolchain/`, which takes a few minutes. Later builds reuse it. The released SDCC 4.5.0
-and 4.6.0 miscompile parts of this code, see [SDCC bug #4153](https://sourceforge.net/p/sdcc/bugs/4153/)
-and [#4154](https://sourceforge.net/p/sdcc/bugs/4154/); both fixes are in SDCC trunk since
-r17039. The third patch is for [#4070](https://sourceforge.net/p/sdcc/bugs/4070/), where the
-assembler drops the top byte of a `__sfr32` address list; it is proposed upstream and lets
-`SFR_DATA_U32` be used again. To use an SDCC you installed yourself instead, run `make CC=sdcc ...`.
+产物在 `output/GUANGNIANWEI_7018_2_5G/rtlplayground-*.bin`。
 
-<details>
-<summary>If using Docker (click to expand)</summary>
+> 依赖：`gcc` `make` `jq` `pkg-config` `zlib1g-dev`。Ubuntu 上 `sudo apt install -y build-essential jq pkg-config zlib1g-dev` 一次装齐。
 
-### Prerequisites
+## 💾 刷机
 
-Install Docker for your platform:
+1. 浏览器打开交换机后台，登录（默认密码 `1234`）
+2. 「系统 → 固件」选择 `rtlplayground-*.bin` 上传
+3. 出现 `OK: checksum verified, rebooting` 后**等待约 40 秒**，期间切勿断电
 
-- **Linux (Debian/Ubuntu)**: `sudo apt install docker.io` then `sudo usermod -aG docker $USER` (log out and back in)
-- **Linux (other distros)**: Follow the [Docker Engine install guide](https://docs.docker.com/engine/install/)
-- **Windows**: Install [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/)
-- **macOS**: Install [Docker Desktop for Mac](https://docs.docker.com/desktop/setup/install/mac-install/)
+命令行方式：
 
-### Usage
-
-A Dockerfile is provided for a reproducible build environment:
-
-```
-docker build -t rtlplayground-dev .
+```bash
+curl -c ck -d 'pwd=1234' http://<交换机IP>/login
+curl -b ck -F 'file=@rtlplayground-*.bin' http://<交换机IP>/upload
 ```
 
-Build the firmware (replace MACHINE with your target, e.g. `DEFAULT_8C_1SFP`):
-
-```
-docker run --rm -v $(pwd):/workspace rtlplayground-dev make MACHINE=DEFAULT_8C_1SFP
-```
-
-The resulting `.bin` file appears in `output/` on your host.
-
-Build the OEM web upgrade bin (after building the firmware bin)
-
-```
-docker run --rm -v $(pwd):/workspace rtlplayground-dev make -C installer
-```
-
-The resulting `rtlplayground_oem_upgrade.bin` file appears in `installer/output/` on your host.
-
-Build host tools only:
-
-```
-docker run --rm -v $(pwd):/workspace rtlplayground-dev make -C tools
-```
-
-Run the web-interface simulator through docker:
-
-```
-docker run --rm -p 8081:8081 -v $(pwd):/workspace rtlplayground-dev \
-  tools/output/httpd_sim.py /workspace/html
-```
-
-Edit `config.txt` on your host, then re-run `make` — the
-source directory is mounted into the container, so changes take effect
-immediately. To build for a different machine, pass `MACHINE=<name>`, which
-selects the matching entry in `machine/machines.json` (see
-[Adding a new device](doc/adding-a-device.md)).
-
-</details>
-
-## (1) Compiling for direct chip flashing AND upgrading an existing RTLPlayground running device
-
-Pass the machine that matches your device, for example:
-```
-make MACHINE=DEFAULT_8C_1SFP
-```
-The name selects the matching entry in `machine/machines.json`, which contains
-the `friendly_name` and PCB source; `make` without a `MACHINE` value stops with
-an error listing what is expected. If your board is not in the list yet, see
-[Adding a new device](doc/adding-a-device.md).
-
-To build a generic image directly from a PCB definition, pass its source name
-without the `.c` extension:
-```
-make PCB=PCB_K0402W_V2_0
-```
-This selects `machine/pcb/PCB_K0402W_V2_0.c` and uses
-`GENERIC_PCB_K0402W_V2_0` as the machine name. Specify only one of `PCB` or
-`MACHINE`.
-
-To embed a machine-specific startup configuration, pass `CONFIG`:
-```
-make MACHINE=DEFAULT_8C_1SFP CONFIG=configs/DEFAULT_8C_1SFP.txt
-```
-`CONFIG` defaults to `config.txt`; the selected file is embedded in the image
-and changing it triggers a rebuild.
-
-To choose the output directory while keeping the automatic file name (with
-firmware version and machine), pass `OUTPUT_DIR`:
-```
-make MACHINE=DEFAULT_8C_1SFP OUTPUT_DIR=/tmp/firmware
-```
-To also change the leading part of the name while keeping that automatic
-suffix, use `OUTPUT_PREFIX` (it is prepended verbatim):
-```
-make MACHINE=DEFAULT_8C_1SFP OUTPUT_DIR=/tmp/firmware OUTPUT_PREFIX=my-switch-
-```
-This produces `/tmp/firmware/my-switch-<version>-<machine>.bin`.
-To set the complete file name inside `OUTPUT_DIR`, use `OUTPUT_NAME` (it replaces
-the automatic name):
-```
-make MACHINE=DEFAULT_8C_1SFP OUTPUT_DIR=/tmp/firmware OUTPUT_NAME=my-switch.bin
-```
-`OUTPUT_PREFIX` and `OUTPUT_NAME` are alternatives: use only one of them. If
-`OUTPUT_NAME` is set, `OUTPUT_PREFIX` is ignored.
-To set the complete path and file name at once, use `OUTPUT`:
-```
-make MACHINE=DEFAULT_8C_1SFP OUTPUT=/tmp/firmware/my-switch.bin
-```
-When `OUTPUT` is a custom path, `output/rtlplayground.bin` is left untouched:
-only the default build updates that symlink (and the installer uses it).
-Without overrides the image is `output/<machine>/rtlplayground-<version>-<machine>.bin`.
-`BUILDDIR` still selects where intermediate objects and tools are written.
-
-The firmware version is `YYYYMMDD-rN-hash`. The date is the Shanghai date when
-the build starts and the hash is the first seven hexadecimal digits of the
-source commit. Each chipset reserves its own revision in `.build-versions/`.
-The first build for a Shanghai date and source commit starts at `r1`.
-Subsequent builds for the same date and commit increment that revision.
-Failed builds consume their revision, and
-`make clean` and `make distclean` retain the counters. Web, UART and LLDP
-report the same version as the default image name. Build from a clean checkout
-when publishing an image so the recorded commit identifies its source.
-
-The Build and release firmware workflow validates pushes and pull requests.
-Default-branch pushes and manual runs on the default branch build all machines
-and publish the verified images and a SHA256 manifest in the same workflow.
-Each CI release reserves one revision for all machines of the same date and
-source commit.
-
-> [!TIP]
-> You can write configuration parameters in config.txt (see below) in order your switch to get
-> straight at the first boot, a correct IP configuration.
-
-Now, building the firmware image should work.
-
-Note, that the image generated ends in .bin, not .img, in order to make IMSProg happy.
-
-For example, a default image name is
-```
-rtlplayground-20261203-r1-12c98ba-LIANGUO_ZX_SWTGW215AS.bin
-```
-
-> [!CAUTION]
-> This image can be flashed directly to the chip OR through the firmware update/upgrade
-> interface of RTLPlayground interface
-
-## (2) Compiling for OEM running device with management options (web upgrade)
-
-Managed switches can be updated from the existing original firmware using a SPECIFIC upgrade image.
-You first need to build the firmware for direct chip flashing : See below (1)
-
-Then
-
-```
-cd installer
-make 
-```
-image location is stored in  `RTLPlayground/installer/output/rtlplayground_oem_upgrade.bin`
-
-> [!CAUTION]
-> This image must ONLY be used for original OEM firmware web interface firmware upgrade.
-> You do not need this image if you are already on RTLplayground firmware.
-> Unless you go back to the original OEM firmware, you would only flash this specific firmware
-> only once. Future upgrades of RTLPlayground will only need to follow (1)
-
-example of compilation console output
-
-```
-RTLPlayground/installer$ make
-mkdir -p output
-gcc updatebuilder.c -o output/updatebuilder
-../toolchain/sdcc-3390765201/bin/sdas8051 -plosgff -o output/crtstart.rel crtstart.asm
-../toolchain/sdcc-3390765201/bin/sdcc -mmcs51 --code-loc 0x1000 -o output/installer.rel -c installer.c
-../toolchain/sdcc-3390765201/bin/sdcc -mmcs51 -Wl-bHOME=0x1100 -Wl-r -o output/rtlinstaller.ihx output/crtstart.rel output/installer.rel
-./output/updatebuilder -i output/rtlinstaller.ihx -o output/rtlplayground_oem_upgrade.bin ../output/rtlplayground.bin
-Input file size: 524288
-Bytes read: 524288
-EOF
-Payload sum 1 is: 0x25100
-Payload sum 2 is: 0x25100
-Payload sum with header is: 0x264ec
-Payload sum is: 0xf8fe94
-Header checksum is: 0x5a1
-```
-
-## (3) Sandbox Usage with Ghidra (optional)
-
-You can play with the image using ghidra or flash real Switch Hardware. For
-ghidra see this information about [Ghidra images](doc/ghidra.md).
-
-## (4) Installation through the Web interface (software way)
-
-Managed switches (OEM firmware of RTLplayground firmware) can be upgraded via the web interface.
-Unmanaged switch cannot be flashed this way (see 5).
-
-Go to "Firmware update" tab, select the correct file.
-
-> [!IMPORTANT]
-> If your device already runs RTLPlayground, you must upload the binary file /RTLPlayground/output/rtlplayground_Version_Machine.bin
-> If your device is OEM, you must upload the binary file /RTLPlayground/installer/output/rtlplayground_oem_upgrade.bin
-
-> [!CAUTION]
-> Check one more time that your device matches the machine type before flashing.
-> Be sure you have a backup of the original firmware before diving in RTLPlayground.
-
-Finally, push the Upload File Button and you're done !
-
-
-## (5) Flashing the ROM directly (hardware way, but also only way to rescue)
-
-This procedure is the only way to flash unmanaged switches, if the ROM chip is large enough.
-This is also the only way to unbrick your device if something went wrong.
-
-> [!IMPORTANT]
-> You need a SOIC-8 clip to flash the ROM chip directly onboard.
-> Alternatively you can de-solder the flash chip and install a SOIC adapter).
-> For flashing the chip directly, you must use the binary file /RTLPlayground/output/rtlplayground_Version_Machine.bin
-
-> [!CAUTION]
-> As you need to open your switch case, consider that the warranty is gone.
-
-- Disconnect power from switch.
-- Open the switch.
-- Attach the clip onto the flash chip (Red line on Pin 1, Pin 1 has a point marker).
-- Connect USB of flash programmer, the power LED on the switch will light up, check cabling if not.
-- Don't panic, mixing up GND and 3.3V usually does not destroy the switch.
-- Use IMSProg, Flashrom, or whatever Programmer to detect the chip.
-- MAKE A BACKUP (DUMP) OF THE EXISTING FIRMWARE !
-- ERASE THE ROM (BLANK) !
-- Load the firmware into IMSProg.
-- Flash is to the ROM chip.
-- Disconnect the clip from the ROM chip.
-- You're done, ready for the first boot.
-
-## (6) Connecting a serial interface (optional)
-
-You can connect a serial cable to the UART port found on all the devices, set 8N1 @ 115200 baud.
-
-## (7) Power Up
-
-When you power up the switch, the device will perform some examples and provide a minimal console
-(if wired to a serial interface), the documentation of which can be found in the source code rtlplayground.c`.
-
-## (8) The web-interface
-
-The factory configuration obtains the management address through DHCP. Look up the
-lease on your DHCP server or run `ip` on the serial console to find the address.
-While waiting for a lease, the switch is reachable at `192.168.10.10` on
-`192.168.10.0/24`. To embed a static configuration, set `ip`, `gw`, and
-`netmask` in `config.txt` before building.
-
-> [!TIP]
-> The default password is `1234`.
-
-Use **System → Maintenance → Restore factory settings** to apply the firmware's
-default startup configuration and reboot. Check the DHCP lease for the new
-management address when using the factory DHCP configuration.
-
-The **System** cards also handle the secondary management IPv4 address, the
-management MAC override, LED controls, and [read-only SNMPv2c](doc/snmp.md).
-Use **Access Control** for ACL rules and 802.1X port authentication with RADIUS.
-The **Ports** page includes the EEE settings and automatically updates SFP
-module information and diagnostics on supported models.
-
-## (9) The command line
-
-The command line is very rudimentary and mostly for testing purposes.
-The following is a boot-log with some examples:
-```
-Detecting CPU
-RTL8373 detected
-Starting up...
-  Flash controller
-
-NIC reset
-rtl8372_init called
-
-RTL837X_REG_SDS_MODES: 0x00000bed
-
-phy_config_8224 called
-
-phy_config_8224 done
-
-rtl8224_phy_enable called
-
-rtl8224_phy_enable done
-
-rtl8372_init done
-
-A minimal prompt to explore the RTL8372:
-
-CPU detected: RTL8373
-Clock register: 0x00001101
-Register 0x7b20/RTL837X_REG_SDS_MODES: 0x00000bed
-Verifying PHY settings:
-
- Port   State   Link    TxGood          TxBad           RxGood          RxBad
-1       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-2       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-3       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-4       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-5       On      2.5G    0x00000008      0x00000000      0x00000000      0x00000000
-6       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-7       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-8       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-9       NO SFP  Down    0x00000000      0x00000000      0x00000000      0x00000000
-
-> port 5 1g
-  CMD: port 5 1g
-PORT 04 1G
-
-> stat
-  CMD: stat
- Port   State   Link    TxGood          TxBad           RxGood          RxBad
-1       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-2       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-3       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-4       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-5       On      1000M   0x00000035      0x00000000      0x00000017      0x00000000
-6       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-7       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-8       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-9       NO SFP  Down    0x00000000      0x00000000      0x00000000      0x00000000
-
+> ⚠️ **刷机过程中绝对不要断电。** RTL8373 的启动 ROM 只从 SPI Flash 取镜像，变砖只能拆机用编程器（CH341A + SOIC-8 夹子）救。
 >
-<SFP-RX OK>
+> ✅ 网页刷机**不会**冲掉配置和主题：固件写在 `0x80000` 起的暂存区，配置在 `0x70000`，主题在 `0x100000`。
 
-<MODULE INSERTED>  Rate: 67  Encoding: 01
-Lightron Inc.   WSPXG-ES3LC-IHA 0000
+## 🎨 主题上传
 
-> stat
-  CMD: stat
- Port   State   Link    TxGood          TxBad           RxGood          RxBad
-1       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-2       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-3       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-4       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-5       On      1000M   0x00000065      0x00000000      0x0000003b      0x00000000
-6       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-7       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-8       On      Down    0x00000000      0x00000000      0x00000000      0x00000000
-9       SFP OK  10G     0x00000000      0x00000000      0x0000001c      0x00000000
+主题就是一段纯 CSS，通过后台右上角 **🎨** 按钮上传，上传完刷新即生效。
 
-> sfp
-  CMD: sfp
-Rate: 67  Encoding: 01
-Lightron Inc.   WSPXG-ES3LC-IHA 0000
+**限制与注意事项**
+
+- 文件 ≤ **4608 字节**，超过会被固件直接拒绝（HTTP 400）
+- 必须是 `multipart/form-data` 表单上传；直接 POST 裸文件会 400
+- 主题样式**追加**在内置样式之后，覆盖内置规则需要 `!important`
+- 不要引用外部图片/字体，设备访问不到外网
+- 起手模板：[`doc/themes/example.css`](doc/themes/example.css)
+
+命令行上传：
+
+```bash
+curl -c ck -d 'pwd=1234' http://<交换机IP>/login
+curl -b ck -F 'file=@my.css' 'http://<交换机IP>/theme?crc=<CRC16-ARC>'
 ```
 
-## (10) Advanced configuration
+CRC 为文件内容的 CRC-16/ARC（多项式 `0xA001`，初值 `0`）。用网页按钮上传时会自动算，无需手动处理。
 
-You can configure more deeply the switch without the need of the console mode.
+## 🧩 常用命令
 
-While in compilation part, you might write directly to config.txt file before making the binary firmware
+| 操作 | 命令 |
+|---|---|
+| 查看端口状态 | `GET /ports.json`、`GET /traffic.json` |
+| 查看 VLAN | `GET /vlanlist.json` |
+| 查看配置 | `GET /config` |
+| 写入配置 | `POST /config`（multipart，需重启生效） |
+| 固定 SFP 速率 | 配置里加一行 `sfp 9 2g5`，重启后保持 2.5G |
+| 重启 | `GET /reset` |
 
-```
-nano config.txt
-```
+> 本机默认网段是 `192.168.10.x`，若交换机被 DHCP 接管，去主路由的租约表里按 MAC `06:05:18:83:82:38` 找它的新地址。
 
-If you want to modify settings after the flash is done, go to the System tab and find the Startup Configuration.
+## 🙏 致谢
 
-<img width="1673" height="978" alt="ADVANCED SETTINGS" src="doc/images/advanced_settings.png" />
+- [RTLPlayground](https://github.com/RTLPlayground/firmware) — 上游项目与维护者
+- [VIKINGYFY](https://github.com/VIKINGYFY/RTLPlayground) — 功能与性能改进分支
+- 所有为 RTL8372/8373 平台贡献代码的人
 
-```
-ip xxx.xxx.xxx.xxx      = IP address of the switch
-gw yyy.yyy.yyy.yyy      = IP address of the gateway
-netmask zzz.zzz.zzz.zzz = Network mask of the switch 
-port x name xxx         = Name xxx the port number x
-port z 1g               = Set 1g speed for port z
-igmp on/off             = Turn IGMP on or off
-session xxxx            = Web session timeout in seconds (default 3600)
-```
-[To be continue]
+## 📄 许可
 
-Enjoy playing!
-
-## (13) HTTP Simulator for front-end development
-
-The simulator is available in tools as `./httpd_sim.py`
-By default it will serve the content in the current working directory so the easiest way to run this is to:
-```
-cd ./html
-../tools/httpd_sim.py
-```
-And the simulator will be available on http://127.0.0.1:8081
-
-There are commandline options available:
-```
-usage: httpd_sim.py [-h] [--machine MACHINE] [--port PORT] [--bindaddr BINDADDR] [--verbose]
-
-options:
-  -h, --help           show this help message and exit
-  --machine MACHINE    path to machine.c or .h file to parse (optional)
-  --port PORT          port to bind to (default 8081)
-  --bindaddr BINDADDR  address to bind (default 127.0.0.1)
-  --verbose            enable verbose output
-```
-
-The machine parsing is somewhat experimental.
-
-## (12) Other documents
-
-The following documents give further documentation on specific features of the RTL837x SoCs:
-- [Adding a new device](doc/adding-a-device.md)
-- [RTL8372/3 Feature support](doc/hardware.md)
-- [CPU Port](doc/CpuPort.md)
-- [L2 learning](doc/l2.md) 
-- [IGMP (IP-MC streaming)](doc/igmp.md)
-- [SFP+ ports](doc/sfp.md) 
-- [Trunking aka. port aggregation](doc/link_aggregation.md)
-- [LACP (802.3ad link aggregation)](doc/lacp.md)
-- [VLAN](doc/vlan.md)
-- [Storm control](doc/storm_control.md)
-- [ACL](doc/acl.md)
-- [DHCP snooping](doc/dhcp-snooping.md)
-- [DHCP server](doc/dhcp-server.md)
-- [Modifications and Flash replacement](doc/mods.md)
-- [Internal RAM and the stack](doc/internal-ram.md)
-
-See the [build instructions for Lianguo, SEEKER and GRJ](doc/adapted_targets.md).
+遵循上游项目许可。
