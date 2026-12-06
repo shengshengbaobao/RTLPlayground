@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>童话小交换机</title>
 <style>
-:root{
+:root{--glow1:rgba(255,247,235,.95);--glow2:rgba(238,224,232,.75);--glow3:rgba(222,236,226,.72);--glow4:linear-gradient(158deg,#fbf5e8 0%,#f7eee2 40%,#f3ece6 68%,#f0efe4 100%);
   --bg:#f6f0e4;--panel:#fffcf5;--panel2:#f8f0e2;--bd:#e7dbc6;--fg:#4b4642;--fg2:#8b8279;
   --ac:#e09a6c;--acfg:#ffffff;--bad:#c9806f;
   --c1:#e9a97f;--c2:#9dbcaa;--c3:#b4a7cf;--c4:#e2a862;--c5:#a7b6c2;
   --fh:ui-rounded,"HarmonyOS Sans SC","MiSans","PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
   --fb:system-ui,-apple-system,"PingFang SC","HarmonyOS Sans SC","MiSans","Noto Sans SC","Microsoft YaHei",sans-serif;
 }
-:root[data-theme="dark"],:root[data-theme="sel-dark"],:root[data-theme="starlight"],:root[data-theme="night"]{
+:root[data-theme="dark"],:root[data-theme="sel-dark"],:root[data-theme="starlight"],:root[data-theme="night"]{--glow1:rgba(232,138,74,.22);--glow2:rgba(139,124,184,.28);--glow3:rgba(242,201,138,.12);--glow4:linear-gradient(158deg,#1f1934 0%,#181326 44%,#1b1630 72%,#221b3a 100%);
   --bg:#221b38;--panel:#2c2448;--panel2:#372d56;--bd:#4e4273;--fg:#f4eee2;--fg2:#bcb3c8;
   --ac:#eec183;--acfg:#2f2412;--bad:#ef9a8c;
 }
@@ -27,10 +27,10 @@ body{
   padding:24px;position:relative;overflow:hidden;
   background-color:var(--bg);
   background-image:
-    radial-gradient(560px 300px at 10% -6%, rgba(255,247,235,.95), rgba(255,247,235,0) 62%),
-    radial-gradient(460px 260px at 92% 4%, rgba(238,224,232,.75), rgba(238,224,232,0) 60%),
-    radial-gradient(420px 280px at 84% 98%, rgba(222,236,226,.72), rgba(222,236,226,0) 62%),
-    linear-gradient(158deg,#fbf5e8 0%,#f7eee2 40%,#f3ece6 68%,#f0efe4 100%);
+    radial-gradient(560px 300px at 10% -6%, var(--glow1), transparent 62%),
+    radial-gradient(460px 260px at 92% 4%, var(--glow2), transparent 60%),
+    radial-gradient(420px 280px at 84% 98%, var(--glow3), transparent 62%),
+    var(--glow4);
   background-attachment:fixed;
 }
 /* 会呼吸的小星星 */
