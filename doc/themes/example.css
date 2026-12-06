@@ -1,0 +1,58 @@
+/* =====================================================================
+   7018-2.5G 主题模板 v1  (RTLPlayground)
+   用法：改下面的颜色 → 后台「主题」上传 → 刷新页面
+   规则：① 这里只放 CSS，不要 @import / url()
+        ② 要盖掉内置样式必须带 !important
+        ③ 文件别超过 4600 字节（实测更大的会上传卡死）
+   ===================================================================== */
+
+/* ---------- ① 配色：改这一组，全站跟着变 ---------- */
+:root{
+  --bg:#171226;  --panel:#221a33; --panel2:#2b2140;
+  --bd:#453763;  --fg:#f3ecff;   --fg2:#b6a6cf;
+  --ac:#8b5cf6;  --acfg:#ffffff;
+  --ok:#4ade80;  --bad:#f87171;  --warn:#fbbf24; --cy:#67e8f9;
+  --c1:#f472b6;  --c2:#4ade80;   --c3:#a78bfa;   --c4:#fbbf24; --c5:#93c5fd;
+}
+
+/* ---------- ② 背景与氛围光 ---------- */
+body{
+  background:
+    radial-gradient(circle at 10% 6%,  #3b1e5e 0%, transparent 46%),
+    radial-gradient(circle at 90% 94%, #0e3550 0%, transparent 46%),
+    var(--bg) !important;
+  background-attachment:fixed !important;
+}
+#navlist li > a{ border-radius:12px !important; }
+#navlist li.on > a{
+  background:linear-gradient(135deg,var(--c1),var(--c3)) !important;
+  color:#fff !important;
+}
+
+/* ---------- ③ 端口磁贴：颜色跟着链路速率走 ---------- */
+.port{ border-radius:14px 14px 24px 24px !important; }
+.port.g2g5{ box-shadow:0 0 0 2px var(--c2), 0 10px 22px -12px #000 !important; }
+.port.g1000m{ box-shadow:0 0 0 2px var(--cy), 0 10px 22px -12px #000 !important; }
+
+/* ---------- ④ 卡片标题：标题也吃渐变 ---------- */
+.card > h2, .box > h2{
+  background:linear-gradient(90deg,var(--c1),var(--c3),var(--cy)) !important;
+  -webkit-background-clip:text !important;
+  -webkit-text-fill-color:transparent !important;
+}
+
+/* ---------- ⑤ 控件与表格圆角 ---------- */
+button,.btn,input,select,textarea{ border-radius:12px !important; }
+table.t th{ background:linear-gradient(180deg,var(--panel2),var(--panel)) !important; }
+table.t tbody tr:nth-child(even) td{ background:rgba(255,255,255,.045) !important; }
+
+/* ---------- ⑥ 放 emoji：固定在右下角的小装饰，不影响布局 ---------- */
+body::after{
+  content:"🎃 🦇 🕸 ✨ 🍬";
+  position:fixed !important;
+  right:14px !important; bottom:12px !important;
+  font-size:20px !important;
+  opacity:.75 !important;
+  pointer-events:none !important;
+  z-index:9999 !important;
+}
