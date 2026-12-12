@@ -133,21 +133,17 @@ static __xdata struct igmp_router *router_for(uint16_t vid, uint8_t create)
 	return 0;
 }
 
-static __xdata struct igmp_static_router *static_router_for(__xdata uint16_t vid, uint8_t create)
+static __xdata struct igmp_static_router *static_router_for(__xdata uint16_t vid)
 {
-	__xdata struct igmp_static_router *slot = 0;
-	for (__xdata uint8_t i = 0; i < IGMP_ROUTER_VLANS; i++) {
+	for (__xdata uint8_t i = 0; i < IGMP_ROUTER_VLANS; i++)
 		if (static_routers[i].vid == vid)
 			return &static_routers[i];
-		if (create && !static_routers[i].vid && !slot)
-			slot = &static_routers[i];
-	}
-	return slot;
+	return 0;
 }
 
 static uint16_t configured_router_ports(__xdata uint16_t vid)
 {
-	__xdata struct igmp_static_router *router = static_router_for(vid, 0);
+	__xdata struct igmp_static_router *router = static_router_for(vid);
 	return router ? router->ports : 0;
 }
 
@@ -209,10 +205,13 @@ static void router_changed(uint16_t vid)
 
 uint8_t igmp_static_router_set(__xdata uint16_t vid, __xdata uint16_t ports) __banked
 {
-	__xdata struct igmp_static_router *router;
+	// Keep the saved pointer in external RAM across the table lookup.
+	static __xdata struct igmp_static_router *__xdata router;
 	if (!vid || vid >= 4095)
 		return 0;
-	router = static_router_for(vid, ports != 0);
+	router = static_router_for(vid);
+	if (!router && ports)
+		router = static_router_for(0);
 	if (!router)
 		return !ports;
 	if (router->ports != ports) {
