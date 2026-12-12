@@ -4996,11 +4996,11 @@ var CONF_OVERWRITE = [
     /^stp\s+(prio|hello|maxage|fwd|txhold|version|pathcost|bpdu)\b/,
     /^stp\s+(port\s+\d{1,2}|lag\s+[1-4])\s+(edge|cost|prio|guard|filter|p2p)\b/,
     /^l2\s+static\s+\d{1,2}\b/, /^wol\s+schedule\s+[1-8]\b/, /^l2\s+aging\b/,
-    /^(igmp|mld)(?= (on|off)$)/, /^mld router\b/,
+    /^mld router\b/,
     /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
     /^acl\s+\d{1,2}\b/, /^acl\s+(meter|field)\s+\d{1,2}\b/, /^acl\s+counter\s+\d{1,2}\s+(mode|width)\b/, /^acl\s+gpio\s+([0-3]|polarity)\b/, /^acl\s+default\b/, /^dhcp\s+snooping\s+trust\b/,
 ];
-var CONF_TOGGLE = [/^(snmp|dot1x)\s+(on|off)$/, /^(dhcpd|dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(poe port [1-8])\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
+var CONF_TOGGLE = [/^(igmp|mld|snmp|dot1x)\s+(on|off)$/, /^(dhcpd|dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(poe port [1-8])\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
 
 function mergeConf(base, texts) {
     var conf = base.slice();
@@ -5023,9 +5023,10 @@ function mergeConf(base, texts) {
                 drop(new RegExp("^wol schedule " + m[1] + " "));
                 return;
             }
-            if ((m = line.match(/^vlan (?!1 )(\d{1,4}) d$/))) {
-                drop(new RegExp("^vlan " + m[1] + "( |$)"));
-                drop(new RegExp("^igmp router 0*" + Number(m[1]) + " "));
+            if ((m = line.match(/^vlan (\d{1,4}) d$/))) {
+                var deletedVid = Number(m[1]);
+                if (deletedVid !== 1) drop(new RegExp("^vlan 0*" + deletedVid + "( |$)"));
+                drop(new RegExp("^igmp router 0*" + deletedVid + " "));
                 return;
             }
             if ((m = line.match(/^igmp router (\d{1,4}) (delete|(?:[1-9] )*[1-9])$/))) {
