@@ -1177,6 +1177,7 @@ $("langSel").addEventListener("change", function() {
 i18nApply();
 
 var cardFields = "input.in, select.in";
+var rowLabels = "label.row > .lb";
 
 function inputLength(input) {
     if (input.type === "number") return Math.max(input.min.length, input.max.length, 1);
@@ -1201,6 +1202,9 @@ function fitCardControls(card, selector) {
     var labelWidth = Math.ceil(Math.max(0, ...Array.from(labels, function(label) {
         return label.getBoundingClientRect().width;
     })));
+    var rowLabelWidth = Math.ceil(Math.max(0, ...Array.from(card.querySelectorAll(rowLabels), function(label) {
+        return label.getBoundingClientRect().width;
+    })));
     card.removeAttribute("data-measuring-controls");
     var shorter = Math.min(inputWidth, selectWidth);
     var similar = Math.abs(inputWidth - selectWidth) <= Math.max(36, shorter / 4);
@@ -1208,13 +1212,14 @@ function fitCardControls(card, selector) {
         inputWidth = selectWidth = Math.max(inputWidth, selectWidth);
     card.style.setProperty("--input-width", inputWidth ? inputWidth + "px" : "auto");
     card.style.setProperty("--select-width", selectWidth ? selectWidth + "px" : "auto");
+    card.style.setProperty("--row-label-content", rowLabelWidth + "px");
     if (labels.length)
         card.style.setProperty("--option-width", Math.max(labelWidth, inputWidth, selectWidth) + "px");
 }
 
 document.querySelectorAll(".match-control-width, [data-fit-selects]").forEach(function(card) {
     var selector = card.hasAttribute("data-fit-selects") ? "select.in" : cardFields;
-    var measured = selector + ", .options label > span";
+    var measured = selector + ", .options label > span, " + rowLabels;
     var frame;
     function resize() {
         if (!frame) frame = requestAnimationFrame(function() {
@@ -3591,21 +3596,23 @@ function buildIso() {
     var tb = $("isotbl");
     if (tb.tBodies[0].rows.length) return;
     var destinations = S.n + 1;
-    tb.style.setProperty("--isolation-columns", destinations + 1);
+    tb.style.setProperty("--isolation-destinations", destinations);
     tb.insertBefore(h("colgroup"), tb.tHead);
     tb.insertBefore(h("colgroup", { span: destinations }), tb.tHead);
     var h1 = tb.tHead.insertRow(),
         h2 = tb.tHead.insertRow();
     isoTh(h1, t("iso_from"), {
+        id: "iso-from",
         scope: "col",
         rowspan: "2"
     });
     isoTh(h1, t("iso_to"), {
+        id: "iso-to",
         scope: "colgroup",
         colspan: destinations
     });
     for (var c = 1; c <= destinations; c++)
-        isoTh(h2, c === destinations ? "CPU" : String(c), { scope: "col" });
+        isoTh(h2, c === destinations ? "CPU" : String(c), {id: "iso-to-" + c, scope: "col"});
     for (var r = 1; r <= S.n; r++) {
         var tr = tb.tBodies[0].insertRow();
         isoTh(tr, String(r), {
@@ -3622,6 +3629,7 @@ function buildIso() {
             td.appendChild(h("input", {
                 type: "checkbox",
                 id: "iso" + r + "_" + c,
+                "aria-labelledby": "iso-from isoh" + r + " iso-to iso-to-" + c,
                 onchange: isoTouch
             }));
         }
