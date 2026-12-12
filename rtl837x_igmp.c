@@ -41,8 +41,15 @@ struct igmp_router {
 	uint16_t lifetime[CPU_LOGICAL_PORT];
 };
 
+struct igmp_static_router {
+	uint16_t vid;
+	uint16_t ports;
+};
+
 static __xdata struct igmp_group groups[IGMP_GROUPS];
 static __xdata struct igmp_router routers[IGMP_ROUTER_VLANS];
+static __xdata struct igmp_static_router static_routers[IGMP_ROUTER_VLANS];
+static __xdata uint16_t mld_router_ports;
 static __xdata uint16_t igmp_vid, igmp_vmask;
 static __xdata uint8_t igmp_vofs;
 static __xdata uint8_t igmp_report;
@@ -126,6 +133,30 @@ static __xdata struct igmp_router *router_for(uint16_t vid, uint8_t create)
 	return 0;
 }
 
+static __xdata struct igmp_static_router *static_router_for(__xdata uint16_t vid, uint8_t create)
+{
+	__xdata struct igmp_static_router *slot = 0;
+	for (__xdata uint8_t i = 0; i < IGMP_ROUTER_VLANS; i++) {
+		if (static_routers[i].vid == vid)
+			return &static_routers[i];
+		if (create && !static_routers[i].vid && !slot)
+			slot = &static_routers[i];
+	}
+	return slot;
+}
+
+static uint16_t configured_router_ports(__xdata uint16_t vid)
+{
+	__xdata struct igmp_static_router *router = static_router_for(vid, 0);
+	return router ? router->ports : 0;
+}
+
+static uint16_t learned_router_ports(__xdata uint16_t vid)
+{
+	__xdata struct igmp_router *router = router_for(vid, 0);
+	return router ? router->ports : 0;
+}
+
 static uint16_t active_ports(void)
 {
 	__xdata uint16_t ports = port_link_mask();
@@ -149,8 +180,18 @@ static uint16_t age_ports(__xdata uint16_t *lifetime, uint16_t active)
 
 static void group_sync(__xdata struct igmp_group *group, uint16_t members) __reentrant
 {
-	__xdata struct igmp_router *router = router_for(group->vid, 0);
-	group_program(group, members && router ? (members | router->ports) : 0);
+	static __xdata uint16_t ports;
+	ports = members ? configured_router_ports(group->vid) : 0;
+	if (ports) {
+		if (vlan_get(group->vid) || !(sfr_data[0] & 0x02))
+			ports = 0;
+		else {
+			ports &= ((uint16_t)(sfr_data[2] & 3) << 8) | sfr_data[3];
+			ports &= active_ports();
+		}
+	}
+	ports |= learned_router_ports(group->vid);
+	group_program(group, members && ports ? (members | ports) : 0);
 }
 
 static void router_changed(uint16_t vid)
@@ -163,6 +204,43 @@ static void router_changed(uint16_t vid)
 			if (groups[i].lifetime[p])
 				members |= PORT_BIT(p);
 		group_sync(&groups[i], members);
+	}
+}
+
+uint8_t igmp_static_router_set(__xdata uint16_t vid, __xdata uint16_t ports) __banked
+{
+	__xdata struct igmp_static_router *router;
+	if (!vid || vid >= 4095)
+		return 0;
+	router = static_router_for(vid, ports != 0);
+	if (!router)
+		return !ports;
+	if (router->ports != ports) {
+		router->vid = ports ? vid : 0;
+		router->ports = ports;
+		router_changed(vid);
+	}
+	return 1;
+}
+
+static void print_router_ports(__xdata uint16_t ports)
+{
+	for (__xdata uint8_t p = MACHINE_MIN_PORT; p <= MACHINE_MAX_PORT; p++) {
+		if (ports & PORT_BIT(p)) {
+			write_char(' ');
+			print_phys_port(p);
+		}
+	}
+	write_char('\n');
+}
+
+void igmp_static_router_show(void) __banked
+{
+	for (__xdata uint8_t i = 0; i < IGMP_ROUTER_VLANS; i++) {
+		if (static_routers[i].vid) {
+			itoa_short(static_routers[i].vid);
+			print_router_ports(static_routers[i].ports);
+		}
 	}
 }
 
@@ -228,6 +306,28 @@ void igmp_enable(void) __banked
 	multicast_port_config();
 }
 
+static void mld_router_update(void)
+{
+	__xdata uint16_t ports = mld_enabled ? mld_router_ports : 0;
+	reg_read_m(RTL837X_IGMP_ROUTER_PORT);
+	sfr_data[2] = (sfr_data[2] & 0xfc) | (ports >> 8);
+	sfr_data[3] = ports;
+	reg_write_m(RTL837X_IGMP_ROUTER_PORT);
+}
+
+void mld_router_set(__xdata uint16_t ports) __banked
+{
+	mld_router_ports = ports;
+	if (mld_enabled)
+		mld_router_update();
+}
+
+void mld_router_show(void) __banked
+{
+	print_string("ports");
+	print_router_ports(mld_router_ports);
+}
+
 void mld_set(uint8_t enabled) __banked
 {
 	if (mld_enabled == enabled)
@@ -241,6 +341,7 @@ void mld_set(uint8_t enabled) __banked
 		sfr_data[0] = (sfr_data[0] & 0xfc) | (ports >> 8);
 		sfr_data[1] = ports;
 		reg_write_m(RTL837X_IGMP_ROUTER_PORT);
+		mld_router_update();
 
 		/* The RTL8373 SDK routes ASIC-handled reports to multicast routers. */
 		reg_read_m(RTL837X_IGMP_CTRL);
@@ -249,6 +350,7 @@ void mld_set(uint8_t enabled) __banked
 		reg_bit_set(RTL837X_IGMP_CTRL, IGMP_MLD_ENABLE);
 	} else {
 		reg_bit_clear(RTL837X_IGMP_CTRL, IGMP_MLD_ENABLE);
+		mld_router_update();
 	}
 }
 
@@ -353,15 +455,16 @@ static void igmp_forward(uint8_t port, uint16_t active) __reentrant
 	static __xdata uint16_t i;
 	uint16_t pmask = machine_detected.isRTL8373 ? PMASK_9 : PMASK_6;
 	static __xdata uint16_t m;
-	__xdata struct igmp_router *router;
 	static __xdata uint8_t lag;
 
 	lag = port_lag_of(port);
 	pmask &= active & igmp_vmask & port_isolation_get(port) &
 		 ~(lag == PORT_LAG_NONE ? PORT_BIT(port) : port_lag_members_get(lag));
-	router = router_for(igmp_vid, 0);
-	if (igmp_report && router && (router->ports & active & igmp_vmask))
-		pmask &= router->ports;
+	if (igmp_report) {
+		m = learned_router_ports(igmp_vid) | configured_router_ports(igmp_vid);
+		if (m & active & igmp_vmask)
+			pmask &= m;
+	}
 	for (lag = 0; lag < 4; lag++) {
 		m = port_lag_members_get(lag);
 		i = m & pmask;

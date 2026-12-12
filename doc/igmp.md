@@ -10,12 +10,27 @@ The Web interface has independent IGMP and MLD settings in the Multicast menu.
 The console accepts `igmp on|off|status` and `mld on|off|status`. Both default
 to off and can be saved to Flash. `igmp show` displays the ASIC port settings.
 
+## Static router ports
+
+In the Multicast menu, select a VLAN and its static IGMP router ports.
+`igmp router <vid> <port>...` sets the same ports from the console.
+The switch combines them with learned router ports for reports, leaves
+and learned multicast groups. Link state, VLAN membership and STP apply.
+Up to 16 VLANs can have static ports. `igmp router` lists the settings.
+Use `igmp router <vid> delete` or clear the VLAN's selections to remove them.
+Deleting a VLAN also removes its static router ports.
+
+`mld router <port>...` sets the static ports for the switch-wide MLDv1
+hardware path. `mld router` shows them. Use `mld router off` or clear all
+selections to remove the mask. Both protocols retain their static settings
+when snooping is disabled. Use **Save to flash** to restore them at boot.
+
 ## IPv4 forwarding
 
 The CPU receives IGMP control frames and learns listeners and query sources
 in their ingress VLAN. It programs the ASIC's independent VLAN lookup
 table with the multicast MAC and VID. For a learned group in a VLAN with
-a querier, the entry includes its listener and router ports. The ASIC
+a querier or static router port, the entry includes its listener and router ports. The ASIC
 forwards the data frames. Unknown groups and link-local groups use VLAN
 flooding. A query in one VLAN leaves other VLANs' forwarding unchanged.
 
