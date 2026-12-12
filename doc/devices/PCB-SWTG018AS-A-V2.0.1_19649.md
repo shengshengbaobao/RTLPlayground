@@ -3,10 +3,12 @@
 | Brand   | Type             |Managed| PCB              | Flash           | Chip RTL      |
 |---------|------------------|-------|------------------|-----------------|---------------|
 | Ampcom  | PCB-SWTG018AS-A V2.0.1_19649 | No    | PCB-SWTG018AS-A V2.0.1_19649 | 512KB            | 8373N + 8224N |
+| Ampcom  | WAMJHJ-8125MNG | Yes   | PCB-SWTG018AS-A V2.0.1_19649 | 2MB(25Q16JVSIQ) | 8373N + 8224N |
 | Horaco  | HC-SWTGW218AS  | Yes   | PCB-SWTG018AS-A V2.0.1_19649 | 2MB(25Q16JVSIQ) | 8373N + 8224N |
 | Horaco  | HC-SWTG218AS  | Yes   | PCB-SWTG018AS-A V2.0.1_19649 | 2MB  | 8373N + 8224N |
 | GoodTop | GT-ST018M        | Yes   | PCB-SWTG018AS-A V2.0.1_19649 | 2MB             | 8373N + 8224N |
 | MokerLink | 2G08110GSN     | No    | PCB-SWTG018AS-A V2.0.1_19649 | 512KB(25Q40)    | 8373N + 8224N |
+| YuLinca | 2G09110GSMN     | Yes   | PCB-SWTG018AS-A V2.0.1_19649 | 2MB(25Q16JV)    | 8373N + 8224N |
 
 
 The following is a documentation for the board marked as `PCB-SWTG018AS-A V2.0.1_19649`.
@@ -28,15 +30,20 @@ The board has a single flash populated at `U4` or `U2`. A 2MB flash on `U4` and 
 - **Ports**:
   - 8 × RJ45: 10/100/1000/2500 Mbps
   - 1 × SFP+: 1000 / 2500 / 10000 Mbps
-- **Power**: 12V DC, 1A barrel connector 
+- **Power**: 12V DC, 1A barrel connector
 
 <img src="photos/PCB-SWTG018AS-A-V2.0.1_19649/label.jpg" width="300" />
 
 ### What works
 The device is fully supported:
 - All 8 2.5GBASE-T RJ45 ports work at 10/100/1000/2500 Mbps
-- The SFP+ port supports 1G, 2.5G and 10G modules 
+- The SFP+ port supports 1G, 2.5G and 10G modules
 - LEDs work with the same indiciations as the OEM firmware
+
+Tested on a managed `YuLinca 2G09110GSMN` (2 MB flash, OEM firmware V200.1.8,
+December 2026): installation from the stock web interface with the installer
+image, all eight RJ45 ports negotiating 2.5G, and the DHCP client and LLDP
+working. SFP modules were not tested, no module was available.
 
 ### PCB overview
 

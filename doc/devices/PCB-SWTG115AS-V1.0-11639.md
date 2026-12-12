@@ -28,3 +28,7 @@ ZD25WD20J. The switch reported in the issue uses a 16 MiB replacement.
 The SFP+ link speed shown by the switch describes the switch-to-module
 link. A multi-rate copper module can independently negotiate its RJ45
 link at a lower speed.
+
+## PCB photo
+
+![PCB top](photos/PCB-SWTG115AS-V1.0-11639/top.jpg)
