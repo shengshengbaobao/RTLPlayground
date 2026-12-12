@@ -341,6 +341,8 @@ var LANG = {
         iso_intro: "Each ingress port forwards only to the egress ports selected in its row.",
         iso_legend: "A port’s own cell is always allowed. Red port numbers indicate a blocked destination.",
         lag_hash: "Hash:",
+        lag_label: "LAG",
+        lag_group: "LAG {n}",
         lag_note: "A LAG needs at least one member to be saved in the startup config; applying an empty group clears it.",
         lacp_heading: "LACP (802.3ad)",
         lag_mode: "Mode",
@@ -466,6 +468,7 @@ var LANG = {
         sy_pw_q: "Change admin password?",
         sy_pw_d: "Changing the password ends all sessions. Sign in again and save to flash to keep it after reboot.",
         sy_reboot_q: "Reboot the switch?",
+        sy_reboot_interrupt: "Network traffic will pause while the switch reboots.",
         sy_reboot_d: "There are UNSAVED changes and they will be lost. Save to flash first if you want to keep them.",
         sy_rebooting: "Rebooting. Reconnect in about 20 s.",
         sy_reboot_failed: "The reboot request failed (HTTP {n}).",
@@ -858,7 +861,9 @@ var LANG = {
         iso_intro: "每个入口端口只向该行勾选的出口转发帧。",
         iso_legend: "端口自身始终放行。红色端口号表示该行有出口被限制。",
         lag_hash: "哈希:",
-        lag_note: "LAG 至少需要一个成员才能保存到启动配置；应用空组将清除该组。",
+        lag_label: "汇聚组",
+        lag_group: "汇聚组 {n}",
+        lag_note: "汇聚组至少需要一个成员端口才能保存到启动配置。应用空组将清除该组。",
         lacp_heading: "LACP (802.3ad)",
         lag_mode: "模式",
         lag_static: "静态",
@@ -871,7 +876,7 @@ var LANG = {
         lacp_rxstate: "接收状态",
         lacp_rx: "已接收的 LACPDU",
         lacp_psys: "对端系统",
-        lag_clear_q: "清除 LAG {n}?",
+        lag_clear_q: "清除汇聚组 {n}？",
         lag_clear_d: "所有成员端口恢复正常工作。",
         e_title: "节能以太网 (EEE)",
         e_adv: "本端通告",
@@ -983,6 +988,7 @@ var LANG = {
         sy_pw_q: "修改管理员密码?",
         sy_pw_d: "修改密码会结束所有会话。重新登录后保存到 Flash，可在重启后保留新密码。",
         sy_reboot_q: "重启交换机?",
+        sy_reboot_interrupt: "重启期间网络连接会暂时中断。",
         sy_reboot_d: "存在未保存的更改，重启后将丢失。如需保留请先保存到 Flash。",
         sy_rebooting: "正在重启，约 20 秒后可重新连接。",
         sy_reboot_failed: "重启请求失败（HTTP {n}）。",
@@ -2326,7 +2332,7 @@ function stpKey(pt) {
 }
 
 function stpName(pt) {
-    return pt.lag ? "LAG" + pt.lag + " (" + rangeStr(pt.mbr) + ")" : String(pt.p)
+    return pt.lag ? t("lag_group", {n: pt.lag}) + " (" + rangeStr(pt.mbr) + ")" : String(pt.p)
 }
 
 function stpDhms(x) {
@@ -3155,7 +3161,7 @@ function l2Load() {
                 e.vlan = parseInt(e.vlan, 16);
                 e.stat = e.type === "s";
                 e.pport = e.port === 0 ? "CPU" : e.port;
-                e.where = e.lag ? "LAG" + e.lag : String(e.pport);
+                e.where = e.lag ? t("lag_group", {n: e.lag}) : String(e.pport);
                 all.push(e);
             });
             if (wrapped || ++guard > 140) return all;
@@ -3707,7 +3713,7 @@ function buildLag() {
     if (w.children.length) return;
     for (var g = 1; g <= 4; g++)(function(g) {
         var card = h("fieldset", { class: "card" });
-        card.appendChild(h("h2", { text: "LAG " + g }));
+        card.appendChild(h("h2", { text: t("lag_group", {n: g}) }));
         var mr = h("div", { class: "actions small", style: "margin-bottom:10px" });
         mr.appendChild(h("span", { class: "mut", text: t("lag_mode") }));
         var ms = h("select", { class: "in", id: "lgm" + g });
@@ -4632,7 +4638,9 @@ function rebootSwitch() {
 }
 
 $("sy-reboot").addEventListener("click", function() {
-    confirmModal(t("sy_reboot_q"), S.dirty ? t("sy_reboot_d") : "", function() {
+    var detail = t("sy_reboot_interrupt");
+    if (S.dirty) detail += " " + t("sy_reboot_d");
+    confirmModal(t("sy_reboot_q"), detail, function() {
         rebootSwitch().catch(function(error) { toast(error.message, "err"); });
     });
 });
