@@ -309,6 +309,11 @@
     "pcb": "PCB_K0402W_V3_0"
   },
   {
+    "machine": "MIMC_D8S1TX",
+    "friendly_name": "MIMC D8S1TX(P)",
+    "pcb": "PCB_K0801W_V2_0"
+  },
+  {
     "machine": "MOKERLINK_2G040210GSM",
     "friendly_name": "MokerLink 2G040210GSM",
     "pcb": "2M_PCB43_V1_1"
@@ -356,6 +361,11 @@
   {
     "machine": "RUIYING_RY_5GT_1SX",
     "friendly_name": "Ruiying RY-5GT-1SX",
+    "pcb": "FG_5GT_1SX_V1_1"
+  },
+  {
+    "machine": "RUIYING_RY_5GT_1SX_POE",
+    "friendly_name": "Ruiying RY-5GT-1SX-POE",
     "pcb": "FG_5GT_1SX_V1_1"
   },
   {
