@@ -3135,8 +3135,8 @@ function VlanInit() {
     vlanLoad($("vtable").tBodies[0].firstChild.firstChild.firstChild.dataset.id)
 };
 var l2Rows = [],
-    l2SortCol = "ip",
-    l2SortDir = 1,
+    l2SortCol = "pport",
+    l2SortDir = -1,
     l2Gen = 0;
 
 function l2Load() {
@@ -3374,7 +3374,11 @@ function l2Render() {
         return ((x > y) - (x < y)) * l2SortDir || ((a.mac > b.mac) - (a.mac < b.mac));
     });
     $("l2table").querySelectorAll("th[data-sort]").forEach(function(th) {
-        th.querySelector(".arrow").textContent = th.dataset.sort === l2SortCol ? (l2SortDir > 0 ? " \u25b2" : " \u25bc") : "";
+        var active = th.dataset.sort === l2SortCol;
+        var ascending = l2SortDir > 0;
+        th.querySelector(".arrow").textContent = active ? (ascending ? " \u25b2" : " \u25bc") : "";
+        if (active) th.setAttribute("aria-sort", ascending ? "ascending" : "descending");
+        else th.removeAttribute("aria-sort");
     });
     var shown = 0;
     rows.forEach(function(e) {

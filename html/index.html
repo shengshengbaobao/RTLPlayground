@@ -164,6 +164,9 @@ table.t th{
   padding:6px 8px;
 }
 table.t th[data-sort]{cursor:pointer;user-select:none}
+table.t th[data-sort] button{
+  width:100%;padding:0;border:0;background:none;color:inherit;text-align:inherit;cursor:inherit;overflow-wrap:inherit;
+}
 table.t td{padding:6px 8px;vertical-align:middle}
 table.t tr{border-bottom:1px solid var(--bd)}
 .multicast-routers{margin:16px 0 0;padding:8px 0 0;min-width:0;border:0;border-top:1px solid var(--bd)}
@@ -565,7 +568,15 @@ applyTheme();
         </div>
         <div class="scrollx">
           <table class="t with-actions" id="l2table" aria-labelledby="l2-dynamic-title">
-            <thead><tr><th data-sort="pport"><span data-i18n="c_port">Port</span><span class="arrow"></span></th><th data-sort="mac">MAC<span class="arrow"></span></th><th data-sort="ip">IPv4<span class="arrow"></span></th><th data-i18n="l2_hostname">Hostname</th><th data-sort="vlan">VLAN<span class="arrow"></span></th><th data-sort="stat"><span data-i18n="c_type">Type</span><span class="arrow"></span></th><th data-i18n="c_controls">Controls</th></tr></thead>
+            <thead><tr>
+              <th scope="col" data-sort="pport" aria-sort="descending"><button type="button"><span data-i18n="c_port">Port</span><span class="arrow" aria-hidden="true"> ▼</span></button></th>
+              <th scope="col" data-sort="mac"><button type="button">MAC<span class="arrow" aria-hidden="true"></span></button></th>
+              <th scope="col" data-sort="ip"><button type="button">IPv4<span class="arrow" aria-hidden="true"></span></button></th>
+              <th scope="col" data-i18n="l2_hostname">Hostname</th>
+              <th scope="col" data-sort="vlan"><button type="button">VLAN<span class="arrow" aria-hidden="true"></span></button></th>
+              <th scope="col" data-sort="stat"><button type="button"><span data-i18n="c_type">Type</span><span class="arrow" aria-hidden="true"></span></button></th>
+              <th scope="col" data-i18n="c_controls">Controls</th>
+            </tr></thead>
             <tbody></tbody>
           </table>
         </div>
