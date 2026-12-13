@@ -1383,12 +1383,16 @@ function setDirty(d) {
     $("saveBtn").classList.toggle("pri", d);
 }
 
+function reportCmdError(error) {
+    toast(redactSecrets(error.message), "err");
+}
+
 function postCmd(cmd, quiet) {
     return api("/cmd", {
         method: "POST",
         body: cmd
     }).then(function(r) {
-        if (!r.ok) throw new Error(((r.body || "").split("\n")[0]) || t("t_rejected", {
+        if (!r.ok) throw new Error(redactSecrets((r.body || "").split("\n")[0]) || t("t_rejected", {
             c: redactSecrets(cmd)
         }));
         if (configLog(cmd)) setDirty(true);
@@ -1396,26 +1400,22 @@ function postCmd(cmd, quiet) {
             c: redactSecrets(cmd)
         }), "ok");
         return r;
-    }, function(e) {
-        toast(e.message || t("t_failed", {
-            c: redactSecrets(cmd)
-        }), "err");
-        throw e;
+    }).catch(function(error) {
+        if (!quiet) reportCmdError(error);
+        throw error;
     });
 }
 
-function postCmds(list) {
-    var p = Promise.resolve();
-    list.forEach(function(c) {
-        p = p.then(function() {
-            return postCmd(c, true)
-        })
-    });
-    return p.then(function() {
+async function postCmds(list, report = reportCmdError) {
+    try {
+        for (var command of list) await postCmd(command, true);
         toast(t("t_cmds", {
             n: list.length
-        }), "ok")
-    });
+        }), "ok");
+    } catch (error) {
+        if (report) report(error);
+        throw error;
+    }
 }
 
 function toast(msg, cls) {
@@ -2559,7 +2559,7 @@ function stpApplyPort(p) {
     if (!cur || w.en !== cur.en) cmds.push(pre + (w.en ? "on" : "off"));
     delete $("sten" + p).closest("tr").dataset.dirty;
     if (!cmds.length) return;
-    postCmds(cmds).then(stpLoad).catch(function() {});
+    postCmds(cmds).catch(function() {}).then(stpLoad);
 }
 $("stpbridge").addEventListener("change", function() {
     this.dataset.dirty = "1"
@@ -2571,7 +2571,7 @@ async function stpWriteBridge(commands, reloadFields) {
     if ($("stpbapply").disabled) return;
     stpBridgeWriting = true;
     stpBridgeLock(true);
-    await postCmds(commands).catch(function(error) { toast(error.message, "err"); });
+    await postCmds(commands).catch(function() {});
     await stpRequest;
     if (reloadFields) delete $("stpbridge").dataset.dirty;
     stpBridgeWriting = false;
@@ -2589,7 +2589,8 @@ $("stpbapply").addEventListener("click", function() {
         maxage = $("stpmaxage").valueAsNumber,
         fwd = $("stpfwd").valueAsNumber,
         txhold = $("stptxhold").valueAsNumber;
-    if (maxage < 2 * (hello + 1) || maxage > 2 * (fwd - 1)) {
+    var changingTimers = hello !== s.hello || maxage !== s.maxage || fwd !== s.fwd;
+    if (changingTimers && (maxage < 2 * (hello + 1) || maxage > 2 * (fwd - 1))) {
         toast(t("stp_times_err"), "err");
         return;
     }
@@ -2887,7 +2888,7 @@ function vlanFill() {
                                 getJSON("/vlan.json?vid=" + v.id).catch(function() {
                                     throw new Error(t("v_members_unavailable"));
                                 }).then(function(members) {
-                                    return postCmd(vlan2str(v.id, name || "-", members.tagged_members, members.untagged_members));
+                                    return postCmd(vlan2str(v.id, name || "-", members.tagged_members, members.untagged_members), true);
                                 }).then(function() {
                                     closeModal();
                                     return vlanRefresh();
@@ -3066,7 +3067,7 @@ function vlanApply() {
         toast(t("t_cmds", {
             n: cmds.length
         }), "ok")
-    }).then(vlanRefresh).catch(function() {}).then(function() {
+    }).then(vlanRefresh).catch(reportCmdError).then(function() {
         vlanLoad(vid)
     });
 }
@@ -3240,9 +3241,7 @@ function l2StaticCommand(command, update) {
     return postCmd(command).then(function() {
         update();
         if (curTab === "l2") l2Fetch();
-    }).catch(function(err) {
-        toast(err.message, "err");
-    }).finally(function() {
+    }).catch(function() {}).finally(function() {
         l2StaticBusy = false;
         l2StaticSyncButtons();
     });
@@ -3812,7 +3811,7 @@ function lagApply(g) {
         n = 0;
     function write(commands) {
         card.disabled = true;
-        postCmds(commands).then(function() {
+        postCmds(commands, null).then(function() {
             delete card.dataset.dirty;
             return lagLoad();
         }).catch(function(error) {
@@ -3888,9 +3887,7 @@ function lldpLoad() {
 
 function lldpWrite(control, command) {
     control.disabled = true;
-    postCmd(command).catch(function(error) {
-        toast(error.message, "err");
-    }).then(lldpLoad).catch(function() {
+    postCmd(command).catch(function() {}).then(lldpLoad).catch(function() {
         toast(t("feature_load_error"), "err");
     });
 }
@@ -3938,19 +3935,21 @@ function eeeLoad() {
 }
 var eeePoller = new Poller(eeeLoad);
 
-function bwLoad() {
+function bwLoad(port) {
     return getJSON("/bandwidth.json").then(function(s) {
         var tb = $("btable").tBodies[0];
-        tb.innerHTML = "";
+        if (!port) tb.replaceChildren();
         byPort(s).forEach(function(p) {
             var n = p.port;
+            if (port && port !== n) return;
             var iOn = p.iLimited, eOn = p.eLimited;
             var iM = (parseInt(p.iBW) * 16 / 1000),
                 eM = (parseInt(p.eBW) * 16 / 1000);
-            var tr = tb.insertRow();
+            var tr = port ? $("bwi" + n).closest("tr") : tb.insertRow();
+            tr.replaceChildren();
             tr.insertCell().textContent = n;
             var icb = h("input", { type: "checkbox", id: "bwi" + n });
-            icb.checked = iOn;
+            icb.defaultChecked = icb.checked = iOn;
             tr.insertCell().appendChild(icb);
             var iin = h("input", {
                 class: "in sm",
@@ -3960,16 +3959,17 @@ function bwLoad() {
                 max: "10000",
                 step: "any"
             });
-            if (iOn) iin.value = +iM.toFixed(3);
+            if (iOn) iin.defaultValue = iin.value = +iM.toFixed(3);
             tr.insertCell().appendChild(iin);
             var msel = h("select", { class: "in", id: "bwm" + n }, [
                 h("option", { value: "fc", text: t("bw_fc") }),
                 h("option", { value: "drop", text: t("bw_drop") }),
             ]);
-            msel.value = p.iAction;
+            msel.value = p.iAction === "fc" ? "fc" : "drop";
+            msel.selectedOptions[0].defaultSelected = true;
             tr.insertCell().appendChild(msel);
             var ecb = h("input", { type: "checkbox", id: "bwe" + n });
-            ecb.checked = eOn;
+            ecb.defaultChecked = ecb.checked = eOn;
             tr.insertCell().appendChild(ecb);
             var ein = h("input", {
                 class: "in sm",
@@ -3979,7 +3979,7 @@ function bwLoad() {
                 max: "10000",
                 step: "any"
             });
-            if (eOn) ein.value = +eM.toFixed(3);
+            if (eOn) ein.defaultValue = ein.value = +eM.toFixed(3);
             tr.insertCell().appendChild(ein);
             tr.insertCell().appendChild(h("button", { class: "ctl", text: t("c_apply"),
                 onclick: function() {
@@ -3997,26 +3997,36 @@ function bwHex(mbit) {
     return x.length % 2 ? "0" + x : x;
 }
 
-function bwApply(n) {
+async function bwApply(n) {
     var cmds = [];
-    if ($("bwi" + n).checked) {
-        var ih = bwHex(parseFloat($("bwiv" + n).value));
+    var ingress = $("bwi" + n), egress = $("bwe" + n);
+    var inRate = $("bwiv" + n), outRate = $("bwev" + n), action = $("bwm" + n);
+    if (ingress.checked) {
+        var ih = bwHex(inRate.valueAsNumber);
         if (!ih) {
             toast(t("bw_in_err"), "err");
             return;
         }
-        cmds.push("bw in " + n + " " + ih);
-        cmds.push("bw in " + n + " " + $("bwm" + n).value);
-    } else cmds.push("bw in " + n + " off");
-    if ($("bwe" + n).checked) {
-        var eh = bwHex(parseFloat($("bwev" + n).value));
+        var changeRate = !ingress.defaultChecked || ih !== bwHex(Number(inRate.defaultValue));
+        if (changeRate) cmds.push("bw in " + n + " " + ih);
+        if (changeRate || !action.selectedOptions[0].defaultSelected)
+            cmds.push("bw in " + n + " " + action.value);
+    } else if (ingress.defaultChecked) cmds.push("bw in " + n + " off");
+    if (egress.checked) {
+        var eh = bwHex(outRate.valueAsNumber);
         if (!eh) {
             toast(t("bw_out_err"), "err");
             return;
         }
-        cmds.push("bw out " + n + " " + eh);
-    } else cmds.push("bw out " + n + " off");
-    postCmds(cmds).then(bwLoad).catch(function(){});
+        if (!egress.defaultChecked || eh !== bwHex(Number(outRate.defaultValue)))
+            cmds.push("bw out " + n + " " + eh);
+    } else if (egress.defaultChecked) cmds.push("bw out " + n + " off");
+    if (!cmds.length) return;
+    var controls = ingress.closest("tr").querySelectorAll("input,select,button");
+    controls.forEach(function(control) { control.disabled = true; });
+    await postCmds(cmds).catch(function() {});
+    await bwLoad(n).catch(reportCmdError);
+    controls.forEach(function(control) { control.disabled = false; });
 }
 var SC_TYPES = ["bcast", "mcast", "ucast", "umcast"],
     scSig = "";
@@ -4097,7 +4107,7 @@ function scApply(n) {
     }
     delete $("scr" + n).dataset.dirty;
     if (!cmds.length) return;
-    postCmds(cmds).then(scLoad).catch(function() {});
+    postCmds(cmds).catch(function() {}).then(scLoad).catch(reportCmdError);
 }
 tabHooks.bw = {
     enter: function() {
@@ -4264,9 +4274,7 @@ $("dhcpd-apply").addEventListener("click", function() {
     if (!S.info.dhcp_server && enabled) commands.push("dhcpd on");
     if (!commands.length) return;
     $("dhcpd-controls").disabled = true;
-    postCmds(commands).catch(function(error) {
-        toast(error.message, "err");
-    }).then(pollInfo).then(dhcpServerRender).catch(function(error) {
+    postCmds(commands).catch(function() {}).then(pollInfo).then(dhcpServerRender).catch(function(error) {
         toast(error.message, "err");
         $("dhcpd-controls").disabled = false;
     });
@@ -4311,9 +4319,7 @@ $("dhcp-snoop-apply").addEventListener("click", function() {
     var apply = this;
     var controls = $("dhcp-snoop");
     controls.disabled = true;
-    postCmds(commands).catch(function(error) {
-        toast(error.message, "err");
-    }).then(pollInfo).then(dhcpSnoopRender).catch(function(error) {
+    postCmds(commands).catch(function() {}).then(pollInfo).then(dhcpSnoopRender).catch(function(error) {
         toast(error.message, "err");
         apply.disabled = false;
         controls.disabled = false;
@@ -4534,7 +4540,7 @@ async function syslogLoad(commands) {
     fields.disabled = apply.disabled = refresh.disabled = true;
     syslogState = null;
     try {
-        if (commands) await postCmds(commands).catch(function(error) { toast(error.message, "err"); });
+        if (commands) await postCmds(commands).catch(function() {});
         var status = (await postCmd("syslog", true)).body.trim();
         var running = /^Current syslog status: (disabled|enabled, sending to [\d.]+:\d+)$/.exec(status);
         await pollInfo();
@@ -4670,11 +4676,7 @@ var rebootSchedule, rebootBusy = false;
 async function loadRebootSchedule(command) {
     if (rebootBusy) return;
     rebootBusy = rebootFields.disabled = true;
-    try {
-        if (command && command !== rebootSchedule) await postCmd(command);
-    } catch (error) {
-        toast(error.message, "err");
-    }
+    if (command && command !== rebootSchedule) await postCmd(command).catch(function() {});
     try {
         var response = await postCmd("reboot schedule", true);
         var match = /^(\d+) (\d+)$/.exec(response.body.trim());
@@ -4882,9 +4884,7 @@ $("sy-ntpapply").addEventListener("click", function() {
     delete $("sy-ntpcard").dataset.dirty;
     if (!commands.length) return;
     apply.disabled = true;
-    postCmds(commands).catch(function(error) {
-        toast(error.message, "err");
-    }).then(ntpLoad).finally(function() {
+    postCmds(commands).catch(function() {}).then(ntpLoad).finally(function() {
         apply.disabled = false;
     });
 });
@@ -4951,7 +4951,7 @@ $("sy-snmp-apply").addEventListener("click", async function() {
     var apply = this;
     apply.disabled = $("saveBtn").disabled = true;
     try {
-        await postCmds(commands);
+        await postCmds(commands, null);
         $("sy-snmp-secret").value = "";
     } catch (error) {
         toast(redactSecrets(error.message), "err");
@@ -5646,9 +5646,7 @@ function wolAddRow(slot, host) {
     actions.appendChild(h("span", {class: "actions"}, [apply, remove, wake]));
     function change(cmd, done) {
         apply.disabled = remove.disabled = true;
-        postCmd(cmd).then(done).catch(function(error) {
-            toast(error.message, "err");
-        }).finally(function() {
+        postCmd(cmd).then(done).catch(function() {}).finally(function() {
             apply.disabled = remove.disabled = false;
         });
     }

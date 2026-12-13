@@ -95,7 +95,7 @@ export function initDot1x() {
         }).then(dot1xLoad).catch(function() {});
     }
 
-    var form = $("x_form"), settings = $("x_settings"), secret = $("x_secret");
+    var form = $("x_form"), settings = $("x_settings"), secret = $("x_secret"), enabled = $("x_en");
     var current, applying = false, edited = new Set();
     form.addEventListener("input", function(event) {
         edited.add(event.target.id);
@@ -114,7 +114,8 @@ export function initDot1x() {
         if (curTab !== "dot1x" || applying) return;
         return getJSON("/dot1x.json").then(function(s) {
             if (curTab !== "dot1x" || applying) return;
-            if (!$("x_en").disabled) $("x_en").checked = s.on;
+            if (!current || !enabled.disabled) enabled.checked = s.on;
+            if (!current) enabled.disabled = false;
             renderSettings(s);
             var tb = $("x_table").tBodies[0];
             s.ports.sort(function(a, b) { return a.portNum - b.portNum; });
@@ -158,7 +159,7 @@ export function initDot1x() {
             });
         });
     }
-    $("x_en").addEventListener("change", function() {
+    enabled.addEventListener("change", function() {
         xApply(this, "dot1x " + (this.checked ? "on" : "off"));
     });
     form.addEventListener("submit", function(event) {
@@ -189,7 +190,7 @@ export function initDot1x() {
         }
         applying = true;
         settings.disabled = true;
-        postCmds(cmds).then(function() {
+        postCmds(cmds, null).then(function() {
             secret.value = "";
             edited.clear();
         }).catch(function(error) {

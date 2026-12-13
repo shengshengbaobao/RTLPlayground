@@ -1112,8 +1112,11 @@ export function setupAcl() {
         aclBusy(true);
         $("acl-error").textContent = "";
         try {
-            if (cmd) await postCmds(Array.isArray(cmd) ? cmd : [cmd]).catch(aclReport);
-            await after().catch(aclReport);
+            if (cmd) await postCmds(Array.isArray(cmd) ? cmd : [cmd], aclReport).catch(function () {});
+            await after();
+        } catch (error) {
+            S.acl.ready = false;
+            aclReport(error);
         } finally {
             aclBusy(false);
         }
@@ -1147,7 +1150,6 @@ export function setupAcl() {
                 });
             })
             .catch(function (e) {
-                S.acl.ready = false;
                 $("acl-state").textContent = t("l2_failed");
                 throw e;
             });
