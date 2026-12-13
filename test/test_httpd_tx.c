@@ -210,6 +210,7 @@ bool strstart_x(const uint8_t *a, const uint8_t *b) { return strstart(a, b); }
 bool send_counters(uint8_t phys_port) { (void)phys_port; return false; }
 void send_ports(void) { }
 void send_traffic(bool include_errors) { (void)include_errors; }
+void send_multicast(void) { }
 bool send_vlan(uint16_t vlan) { return vlan >= 4095; }
 bool vlan_cpu_update(uint16_t vlan, bool join) { (void)join; return vlan == 7 || vlan == 8; }
 void send_basic_info(void) { }

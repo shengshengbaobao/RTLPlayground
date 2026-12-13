@@ -395,6 +395,18 @@ var LANG = {
         mld_router_note: "Applies to MLDv1 snooping across the switch. Clear all selections to remove the setting.",
         nav_igmp: "IGMP Snooping",
         nav_mld: "MLD Snooping",
+        mc_groups: "IGMP group memberships",
+        mc_mac: "Multicast MAC",
+        mc_members: "Listener ports",
+        mc_forward: "Forwarding ports",
+        mc_empty: "No group memberships learned.",
+        mc_off: "IGMP snooping is disabled.",
+        mc_rates: "Port activity (packets/s)",
+        mc_bcast_rx: "Broadcast RX",
+        mc_bcast_tx: "Broadcast TX",
+        mc_mcast_rx: "Multicast RX",
+        mc_mcast_tx: "Multicast TX",
+        mc_read_failed: "Could not read multicast status.",
         "nav_dhcp-snooping": "DHCP Snooping",
         sy_dhcp_trust: "Trusted ports",
         sy_dhcp_trust_required: "Select at least one trusted port toward a DHCP server.",
@@ -915,6 +927,18 @@ var LANG = {
         mld_router_note: "适用于整台交换机的 MLDv1 侦听。取消全部勾选可清除设置。",
         nav_igmp: "IGMP 侦听",
         nav_mld: "MLD 侦听",
+        mc_groups: "IGMP 成员表",
+        mc_mac: "组播 MAC",
+        mc_members: "成员端口",
+        mc_forward: "转发端口",
+        mc_empty: "尚未学习到组播成员。",
+        mc_off: "IGMP 侦听已关闭。",
+        mc_rates: "端口活动（包/秒）",
+        mc_bcast_rx: "广播接收",
+        mc_bcast_tx: "广播发送",
+        mc_mcast_rx: "组播接收",
+        mc_mcast_tx: "组播发送",
+        mc_read_failed: "无法读取组播状态。",
         "nav_dhcp-snooping": "DHCP 侦听",
         sy_dhcp_trust: "可信端口",
         sy_dhcp_trust_required: "请选择至少一个通往 DHCP 服务器的可信端口。",
@@ -4549,7 +4573,9 @@ var multicastReload = ["igmp", "mld"].map(function(protocol) {
     }
 
     input.addEventListener("change", function() {
-        update(loadStatus, protocol + (input.checked ? " on" : " off"));
+        update(loadStatus, protocol + (input.checked ? " on" : " off")).then(function() {
+            if (vlan) multicastPoller.tick();
+        });
     });
     if (vlan) vlan.addEventListener("change", function() {
         renderPorts();
@@ -4564,9 +4590,67 @@ var multicastReload = ["igmp", "mld"].map(function(protocol) {
     refresh.addEventListener("click", reload);
     return reload;
 });
+
+var multicastSample;
+function multicastRow(values) {
+    return h("tr", null, values.map(function(value) {
+        return h("td", {text: String(value)});
+    }));
+}
+
+function multicastStatus(key) {
+    var status = $("mc-group-status");
+    var value = key ? t(key) : "";
+    if (key) status.dataset.i18n = key;
+    else delete status.dataset.i18n;
+    if (status.textContent !== value) status.textContent = value;
+    status.hidden = !key;
+}
+
+var multicastPoller = new Poller(async function() {
+    try {
+        var data = await getJSON("/multicast.json");
+        if (curTab !== "multicast") return;
+        var now = performance.now();
+        var groups = data.groups.sort(function(a, b) {
+            return a.vid - b.vid || a.mac.localeCompare(b.mac);
+        });
+        var time = multicastSample ? (now - multicastSample.time) / 1000 : 0;
+        var counters = new Map();
+        var activity = data.activity.sort(function(a, b) { return a[0] - b[0]; });
+        var rows = activity.map(function([port, ...counts]) {
+            var previous = multicastSample && multicastSample.counters.get(port);
+            var values = counts.map(BigInt);
+            counters.set(port, values);
+            return multicastRow([port, ...values.map(function(value, i) {
+                if (!previous || time <= 0 || value < previous[i]) return "–";
+                return Math.round(Number(value - previous[i]) / time).toLocaleString(rtlLang);
+            })]);
+        });
+        multicastSample = {time: now, counters: counters};
+        $("mc-groups").tBodies[0].replaceChildren(...groups.map(function(group) {
+            return multicastRow([group.vid, group.mac,
+                rangeStr(group.members.sort()), rangeStr(group.forward.sort())]);
+        }));
+        $("mc-activity").tBodies[0].replaceChildren(...rows);
+        multicastStatus(data.igmp ? (groups.length ? "" : "mc_empty") : "mc_off");
+    } catch (error) {
+        if (curTab !== "multicast") return;
+        multicastSample = null;
+        $("mc-groups").tBodies[0].replaceChildren();
+        $("mc-activity").tBodies[0].replaceChildren();
+        multicastStatus("mc_read_failed");
+    }
+});
+
 tabHooks.multicast = {
     enter: function() {
         multicastReload.forEach(function(reload) { reload(); });
+        multicastPoller.start();
+    },
+    leave: function() {
+        multicastPoller.stop();
+        multicastSample = null;
     }
 };
 

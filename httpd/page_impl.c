@@ -18,6 +18,7 @@
 #include "machine.h"
 #include "rtl837x_stp.h"
 #include "rtl837x_lacp.h"
+#include "rtl837x_igmp.h"
 #include "page_impl.h"
 #ifdef TELNET_CONSOLE
 #include "telnetd.h"
@@ -1253,6 +1254,64 @@ void send_traffic(bool include_errors)
 			char_to_html(',');
 	}
 	char_to_html(']');
+}
+
+static void multicast_ports_to_html(__xdata uint16_t ports)
+{
+	char_to_html('[');
+	for (uint8_t port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++)
+		if ((ports & PORT_BIT(port)) && machine.log_to_phys_port[port] != NOP)
+			json_add_array_uint_item(machine.log_to_phys_port[port]);
+	char_to_html(']');
+}
+
+void send_multicast(void)
+{
+	/* MIB order for each port: broadcast RX/TX, multicast RX/TX. */
+	static __code const uint8_t counters[] = {4, 7, 3, 6};
+	static __xdata struct igmp_group_state group;
+
+	/* At most 32 group objects (<100 bytes each) and 9 port rows
+	 * (<90 bytes each), plus the JSON envelope and HTTP header. */
+	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
+	str_code_to_html("{\"igmp\":");
+	bool_to_json(igmpEnabled);
+	str_code_to_html(",\"groups\":[");
+	for (__xdata uint8_t i = 0; igmpEnabled && i < IGMP_GROUPS; i++) {
+		if (!igmp_group_read(i, &group))
+			continue;
+		if (outbuf[slen - 1] != '[')
+			char_to_html(',');
+		str_code_to_html("{\"vid\":");
+		itoa16_html(group.vid);
+		str_code_to_html(",\"mac\":\"01:00:5e");
+		for (uint8_t j = 0; j < 3; j++) {
+			char_to_html(':');
+			byte_to_html(group.mac[j]);
+		}
+		str_code_to_html("\",\"members\":");
+		multicast_ports_to_html(group.members);
+		str_code_to_html(",\"forward\":");
+		multicast_ports_to_html(group.forwarding);
+		char_to_html('}');
+	}
+	str_code_to_html("],\"activity\":[");
+	for (__xdata uint8_t port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++) {
+		if (machine.log_to_phys_port[port] == NOP)
+			continue;
+		if (outbuf[slen - 1] != '[')
+			char_to_html(',');
+		char_to_html('[');
+		itoa_html(machine.log_to_phys_port[port]);
+		for (__xdata uint8_t i = 0; i < sizeof(counters); i++) {
+			STAT_GET(counters[i], port);
+			str_code_to_html(",\"0x");
+			counter_to_html();
+			char_to_html('"');
+		}
+		char_to_html(']');
+	}
+	str_code_to_html("]}");
 }
 
 void send_vlanlist(void)

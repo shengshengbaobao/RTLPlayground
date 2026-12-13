@@ -1081,6 +1081,8 @@ newdata:
 				send_sfp_modules();
 			} else if (!strcmp(q, "/traffic.json")) {
 				send_traffic(!query_args || !is_word(query_args, "errors=0"));
+			} else if (!strcmp(q, "/multicast.json")) {
+				send_multicast();
 			} else if (!strcmp(q, "/information.json")) {
 				send_basic_info();
 #ifdef POE_RTL8238B

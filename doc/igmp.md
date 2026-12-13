@@ -8,7 +8,7 @@ L2-MC packets. The main usage in home networks is IPTV.
 
 The Web interface has independent IGMP and MLD settings in the Multicast menu.
 The console accepts `igmp on|off|status` and `mld on|off|status`. Both default
-to off and can be saved to Flash. `igmp show` displays the ASIC port settings.
+to off and can be saved to Flash.
 
 ## Static router ports
 
@@ -54,6 +54,21 @@ port learning. MLDv2 reports and IPv6 lookup misses are flooded within
 their VLAN. With both protocols enabled, the shared IP multicast lookup
 uses VLAN-aware MAC lookup for IPv4. MLD by itself uses the ASIC's IP
 multicast lookup mode.
+
+## Multicast status
+
+The Multicast page lists the VLAN and multicast MAC of each learned IPv4
+group. It shows listener ports and the forwarding mask selected for the
+ASIC entry, using physical port numbers. An empty forwarding list means
+the group is learned and uses VLAN flooding until a router port is active.
+IPv4 groups mapped to the same MAC share the row. `igmp show` displays
+the same memberships with the ASIC port settings. When snooping is off,
+the command returns immediately.
+
+The port activity table samples ASIC broadcast and multicast RX/TX counters
+while the page is visible and active. Rates use the elapsed time between
+samples and are available with IGMP disabled. The first sample and any
+counter that decreased are shown without a rate.
 
 ## Checking forwarding
 

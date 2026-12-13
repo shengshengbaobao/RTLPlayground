@@ -26,6 +26,15 @@
 #include "rtl837x_sfr.h"
 #include "test/support.h"
 #include "rtl837x_lacp.h"
+#include "rtl837x_igmp.h"
+
+uint8_t igmpEnabled;
+uint8_t igmp_group_read(uint8_t index, struct igmp_group_state *state)
+{
+	(void)index;
+	(void)state;
+	return 0;
+}
 
 /* ---- console: everything lands in out_buf (support.c) ---- */
 void print_byte(uint8_t v)

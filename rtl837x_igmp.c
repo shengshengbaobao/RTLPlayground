@@ -22,7 +22,6 @@ extern __xdata uint8_t sfr_data[4];
 extern __xdata struct machine_runtime machine_detected;
 __xdata uint8_t mld_enabled;
 
-#define IGMP_GROUPS 32
 #define IGMP_ROUTER_VLANS 16
 #define IGMP_TIMEOUT 260
 #define IGMP_STP_FORWARDING 3
@@ -190,17 +189,20 @@ static void group_sync(__xdata struct igmp_group *group, uint16_t members) __ree
 	group_program(group, members && ports ? (members | ports) : 0);
 }
 
-static void router_changed(uint16_t vid)
+static uint16_t group_members(__xdata const struct igmp_group *group)
 {
-	for (__xdata uint8_t i = 0; i < IGMP_GROUPS; i++) {
-		if (groups[i].vid != vid)
-			continue;
-		__xdata uint16_t members = 0;
-		for (uint8_t p = MACHINE_MIN_PORT; p <= MACHINE_MAX_PORT; p++)
-			if (groups[i].lifetime[p])
-				members |= PORT_BIT(p);
-		group_sync(&groups[i], members);
-	}
+	__xdata uint16_t members = 0;
+	for (uint8_t port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++)
+		if (group->lifetime[port])
+			members |= PORT_BIT(port);
+	return members;
+}
+
+static void router_changed(__xdata uint16_t vid)
+{
+	for (__xdata uint8_t i = 0; i < IGMP_GROUPS; i++)
+		if (groups[i].vid == vid)
+			group_sync(&groups[i], group_members(&groups[i]));
 }
 
 uint8_t igmp_static_router_set(__xdata uint16_t vid, __xdata uint16_t ports) __banked
@@ -225,12 +227,11 @@ uint8_t igmp_static_router_set(__xdata uint16_t vid, __xdata uint16_t ports) __b
 static void print_router_ports(__xdata uint16_t ports)
 {
 	for (__xdata uint8_t p = MACHINE_MIN_PORT; p <= MACHINE_MAX_PORT; p++) {
-		if (ports & PORT_BIT(p)) {
+		if ((ports & PORT_BIT(p)) && machine.log_to_phys_port[p] != NOP) {
 			write_char(' ');
 			print_phys_port(p);
 		}
 	}
-	write_char('\n');
 }
 
 void igmp_static_router_show(void) __banked
@@ -239,6 +240,7 @@ void igmp_static_router_show(void) __banked
 		if (static_routers[i].vid) {
 			itoa_short(static_routers[i].vid);
 			print_router_ports(static_routers[i].ports);
+			write_char('\n');
 		}
 	}
 }
@@ -325,6 +327,7 @@ void mld_router_show(void) __banked
 {
 	print_string("ports");
 	print_router_ports(mld_router_ports);
+	write_char('\n');
 }
 
 void mld_set(uint8_t enabled) __banked
@@ -354,15 +357,48 @@ void mld_set(uint8_t enabled) __banked
 }
 
 
-/*
- * IGMP show the current entries and state
- */
+uint8_t igmp_group_read(uint8_t index, __xdata struct igmp_group_state * __xdata state) __banked
+{
+	__xdata const struct igmp_group * __xdata group;
+	if (!igmpEnabled || index >= IGMP_GROUPS)
+		return 0;
+	group = &groups[index];
+	if (!group->vid)
+		return 0;
+	state->vid = group->vid;
+	memcpy(state->mac, group->mac, sizeof(state->mac));
+	state->members = group_members(group);
+	state->forwarding = group->programmed;
+	return 1;
+}
+
 void igmp_show(void) __banked
 {
+	if (!igmpEnabled) {
+		print_string("IGMP off\n");
+		return;
+	}
 	for (uint8_t i = MACHINE_MIN_PORT; i <= MACHINE_MAX_PORT; i++) {
 		write_char('0' + i); write_char(':');
 		reg_read_m(RTL837X_IGMP_PORT_CFG + (i << 2));
 		print_sfr_data();
+		write_char('\n');
+	}
+	for (__xdata uint8_t i = 0; i < IGMP_GROUPS; i++) {
+		__xdata const struct igmp_group *group = &groups[i];
+		if (!group->vid)
+			continue;
+		print_string("VLAN ");
+		itoa_short(group->vid);
+		print_string(" 01:00:5e");
+		for (uint8_t j = 0; j < 3; j++) {
+			write_char(':');
+			print_byte(group->mac[j]);
+		}
+		print_string(" members");
+		print_router_ports(group_members(group));
+		print_string(" forwarding");
+		print_router_ports(group->programmed);
 		write_char('\n');
 	}
 }
@@ -372,7 +408,6 @@ void igmp_show(void) __banked
 static void learn_group(__xdata uint8_t *ip, uint8_t port) __reentrant
 {
 	__xdata struct igmp_group *group = 0;
-	uint16_t members = PORT_BIT(port);
 	uint8_t mac = ip[1] & 0x7f;
 
 	/* Keep link-local groups and all MACs that alias them on VLAN flooding. */
@@ -395,10 +430,7 @@ static void learn_group(__xdata uint8_t *ip, uint8_t port) __reentrant
 	group->mac[1] = ip[2];
 	group->mac[2] = ip[3];
 	group->lifetime[port] = IGMP_TIMEOUT;
-	for (uint8_t p = MACHINE_MIN_PORT; p <= MACHINE_MAX_PORT; p++)
-		if (group->lifetime[p])
-			members |= PORT_BIT(p);
-	group_sync(group, members);
+	group_sync(group, group_members(group));
 }
 
 static void snoop_report(uint8_t port, __xdata uint8_t *body, uint16_t length) __reentrant

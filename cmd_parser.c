@@ -2850,6 +2850,7 @@ void cmd_parser(void) __banked
 		    !(cmd_words_len == 1 && cmd_compare(0, "led")) &&
 		    !(cmd_words_len == 2 && (cmd_compare(0, "igmp") || cmd_compare(0, "mld")) &&
 		      (cmd_compare(1, "router") || cmd_compare(1, "status"))) &&
+		    !(cmd_words_len == 2 && cmd_compare(0, "igmp") && cmd_compare(1, "show")) &&
 		    !((cmd_compare(0, "snmp") || cmd_compare(0, "dot1x")) && cmd_compare(1, "show"))) {
 			// Find end of the cmd-buffer, looking for the NUL-byte.
 			uint8_t i = cmd_words_b[cmd_words_len - 1];

@@ -766,6 +766,21 @@ applyTheme();
           <button class="ctl" id="mld-refresh" data-i18n="c_refresh">Refresh</button>
         </div>
       </div>
+      <div class="card">
+        <h2 data-i18n="mc_groups">IGMP group memberships</h2>
+        <div class="scrollx"><table class="t" id="mc-groups">
+          <thead><tr><th scope="col">VLAN ID</th><th scope="col" data-i18n="mc_mac">Multicast MAC</th><th scope="col" data-i18n="mc_members">Listener ports</th><th scope="col" data-i18n="mc_forward">Forwarding ports</th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+        <p class="small mut" id="mc-group-status" role="status"></p>
+      </div>
+      <div class="card">
+        <h2 data-i18n="mc_rates">Port activity (packets/s)</h2>
+        <div class="scrollx"><table class="t" id="mc-activity">
+          <thead><tr><th scope="col" data-i18n="c_port">Port</th><th scope="col" data-i18n="mc_bcast_rx">Broadcast RX</th><th scope="col" data-i18n="mc_bcast_tx">Broadcast TX</th><th scope="col" data-i18n="mc_mcast_rx">Multicast RX</th><th scope="col" data-i18n="mc_mcast_tx">Multicast TX</th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </div>
     </section>
 
     <section class="tab" id="tab-system">
