@@ -172,9 +172,6 @@ table.t th[data-sort] button{
 }
 table.t td{padding:6px 8px;vertical-align:middle}
 table.t tr{border-bottom:1px solid var(--bd)}
-.multicast-routers{margin:16px 0 0;padding:8px 0 0;min-width:0;border:0}
-.multicast-routers legend{padding:0;font-weight:600}
-.multicast-routers .actions{margin-bottom:8px}
 table.t :is(th,td){overflow-wrap:anywhere}
 table.t tr.sel{background:var(--panel2); font-weight: bold;}
 table.t tr:hover{background:var(--sel)}
@@ -720,31 +717,33 @@ applyTheme();
     </section>
 
     <section class="tab grid2" id="tab-multicast">
-      <div class="card"><h2 data-i18n="nav_igmp">IGMP Snooping</h2>
+      <div class="card match-control-width"><h2 data-i18n="nav_igmp">IGMP Snooping</h2>
         <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
           <span class="switch"><input type="checkbox" id="igmp-enabled" disabled><i></i></span></label>
-        <button class="ctl pri" id="igmp-apply" data-i18n="c_apply" disabled>Apply</button>
-        <button class="ctl" id="igmp-refresh" data-i18n="c_refresh">Refresh</button>
-        <fieldset id="igmp-router-fields" class="multicast-routers" disabled>
+        <fieldset id="igmp-router-fields" class="stack" disabled>
           <legend data-i18n="multicast_router_ports">Static router ports</legend>
           <label class="row"><span class="lb">VLAN ID</span><select class="in" id="igmp-router-vlan"></select></label>
           <p class="small mut" data-i18n="igmp_router_note">Only active VLAN members can act as routers. Clear all selections to remove the settings for this VLAN.</p>
-          <div class="actions" id="igmp-router-ports"></div>
-          <button class="ctl pri" id="igmp-router-apply" data-i18n="c_apply" disabled>Apply</button>
+          <div class="picks" id="igmp-router-ports"></div>
         </fieldset>
+        <div class="actions">
+          <button class="ctl pri" id="igmp-router-apply" data-i18n="c_apply" disabled>Apply</button>
+          <button class="ctl" id="igmp-refresh" data-i18n="c_refresh">Refresh</button>
+        </div>
       </div>
       <div class="card"><h2 data-i18n="nav_mld">MLD Snooping</h2>
-        <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
+        <label class="toggle"><span class="lb" data-i18n="c_enabled">Enabled</span>
           <span class="switch"><input type="checkbox" id="mld-enabled" disabled><i></i></span></label>
         <p class="small mut" data-i18n="mld_note">MLDv1 uses hardware snooping. MLDv2 reports and unknown IPv6 multicast are flooded.</p>
-        <button class="ctl pri" id="mld-apply" data-i18n="c_apply" disabled>Apply</button>
-        <button class="ctl" id="mld-refresh" data-i18n="c_refresh">Refresh</button>
-        <fieldset id="mld-router-fields" class="multicast-routers" disabled>
+        <fieldset id="mld-router-fields" class="stack" disabled>
           <legend data-i18n="multicast_router_ports">Static router ports</legend>
           <p class="small mut" data-i18n="mld_router_note">Applies to MLDv1 snooping across the switch. Clear all selections to remove the setting.</p>
-          <div class="actions" id="mld-router-ports"></div>
-          <button class="ctl pri" id="mld-router-apply" data-i18n="c_apply" disabled>Apply</button>
+          <div class="picks" id="mld-router-ports"></div>
         </fieldset>
+        <div class="actions">
+          <button class="ctl pri" id="mld-router-apply" data-i18n="c_apply" disabled>Apply</button>
+          <button class="ctl" id="mld-refresh" data-i18n="c_refresh">Refresh</button>
+        </div>
       </div>
     </section>
 

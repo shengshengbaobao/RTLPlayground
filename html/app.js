@@ -4390,51 +4390,18 @@ $("sy-apply").addEventListener("click", function() {
     if (cmds.length || macChanged)
         saveRunningConfig(cmds, macChanged ? mac : undefined);
 });
-var multicastRefresh = ["igmp", "mld"].map(function(protocol) {
+var multicastReload = ["igmp", "mld"].map(function(protocol) {
     var input = $(protocol + "-enabled");
-    var apply = $(protocol + "-apply");
-    var busy = false;
-
-    function update(command) {
-        if (busy) return;
-        busy = input.disabled = apply.disabled = true;
-        var readable = false;
-        var status = protocol + " status";
-        var request = command ? postCmd(command) : Promise.resolve();
-        request.catch(function(error) {
-            toast(error.message, "err");
-        }).then(function() {
-            return postCmd(status, true);
-        }).then(function(response) {
-            var value = response.body.trim();
-            var name = protocol.toUpperCase();
-            if (value !== name + " on" && value !== name + " off")
-                throw new Error(t("t_failed", {c: status}));
-            input.checked = value === name + " on";
-            readable = true;
-        }).catch(function(error) {
-            toast(error.message, "err");
-        }).finally(function() {
-            busy = false;
-            input.disabled = !readable;
-            apply.disabled = true;
-        });
-    }
-
-    input.addEventListener("change", function() { apply.disabled = false; });
-    apply.addEventListener("click", function() {
-        update(protocol + (input.checked ? " on" : " off"));
-    });
-    return update;
-});
-var routerRefresh = ["igmp", "mld"].map(function(protocol) {
     var vlan = protocol === "igmp" ? $("igmp-router-vlan") : null;
     var fields = $(protocol + "-router-fields");
     var picks = $(protocol + "-router-ports");
     var apply = $(protocol + "-router-apply");
+    var refresh = $(protocol + "-refresh");
+    var status = protocol + " status";
+    var name = protocol.toUpperCase();
     var query = protocol + " router";
     var rules = new Map();
-    var busy = false;
+    var busy = false, statusReady = false, rulesReady = false, enabled = false;
 
     function currentPorts() {
         return rules.get(vlan ? +vlan.value : 0) || "";
@@ -4444,78 +4411,102 @@ var routerRefresh = ["igmp", "mld"].map(function(protocol) {
             return input.value;
         }).sort().join(" ");
     }
+    function syncControls() {
+        input.disabled = busy || !statusReady;
+        fields.disabled = busy || !rulesReady;
+        apply.disabled = fields.disabled || !!(vlan && !vlan.value) || selectedPorts() === currentPorts();
+        refresh.disabled = busy;
+    }
     function renderPorts() {
         var current = currentPorts().split(" ");
         var ports = vlan && !vlan.value ? [] : S.ports;
         picks.replaceChildren(...ports.map(function(port) {
             var input = h("input", {type: "checkbox", value: port.port});
             input.checked = current.includes(String(port.port));
-            return h("label", null, [input, document.createTextNode(" " + portLabel(port))]);
+            return h("label", null, [input, document.createTextNode(portLabel(port))]);
         }));
-        apply.disabled = true;
     }
-    async function refresh(command) {
-        if (busy) return;
-        busy = fields.disabled = true;
+    async function loadStatus() {
+        statusReady = false;
         try {
-            if (command) await postCmd(command, true).catch(function(error) {
-                toast(error.message, "err");
-            });
-            if (!S.n) await pollStatus();
-            var response = await postCmd(query, true);
-            var body = response.body.trim();
-            var next = new Map();
-            if (vlan) {
-                if (body && body !== "OK") body.split(/\r?\n/).forEach(function(line) {
-                    var match = /^(\d{1,4}) ((?:[1-9] )*[1-9])$/.exec(line.trim());
-                    if (!match) throw new Error(t("feature_load_error"));
-                    next.set(+match[1], match[2].split(" ").sort().join(" "));
-                });
-                var list = await getJSON("/vlanlist.json");
-                var previous = vlan.value;
-                vlan.replaceChildren(...list.vlan.map(function(entry) {
-                    return h("option", {value: entry.id,
-                        text: entry.name ? entry.id + " · " + entry.name : String(entry.id)});
-                }));
-                if (list.vlan.some(function(entry) { return String(entry.id) === previous; }))
-                    vlan.value = previous;
-            } else {
-                var match = /^ports((?: [1-9])*)$/.exec(body);
-                if (!match) throw new Error(t("feature_load_error"));
-                next.set(0, match[1].trim().split(" ").sort().join(" "));
-            }
-            rules = next;
-            renderPorts();
-            fields.disabled = false;
-        } catch (error) {
-            toast(error.message, "err");
+            var value = (await postCmd(status, true)).body.trim();
+            if (value !== name + " on" && value !== name + " off")
+                throw new Error(t("t_failed", {c: status}));
+            enabled = value === name + " on";
+            statusReady = true;
         } finally {
-            busy = false;
+            input.checked = enabled;
         }
     }
+    async function loadRules() {
+        rulesReady = false;
+        if (!S.n) await pollStatus();
+        var body = (await postCmd(query, true)).body.trim();
+        var next = new Map();
+        if (vlan) {
+            if (body && body !== "OK") body.split(/\r?\n/).forEach(function(line) {
+                var match = /^(\d{1,4}) ((?:[1-9] )*[1-9])$/.exec(line.trim());
+                if (!match) throw new Error(t("feature_load_error"));
+                next.set(+match[1], match[2].split(" ").sort().join(" "));
+            });
+            var list = await getJSON("/vlanlist.json");
+            var previous = vlan.value;
+            vlan.replaceChildren(...list.vlan.map(function(entry) {
+                return h("option", {value: entry.id,
+                    text: entry.name ? entry.id + " · " + entry.name : String(entry.id)});
+            }));
+            if (list.vlan.some(function(entry) { return String(entry.id) === previous; }))
+                vlan.value = previous;
+        } else {
+            var match = /^ports((?: [1-9])*)$/.exec(body);
+            if (!match) throw new Error(t("feature_load_error"));
+            next.set(0, match[1].trim().split(" ").sort().join(" "));
+        }
+        rules = next;
+        renderPorts();
+        rulesReady = true;
+    }
+    function report(error) {
+        toast(error.message, "err");
+    }
+    async function update(read, command) {
+        if (busy) return;
+        busy = true;
+        syncControls();
+        try {
+            if (command) await postCmd(command, true).catch(report);
+            await read().catch(report);
+        } finally {
+            busy = false;
+            syncControls();
+        }
+    }
+    function reload() {
+        return update(async function() {
+            await loadStatus().catch(report);
+            await loadRules().catch(report);
+        });
+    }
 
-    if (vlan) vlan.addEventListener("change", renderPorts);
-    picks.addEventListener("change", function() {
-        apply.disabled = selectedPorts() === currentPorts();
+    input.addEventListener("change", function() {
+        update(loadStatus, protocol + (input.checked ? " on" : " off"));
     });
+    if (vlan) vlan.addEventListener("change", function() {
+        renderPorts();
+        syncControls();
+    });
+    picks.addEventListener("change", syncControls);
     apply.addEventListener("click", function() {
         var ports = selectedPorts();
-        if (ports === currentPorts()) return;
-        if (vlan) refresh(query + " " + vlan.value + " " + (ports || "delete"));
-        else refresh(query + " " + (ports || "off"));
+        var args = vlan ? vlan.value + " " + (ports || "delete") : ports || "off";
+        update(loadRules, query + " " + args);
     });
-    return refresh;
-});
-["igmp", "mld"].forEach(function(protocol, index) {
-    $(protocol + "-refresh").addEventListener("click", function() {
-        multicastRefresh[index]();
-        routerRefresh[index]();
-    });
+    refresh.addEventListener("click", reload);
+    return reload;
 });
 tabHooks.multicast = {
     enter: function() {
-        multicastRefresh.forEach(function(refresh) { refresh(); });
-        routerRefresh.forEach(function(refresh) { refresh(); });
+        multicastReload.forEach(function(reload) { reload(); });
     }
 };
 
