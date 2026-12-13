@@ -642,9 +642,9 @@ applyTheme();
       </div>
       <form class="card match-control-width" id="acl-editor">
         <h2 data-i18n="acl_editor">Add or replace a rule</h2>
-        <div class="actions">
-          <label class="row"><span class="lb" data-i18n="acl_rule">Rule</span><input class="in sm" id="acl-id" type="number" min="1" max="64" value="1" required></label>
-          <label class="row"><span class="lb" data-i18n="acl_mode">Mode</span><select class="in" id="acl-mode"><option value="normal" data-i18n="acl_normal">Normal</option><option value="not" data-i18n="acl_not">Invert match (NOT)</option><option value="and" data-i18n="acl_and">Join previous (AND)</option></select></label>
+        <div class="options">
+          <label><span class="small mut" data-i18n="acl_rule">Rule</span><input class="in sm" id="acl-id" type="number" min="1" max="64" value="1" required></label>
+          <label><span class="small mut" data-i18n="acl_mode">Mode</span><select class="in" id="acl-mode"><option value="normal" data-i18n="acl_normal">Normal</option><option value="not" data-i18n="acl_not">Invert match (NOT)</option><option value="and" data-i18n="acl_and">Join previous (AND)</option></select></label>
         </div>
         <p class="small mut" data-i18n="acl_ingress_note">Ingress ports: leave all unchecked to apply to every front panel port.</p>
         <div class="acl-picks" id="acl-ports"></div>

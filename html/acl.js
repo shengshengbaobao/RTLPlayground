@@ -1017,7 +1017,7 @@ export function setupAcl() {
             n: Math.min(n, 64),
             mode: "normal",
             matches: [],
-            actions: [{ key: "permit", value: "" }],
+            actions: [],
             ports: [],
         });
     }
