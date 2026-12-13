@@ -50,6 +50,7 @@ The following devices have been tested and are fully working:
 | LIANGUO  | SWTG024AS       | No      | [PCB-SWTG024AS-V2.0-17452](devices/PCB-SWTG024AS-V2.0-17452.md)                       | 0.5M  | 4 + 2 |
 | LIANGUO  | ZX-SWTGW215AS   | Yes     | [PCB-SWTG115AS-V2.0 / PCB-SWTG115AS-V2.1](devices/PCB-SWTG115AS-V2.0-16030.md)        | 2M    | 5 + 1 |
 | Mercury  | SE106 Pro       | Yes     | [2088501190 (V1.0)](devices/2088501190.md)                                            | 4M    | 4 + 2 |
+| Mercusys | MS108GS-M2      | No      | [2030501262](devices/2030501262.md)                                                   | 2M    | 8 + 0 |
 | MokerLink| 2G040210GSM     | Yes     | [2M-PCB43-V1.1](devices/2M-PCB43-V1.1.md)                                             |       | 4 + 2 |
 | MokerLink| 2G08110GSN      | No      | [PCB-SWTG018AS-A V2.0.1_19649](devices/PCB-SWTG018AS-A-V2.0.1_19649.md)               | 0.5M  | 8 + 1 |
 | MokerLink| POE-2G080110GS  | No      | [2M-PCB51-ML-V1.1](devices/2M-PCB51-ML-V1.1.md)                                       | 4M    | 8 + 1 |
@@ -66,13 +67,13 @@ The following devices have been tested and are fully working:
 | Sirivision | SR-S25G2206F  | No      | [SR-S25G2206F-N-V1.2](devices/SR-S25G2206F-N-V1.2.md)                                 | 2M    | 4 + 2 |
 | Sodola   | SGT0108S        | No      | [25GF_10G_V1.03](devices/25GF_10G_V1.03.md)                                           | 0.5M  | 8 + 1 |
 | Sodola   | SL-SWTG124AS-D  | Yes     | [PCB-SWTG024AS-V2.0-17452](devices/PCB-SWTG024AS-V2.0-17452.md)                       | 2M    | 4 + 2 |
+| Sodola   | SL-SWTGW0108P   | Yes     | [S1100W-8GT-1SX_73N V1.04](devices/S1100W-8GT-1SX_73N_V1.04.md)                       | 2M    | 8 + 1 |
 | Sodola   | SL-SWTGW215AS-D | Yes     | [SWTG115AS-V2.1-17443](devices/PCB-SWTG115AS-V2.1-17443.md)                           | 2M    | 5 + 1 |
+| Sodola   | SL902-SWTG018AS | No      | [PCB-SWTG018AS-V2.1.0_19030](devices/PCB-SWTG018AS-V2.1.0_19030.md)                   | 0.5M  | 8 + 1 |
 | Sodola   | SL902-SWTG024AS | Yes     | [PCB-SWTG024AS-V2.1.0_19023](devices/PCB-SWTG024AS-V2.1.0_19023.md)                   | 2M    | 4 + 2 |
 | Sodola   | SL902-SWTGW124AS| Yes     | [PCB-SWTG024AS-V2.1.1_19023](devices/PCB-SWTG024AS-V2.1.1_19023.md)                   | 2M    | 4 + 2 |
 | Sodola   | SL902-SWTGW215AS| Yes     | [PCB-SWTG024AS-V2.1.0_19023](devices/PCB-SWTG024AS-V2.1.0_19023.md)                   | 2M    | 5 + 1 |
-| Sodola   | SL-SWTGW0108P   | Yes     | [S1100W-8GT-1SX_73N V1.04](devices/S1100W-8GT-1SX_73N_V1.04.md)                       | 2M    | 8 + 1 |
 | Sodola   | SL902-SWTGW218AS| Yes     | [PCB-SWTG018AS-V2.1.0_19030](devices/PCB-SWTG018AS-V2.1.0_19030.md)                   | 2M    | 8 + 1 |
-| Sodola   | SL902-SWTG018AS | No      | [PCB-SWTG018AS-V2.1.0_19030](devices/PCB-SWTG018AS-V2.1.0_19030.md)                   | 512K  | 8 + 1 |
 | Steamemo | IG204-V1        | No      | [PB-2131](devices/PB-2131.md)                                               |       | 4 + 2 |
 | TP-Link  | TL-SG108S-M2    | No      | [2000000873](devices/2000000873.md)                                                   | 2M    | 8 + 0 |
 | TRENDnet | TEG-S562        | No      | [270-NB1-MS206B004A1_REV.A1](devices/270-NB1-MS206B004A1_REV.A1.md)                   | 2M    | 4 + 2 |

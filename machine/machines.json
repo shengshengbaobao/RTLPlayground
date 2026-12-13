@@ -309,6 +309,11 @@
     "pcb": "2088500906"
   },
   {
+    "machine": "MERCUSYS_MS108GS_M2",
+    "friendly_name": "Mercusys MS108GS-M2",
+    "pcb": "2030501262"
+  },
+  {
     "machine": "MIMC_D4S2TX",
     "friendly_name": "MIMC D4S2TX(P)",
     "pcb": "PCB_K0402W_V3_0"
@@ -322,6 +327,11 @@
     "machine": "MOKERLINK_2G040210GSM",
     "friendly_name": "MokerLink 2G040210GSM",
     "pcb": "2M_PCB43_V1_1"
+  },
+  {
+    "machine": "MOKERLINK_2G05110GS",
+    "friendly_name": "MokerLink 2G05110GS",
+    "pcb": "PCB_SWTG115AS_V1_0_11639"
   },
   {
     "machine": "MOKERLINK_2G08110GSN",
