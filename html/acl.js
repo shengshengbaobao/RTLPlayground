@@ -850,14 +850,14 @@ export function setupAcl() {
     }
     function aclAddRow(action, entry) {
         var specs = action ? ACL_ACTIONS : ACL_MATCHES,
-            row = h("div", { class: "acl-line" }),
+            row = h("div", { class: "actions" }),
             sel = aclSelect(
                 "",
                 Object.keys(specs).map(function (k) {
                     return [k, t(specs[k][0])];
                 })
             ),
-            values = h("span", { class: "acl-line", style: "margin:0" });
+            values = h("span", { class: "actions" });
         sel.setAttribute(
             "aria-label",
             t(action ? "acl_actions" : "acl_matches")
@@ -1312,7 +1312,6 @@ export function setupAcl() {
         aclPicks($("acl-default-ports"));
         var meter = $("acl-meter-form"),
             field = $("acl-field-form"),
-            counter = $("acl-counter-form"),
             counterOptions = $("acl-counter-options"),
             gpio = $("acl-gpio-form");
         function label(parent, key, control) {
@@ -1485,8 +1484,9 @@ export function setupAcl() {
                 ["64", "64"],
             ])
         );
-        counter.appendChild(
+        counterOptions.appendChild(
             h("button", {
+                id: "acl-counter-apply",
                 class: "ctl pri",
                 text: t("c_apply"),
                 onclick: function () {

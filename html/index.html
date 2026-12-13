@@ -12,7 +12,7 @@
   --ac:#0969da;--acfg:#ffffff;--ok:#158744;--bad:#cf222e;--badfg:#ffffff;--warn:#9a6700;--cy:#1b7c83;
   --sel:rgba(9,105,218,.10);--shadow:0 2px 10px rgba(20,30,40,.07);
   --s10m:#b58900;--s100m:#b58900;--s500m:#b58900;--s1000m:#159744;--s2g5:#0d9488;--s5g:#0d9488;--s10g:#2563eb;
-  --control-height:32px;
+  --control-height:32px;--card-gap:10px;
 }
 :root[data-theme="dark"]{
   color-scheme:dark;
@@ -71,7 +71,6 @@ select.ctl,button.ctl{
   background:var(--panel2);border:1px solid var(--ctl-bd);border-radius:7px;
   padding:5px 9px;min-height:var(--control-height);cursor:pointer;font-size:13px;white-space:nowrap;
 }
-.card>button.ctl{align-self:flex-start}
 button.pri{background:var(--ac);color:var(--acfg);border-color:transparent;font-weight:600}
 button.pri:hover,button.ctl:hover{filter:brightness(1.07)}
 button:disabled,.in:disabled{opacity:.45;cursor:default;filter:none}
@@ -80,13 +79,19 @@ section.tab{display:none;min-width:0}
 section.tab.act{display:block}
 .card{
   background:var(--panel);border:1px solid var(--bd);border-radius:10px;
-  box-shadow:var(--shadow);padding:16px 18px;margin-bottom:16px;min-width:0;
+  box-shadow:var(--shadow);padding:16px 18px;margin-bottom:16px;container-type:inline-size;
 }
-.card h2{font-size:14px;font-weight:650;margin-bottom:12px;color:var(--fg)}
+.card,.stack{display:flex;flex-direction:column;gap:var(--card-gap);min-width:0}
+:where(.card,.stack)>:is(button.ctl,input[type=file],select.in){align-self:flex-start}
+:where(.card,.stack)>:is(p,div,span):empty{display:none}
+.card h2{font-size:14px;font-weight:650;color:var(--fg)}
 .card h2 .hint{font-weight:400;font-size:12px;color:var(--fg2);margin-left:8px}
+fieldset.stack{border:0;padding:0}
+fieldset.stack>legend{margin-bottom:var(--card-gap);padding:0;font-weight:600}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 section.tab.act.grid2{display:grid}
 .grid2>.card{margin-bottom:0}
+#lagwrap{margin-bottom:16px}
 #lagwrap>fieldset{margin-inline:0}
 .sysinfo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--bd)}
 .sysinfo>div{
@@ -115,9 +120,6 @@ section.tab.act.grid2{display:grid}
 #sy-snmp{grid-area:snmp}
 #sy-display-card{grid-area:display}
 #sy-maintenance-card{grid-area:maintenance}
-#sy-reboot-fields{border:0;min-width:0;margin:0 0 12px;padding:0}
-.reboot-days{display:flex;flex-wrap:wrap;gap:6px 10px;margin:8px 0}
-.reboot-days label{display:inline-flex;align-items:center;gap:4px}
 #sy-password-card{grid-area:password}
 .system-editors{margin-bottom:16px}
 @media (max-width:1320px){
@@ -132,18 +134,19 @@ section.tab.act.grid2{display:grid}
     grid-template-areas:"network" "services" "time" "snmp" "display" "maintenance" "password";
   }
 }
-#sy-console{display:flex;flex-direction:column}
-#sy-cout{flex:1;height:70px;min-height:70px;overflow:auto;margin-top:10px}
+#sy-cout{flex:1;height:70px;min-height:70px;overflow:auto}
 #sy-cmd{flex:1;min-width:0}
-.actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
-.actions>span:empty{display:none}
-.scrollx+.actions{margin-top:12px}
-.scrollx+.actions+.small:not(:empty){margin-top:6px}
-.options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(10rem,var(--option-width,0px))),1fr));gap:10px;align-items:end}
-.options label{display:grid;gap:4px}
-.options :is(input.in,select.in){justify-self:start}
-.options+.options{margin-top:10px}
-[data-measuring-controls] .options label>span{width:max-content;white-space:nowrap}
+.actions,.picks,.acl-picks,.options{display:flex;align-items:center;flex-wrap:wrap;gap:var(--card-gap)}
+.card.actions{flex-direction:row}
+.actions>:is(p,span):empty,.picks:empty{display:none}
+.actions>:is(span,label){min-width:0;max-width:100%}
+.picks label,.acl-picks label{display:inline-flex;align-items:center;gap:4px}
+.options{align-items:end}
+.options>label{display:grid;justify-items:start;gap:4px;min-width:0;max-width:100%}
+.field-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--card-gap)}
+@container (min-width:42rem){
+  .field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 .mirror-ports{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .mirror-port{display:grid;gap:6px;min-width:0;border:1px solid var(--bd);border-radius:7px;padding:8px}
 .mirror-port .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -185,7 +188,6 @@ table.t .num{font-variant-numeric:tabular-nums;text-align:right}
 #traffic,#sctable{--table-min-width:42rem}
 #l2table{--table-min-width:52rem}
 #l2-controls,#l2-learning-controls{column-gap:24px}
-#l2-controls{margin-bottom:10px}
 #l2-learning-controls{margin-inline-start:auto;justify-content:flex-end}
 #l2aging{width:5.25rem}
 #l2aging::-webkit-inner-spin-button{opacity:1}
@@ -226,23 +228,25 @@ table[data-fit-selects]{
 }
 table[data-fit-selects] select.in{width:var(--fitted-width);min-width:min(100%,var(--fitted-width))}
 table[data-fit-selects][data-measuring-controls] select.in{width:max-content;min-width:var(--field-width);max-width:none}
-label.row{
-  --row-label-size:max(var(--row-label-width,6.5rem),var(--row-label-content,0px));
-  display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:8px 0;
+.row{
+  display:grid;grid-template-columns:var(--row-columns,var(--row-label-width,max-content) minmax(0,1fr));
+  gap:4px var(--card-gap);align-items:center;justify-items:start;min-width:0;
 }
-label.row>.lb{
-  flex:none;width:max-content;min-width:min(100%,var(--row-label-size));max-width:100%;
-  color:var(--fg2);font-size:13px;overflow-wrap:anywhere;
+.row>.lb,.toggle>.lb{color:var(--fg2);font-size:13px;overflow-wrap:anywhere}
+.row>:not(.lb){min-width:0;max-width:100%}
+.toggle{display:flex;align-items:center;gap:var(--card-gap)}
+@container (max-width:19rem){
+  .row{--row-columns:minmax(0,1fr)}
+}
+@media (max-width:570px){
+  .row{--row-columns:minmax(0,1fr)}
+  .actions>.row,.options>label{flex-basis:100%}
+  #l2-learning-controls{flex-basis:100%;margin-inline-start:0;justify-content:flex-start}
 }
 .match-control-width input.in{width:var(--input-width,auto)}
 .match-control-width select.in{width:var(--select-width,auto)}
-.match-control-width label.row>.lb+input.in{
-  flex:none;min-width:0;max-width:var(--control-max-width,min(100%,max(9rem,calc(100% - var(--row-label-size) - 10px))));
-}
-.system-grid{--row-label-width:7.5rem}
 .match-control-width table.t select.in{width:var(--select-width,max-content);min-width:min(100%,var(--select-width,7rem))}
-.match-control-width[data-measuring-controls]{--control-max-width:none}
-.match-control-width[data-measuring-controls] label.row>.lb{min-width:0;max-width:none}
+.match-control-width[data-measuring-controls] .row>.lb{width:max-content}
 .match-control-width[data-measuring-controls] :is(input.in,select.in){max-width:none;min-width:0}
 .match-control-width[data-measuring-controls] input.in{width:max(7em, calc(var(--input-content) + 18px))}
 .match-control-width[data-measuring-controls] input.in[type=number]{width:max(7em, calc(var(--input-content) + 34px))}
@@ -324,7 +328,7 @@ table.t .badge{max-width:100%;white-space:normal}
 #mhead{display:flex;align-items:center;padding:13px 18px;border-bottom:1px solid var(--bd)}
 #mtitle{font-weight:650;font-size:15px;flex:1}
 #mx{background:none;border:0;font-size:19px;cursor:pointer;color:var(--fg2);padding:0 2px}
-#mbody{padding:14px 18px;overflow:auto}
+#mbody{padding:14px 18px;overflow:auto;--row-label-width:6.5rem}
 #mfoot{padding:12px 18px;border-top:1px solid var(--bd);display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
 #mfoot:empty{display:none}
 #ptip{position:fixed;display:none;z-index:35;pointer-events:none;width:min(24rem,calc(100vw - 16px));background:var(--panel);border:1px solid var(--bd);border-radius:6px;box-shadow:var(--shadow);padding:4px 8px}
@@ -371,32 +375,22 @@ button.danger{background:var(--bad);color:var(--badfg);border-color:transparent}
   #ttitle{flex:1;min-width:0}
   #strip{order:3;flex-basis:100%}
 }
-#sfp-status:empty{display:none}
 .sfp-table{--table-min-width:calc(10rem * (1 + var(--sfp-slots,1)))}
 .scrollx:has(>.sfp-table){container-type:inline-size}
 @container (min-width:20rem){
   .sfp-table tr>:first-child{position:sticky;left:0;z-index:1;background:var(--panel)}
 }
 .sfp-table tr:hover>*{background:linear-gradient(var(--sel),var(--sel)),var(--panel)}
-#x_table .switch[hidden]{display:none}
-#x_settings{border:0;padding:0;min-width:0}
 #tab-acl.act{display:grid;gap:16px}
 .acl-settings{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}
 .acl-settings>.card,#tab-acl>.card{margin-bottom:0}
-.acl-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
-.acl-line :is(label,span,select){max-width:100%}
-.acl-picks{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-.acl-picks label{display:inline-flex;gap:5px;align-items:center}
 #acl-rules{--table-min-width:50rem}
-#acl-counter-options{display:flex;flex-wrap:wrap;column-gap:16px;margin:10px 0}
 #acl-counter-reset{margin-inline-start:auto}
 .acl-expression{white-space:pre-wrap;overflow-wrap:anywhere}
-.acl-error{color:var(--bad);margin:8px 0;white-space:pre-wrap}
-#acl-gpio-form{--row-label-width:9.75rem}
-#acl-gpio-form select.in{min-width:min(9em,100%)}
-#cable-results{margin-top:12px}
+.acl-error{color:var(--bad);white-space:pre-wrap}
+#stpcntd[open]>summary{margin-bottom:var(--card-gap)}
 #cable-results thead th:first-child{width:20%}
-#sy-snmp[hidden],#access-tabs[hidden],#sfp-panel[hidden]{display:none}
+[hidden]{display:none!important}
 </style>
 <script>
 var selectedTheme;
@@ -472,13 +466,13 @@ applyTheme();
         <div class="scrollx"><table class="t with-actions" id="ptable" data-fit-selects>
           <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="c_enabled">Enabled</th><th data-i18n="c_name">Name</th><th data-i18n="c_link">Link</th><th data-i18n="pt_conn">Devices learned</th><th data-i18n="pt_speed">Speed</th><th data-i18n="pt_mtu">MTU</th><th id="pt-poe" hidden scope="col">PoE</th><th data-i18n="c_controls">Controls</th></tr></thead>
           <tbody></tbody></table></div>
-        <p class="small mut" style="margin-top:8px" data-i18n="pt_sfp_note">Use Save to flash to keep SFP speed after reboot.</p>
+        <p class="small mut" data-i18n="pt_sfp_note">Use Save to flash to keep SFP speed after reboot.</p>
       </div>
       <div class="card" id="eee-panel"><h2 data-i18n="e_title">Energy Efficient Ethernet</h2>
         <div class="scrollx"><table class="t" id="etable">
           <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="e_enable">Enable</th><th data-i18n="e_adv">Advertised</th><th data-i18n="e_lp">Link partner</th><th data-i18n="e_active">Active</th></tr></thead>
           <tbody></tbody></table></div>
-        <p class="small mut" style="margin-top:8px" data-i18n="e_note">Advertised and link-partner flags per speed: 100M, 1G, 2.5G. SFP ports do not support EEE.</p>
+        <p class="small mut" data-i18n="e_note">Advertised and link-partner flags per speed: 100M, 1G, 2.5G. SFP ports do not support EEE.</p>
       </div>
       <div class="card" id="sfp-panel" hidden>
         <h2 id="sfp-title" data-i18n="nav_sfp">SFP modules</h2>
@@ -492,28 +486,24 @@ applyTheme();
         <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
           <span class="switch"><input type="checkbox" id="stpen"><i></i></span></label>
         <p class="small mono" id="stpids">-</p>
-        <div id="stpbridge" style="margin-top:10px">
-          <div class="options">
-            <label><span class="small mut" data-i18n="stp_version">Version</span><select class="in" id="stpver"><option value="rstp">RSTP</option><option value="stp" data-i18n="stp_v_stp">STP compatible</option></select></label>
-            <label><span class="small mut" data-i18n="stp_pcs">Path cost</span><select class="in" id="stppcs"><option value="long" data-i18n="stp_pcs_long">Long (32 bit)</option><option value="short" data-i18n="stp_pcs_short">Short (16 bit)</option></select></label>
-            <label><span class="small mut" data-i18n="stp_bh">BPDUs while disabled</span><select class="in" id="stpbh"><option value="flood" data-i18n="stp_bh_flood">Flood</option><option value="filter" data-i18n="stp_bh_filter">Filter</option></select></label>
-            <label><span class="small mut" data-i18n="stp_prio">Bridge priority</span><select class="in" id="stpprio"></select></label>
-          </div>
-          <div class="options">
-            <label><span class="small mut" data-i18n="stp_hello">Hello [s]</span><input class="in" id="stphello" type="number" min="1" max="10"></label>
-            <label><span class="small mut" data-i18n="stp_maxage">Max age [s]</span><input class="in" id="stpmaxage" type="number" min="6" max="40"></label>
-            <label><span class="small mut" data-i18n="stp_fwd">Forward delay [s]</span><input class="in" id="stpfwd" type="number" min="4" max="30"></label>
-            <label><span class="small mut" data-i18n="stp_txhold">TX hold</span><input class="in" id="stptxhold" type="number" min="1" max="10"></label>
-          </div>
+        <div id="stpbridge" class="field-grid">
+          <label class="row"><span class="lb" data-i18n="stp_version">Version</span><select class="in" id="stpver"><option value="rstp">RSTP</option><option value="stp" data-i18n="stp_v_stp">STP compatible</option></select></label>
+          <label class="row"><span class="lb" data-i18n="stp_hello">Hello [s]</span><input class="in" id="stphello" type="number" min="1" max="10"></label>
+          <label class="row"><span class="lb" data-i18n="stp_pcs">Path cost</span><select class="in" id="stppcs"><option value="long" data-i18n="stp_pcs_long">Long (32 bit)</option><option value="short" data-i18n="stp_pcs_short">Short (16 bit)</option></select></label>
+          <label class="row"><span class="lb" data-i18n="stp_maxage">Max age [s]</span><input class="in" id="stpmaxage" type="number" min="6" max="40"></label>
+          <label class="row"><span class="lb" data-i18n="stp_bh">BPDUs while disabled</span><select class="in" id="stpbh"><option value="flood" data-i18n="stp_bh_flood">Flood</option><option value="filter" data-i18n="stp_bh_filter">Filter</option></select></label>
+          <label class="row"><span class="lb" data-i18n="stp_fwd">Forward delay [s]</span><input class="in" id="stpfwd" type="number" min="4" max="30"></label>
+          <label class="row"><span class="lb" data-i18n="stp_prio">Bridge priority</span><select class="in" id="stpprio"></select></label>
+          <label class="row"><span class="lb" data-i18n="stp_txhold">TX hold</span><input class="in" id="stptxhold" type="number" min="1" max="10"></label>
         </div>
-        <div style="margin-top:10px"><button class="ctl pri" id="stpbapply" data-i18n="stp_bridge_apply">Apply bridge settings</button></div>
-        <p class="small mut" style="margin-top:8px" data-i18n="stp_prio_note">Lower priority wins the root election (default 8 = 32768). Settings apply immediately; use Save to flash to keep them.</p>
+        <button class="ctl pri" id="stpbapply" data-i18n="stp_bridge_apply">Apply bridge settings</button>
+        <p class="small mut" data-i18n="stp_prio_note">Lower priority wins the root election (default 8 = 32768). Settings apply immediately; use Save to flash to keep them.</p>
       </div>
       <div class="card"><h2 data-i18n="stp_portcfg">Port configuration</h2>
         <div class="scrollx"><table class="t with-actions" id="stpcfg" data-fit-selects>
           <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="c_enabled">Enabled</th><th data-i18n="stp_edge">Edge</th><th data-i18n="stp_pcost">Path cost</th><th data-i18n="stp_pprio">Priority</th><th data-i18n="stp_guard">Guard</th><th data-i18n="stp_filter">BPDU filter</th><th data-i18n="stp_p2p">Point-to-point</th><th data-i18n="c_controls">Controls</th></tr></thead>
           <tbody></tbody></table></div>
-        <p class="small mut" style="margin-top:8px" data-i18n="stp_port_note">Edge ports forward immediately and cause no topology change; Auto treats a port as edge after 3 s without BPDUs, and any received BPDU revokes it. Path cost 0 = automatic.</p>
+        <p class="small mut" data-i18n="stp_port_note">Edge ports forward immediately and cause no topology change; Auto treats a port as edge after 3 s without BPDUs, and any received BPDU revokes it. Path cost 0 = automatic.</p>
       </div>
       <div class="card"><h2 data-i18n="stp_status">Port status</h2>
         <div class="scrollx"><table class="t with-actions" id="stpstat">
@@ -535,12 +525,12 @@ applyTheme();
         <div class="actions">
           <button class="ctl pri" id="vlan_add" data-i18n="v_add">Add a new VLAN</button>
         </div>
-        <p class="small mut" id="vempty" style="display:none" data-i18n="v_empty">No VLANs configured.</p>
+        <p class="small mut" id="vempty" hidden data-i18n="v_empty">No VLANs configured.</p>
       </div>
       <div class="card"><h2><span data-i18n="v_editor">VLAN editor</span> <span class="hint" id="vtitle"></span></h2>
-        <div><label class="row" style="--row-label-width:150px"><span class="lb" data-i18n="v_setmgmt_t"></span>
+        <label class="toggle"><span class="lb" data-i18n="v_setmgmt_t"></span>
           <span class="switch"><input type="checkbox" id="vmgmtpromote"><i></i></span>
-        </label></div>
+        </label>
         <div class="scrollx"><table class="t" id="vedit"><tbody></tbody></table></div>
         <div class="actions"><button class="ctl pri" id="vapply" data-i18n="c_apply">Apply</button></div>
         <p class="small mut" data-i18n="v_legend">U = untagged member, T = tagged member, - = not a member. PVID assigns this VLAN to untagged ingress traffic.</p>
@@ -562,7 +552,7 @@ applyTheme();
       <div class="card">
         <h2 id="l2-dynamic-title" data-i18n="l2_dynamic_title">Dynamic IP/MAC table</h2>
         <div class="actions" id="l2-controls">
-          <label class="actions"><span data-i18n="l2_filter">Filter</span>
+          <label class="row"><span class="lb" data-i18n="l2_filter">Filter</span>
             <input class="in" id="l2filter" type="search" aria-controls="l2table">
           </label>
           <div class="actions">
@@ -570,7 +560,7 @@ applyTheme();
             <span class="small mut" id="l2count" role="status"></span>
           </div>
           <div class="actions" id="l2-learning-controls">
-            <label class="actions"><span data-i18n="l2_aging">Aging time</span>
+            <label class="row"><span class="lb" data-i18n="l2_aging">Aging time</span>
               <input class="in" id="l2aging" type="number" min="1" max="13107" data-i18n-t="l2_aging_hint" required>
             </label>
             <button type="button" class="ctl danger" id="l2flush" data-i18n="l2_flush">Flush learned entries</button>
@@ -595,17 +585,17 @@ applyTheme();
 
     <section class="tab" id="tab-port-control">
       <div class="card"><h2 data-i18n="m_title">Port mirroring</h2>
-        <div class="actions" style="margin-bottom:10px">
+        <div class="actions">
           <span class="badge" id="mstate">–</span>
-          <label><span data-i18n="m_monitor">Monitor port</span> <select class="in" id="mport"></select></label>
+          <label class="row"><span class="lb" data-i18n="m_monitor">Monitor port</span><select class="in" id="mport"></select></label>
           <button class="ctl pri" id="mapply" data-i18n="c_apply" disabled>Apply</button>
           <button class="ctl" id="moff" data-i18n="c_disable" disabled>Disable</button>
         </div>
         <div class="mirror-ports" id="mirror-ports"></div>
-        <p class="small mut" style="margin-top:6px" data-i18n="m_note">Both = mirror RX and TX of the port to the monitor port.</p>
+        <p class="small mut" data-i18n="m_note">Both = mirror RX and TX of the port to the monitor port.</p>
       </div>
       <div class="card"><h2 data-i18n="iso_title">Port isolation</h2>
-        <p class="small mut" style="margin-bottom:10px" data-i18n="iso_intro">A frame entering a port may only leave through the ports ticked in its row.</p>
+        <p class="small mut" data-i18n="iso_intro">A frame entering a port may only leave through the ports ticked in its row.</p>
         <div class="scrollx"><table class="t" id="isotbl"><thead></thead><tbody></tbody></table></div>
         <div class="actions">
           <button class="ctl pri" id="isoapply" data-i18n="c_apply" disabled>Apply</button>
@@ -617,7 +607,7 @@ applyTheme();
 
     <section class="tab" id="tab-link-control">
       <div class="card"><h2>LLDP</h2>
-        <label class="row"><span class="lb" data-i18n="lldp_enabled">Enabled</span>
+        <label class="toggle"><span class="lb" data-i18n="lldp_enabled">Enabled</span>
           <span class="switch"><input type="checkbox" id="lldp_en" disabled><i></i></span>
         </label>
         <div class="scrollx"><table class="t" id="lldp_table">
@@ -625,7 +615,7 @@ applyTheme();
           <tbody></tbody></table></div>
       </div>
       <div id="lagwrap" class="grid2"></div>
-      <div class="card" style="margin-top:14px"><h2 data-i18n="lacp_heading">LACP (802.3ad)</h2>
+      <div class="card"><h2 data-i18n="lacp_heading">LACP (802.3ad)</h2>
         <div class="scrollx"><table class="t" id="lacptbl">
           <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="lag_label">LAG</th><th data-i18n="lacp_actor">Actor</th><th data-i18n="lacp_partner">Partner</th><th data-i18n="lacp_rxstate">RX state</th><th class="num" data-i18n="lacp_rx">LACPDUs received</th><th data-i18n="lacp_psys">Partner system</th></tr></thead>
           <tbody></tbody></table></div>
@@ -641,37 +631,38 @@ applyTheme();
       <div class="acl-settings">
         <div class="card match-control-width" id="acl-default-card"><h2 data-i18n="acl_default">Unmatched traffic</h2>
           <select class="in" id="acl-default"><option value="permit" data-i18n="acl_default_permit">Permit on all ports</option><option value="drop" data-i18n="acl_default_drop">Drop on selected ports</option></select>
-          <div class="acl-picks" id="acl-default-ports" style="margin:12px 0"></div>
+          <div class="acl-picks" id="acl-default-ports" hidden></div>
           <p class="small mut" data-i18n="acl_default_note">Any matching rule allows traffic through the default policy. Allow management traffic before dropping unmatched traffic on your management port.</p>
-          <button class="ctl pri" id="acl-default-apply" style="margin-top:10px" data-i18n="c_apply">Apply</button>
+          <button class="ctl pri" id="acl-default-apply" data-i18n="c_apply">Apply</button>
         </div>
-        <div class="card match-control-width" id="acl-meter-card"><h2 data-i18n="acl_meters">Meters</h2><div id="acl-meter-form"></div><p class="small mut" data-i18n="acl_meter_note">Rate 0–16777215; burst 0–268435455 bytes (kbps) or packets (pps). A zero burst passes nothing. IFG includes preamble and inter-frame gap.</p></div>
-        <div class="card match-control-width" id="acl-field-card"><h2 data-i18n="acl_selectors">Field selectors</h2><div id="acl-field-form"></div><p class="small mut" data-i18n="acl_field_note">Select 16 bits at a byte offset (0–255) into the selected header or payload.</p></div>
+        <div class="card match-control-width" id="acl-meter-card"><h2 data-i18n="acl_meters">Meters</h2><div class="stack" id="acl-meter-form"></div><p class="small mut" data-i18n="acl_meter_note">Rate 0–16777215; burst 0–268435455 bytes (kbps) or packets (pps). A zero burst passes nothing. IFG includes preamble and inter-frame gap.</p></div>
+        <div class="card match-control-width" id="acl-field-card"><h2 data-i18n="acl_selectors">Field selectors</h2><div class="stack" id="acl-field-form"></div><p class="small mut" data-i18n="acl_field_note">Select 16 bits at a byte offset (0–255) into the selected header or payload.</p></div>
       </div>
       <div class="acl-settings">
-        <div class="card match-control-width" id="acl-gpio-card"><h2 data-i18n="acl_gpio">ACL GPIO</h2><p class="small mut" data-i18n="acl_gpio_note">Taking over GPIO 52, 53, 54 or 30 removes its board function. Check the board wiring before enabling a pin.</p><div id="acl-gpio-form"></div></div>
+        <div class="card match-control-width" id="acl-gpio-card"><h2 data-i18n="acl_gpio">ACL GPIO</h2><p class="small mut" data-i18n="acl_gpio_note">Taking over GPIO 52, 53, 54 or 30 removes its board function. Check the board wiring before enabling a pin.</p><div class="stack" id="acl-gpio-form"></div></div>
         <div class="card"><h2 data-i18n="acl_status">Hardware status</h2><div id="acl-status" class="mono acl-expression"></div><p class="small mut" data-i18n="acl_status_note">Meter exceeded flags remain set until cleared by the CLI.</p></div>
       </div>
       <form class="card match-control-width" id="acl-editor">
         <h2 data-i18n="acl_editor">Add or replace a rule</h2>
-        <div class="acl-line"><label><span data-i18n="acl_rule">Rule</span> <input class="in sm" id="acl-id" type="number" min="1" max="64" value="1" required></label>
-          <label><span data-i18n="acl_mode">Mode</span> <select class="in" id="acl-mode"><option value="normal" data-i18n="acl_normal">Normal</option><option value="not" data-i18n="acl_not">Invert match (NOT)</option><option value="and" data-i18n="acl_and">Join previous (AND)</option></select></label>
+        <div class="actions">
+          <label class="row"><span class="lb" data-i18n="acl_rule">Rule</span><input class="in sm" id="acl-id" type="number" min="1" max="64" value="1" required></label>
+          <label class="row"><span class="lb" data-i18n="acl_mode">Mode</span><select class="in" id="acl-mode"><option value="normal" data-i18n="acl_normal">Normal</option><option value="not" data-i18n="acl_not">Invert match (NOT)</option><option value="and" data-i18n="acl_and">Join previous (AND)</option></select></label>
         </div>
         <p class="small mut" data-i18n="acl_ingress_note">Ingress ports: leave all unchecked to apply to every front panel port.</p>
         <div class="acl-picks" id="acl-ports"></div>
-        <h2 style="margin-top:16px" data-i18n="acl_matches">Match all</h2><div id="acl-matches"></div>
+        <h2 data-i18n="acl_matches">Match all</h2><div class="stack" id="acl-matches"></div>
         <button class="ctl" type="button" id="acl-add-match" data-i18n="acl_add_match">Add match</button>
-        <div id="acl-action-section"><h2 style="margin-top:16px" data-i18n="acl_actions">Actions</h2><div id="acl-actions"></div>
+        <div class="stack" id="acl-action-section"><h2 data-i18n="acl_actions">Actions</h2><div class="stack" id="acl-actions"></div>
           <button class="ctl" type="button" id="acl-add-action" data-i18n="acl_add_action">Add action</button>
-          <p class="small mut" style="margin-top:8px" data-i18n="acl_interrupt_note">A rule with only interrupt or GPIO actions drops matching frames. Add Permit to keep forwarding.</p></div>
-        <p class="small mut" style="margin-top:12px" data-i18n="acl_limits">Each entry allows 14 words and 126 bytes. Split larger matches into following AND entries; incompatible templates also require AND.</p>
-        <div class="acl-expression mono" id="acl-preview" style="margin-top:8px"></div>
+          <p class="small mut" data-i18n="acl_interrupt_note">A rule with only interrupt or GPIO actions drops matching frames. Add Permit to keep forwarding.</p></div>
+        <p class="small mut" data-i18n="acl_limits">Each entry allows 14 words and 126 bytes. Split larger matches into following AND entries; incompatible templates also require AND.</p>
+        <div class="acl-expression mono" id="acl-preview"></div>
         <p class="acl-error" id="acl-form-error" role="alert"></p>
-        <div class="acl-line"><button class="ctl pri" type="submit" id="acl-apply" data-i18n="c_apply">Apply</button><button class="ctl" type="button" id="acl-new" data-i18n="acl_new">New rule</button></div>
+        <div class="actions"><button class="ctl pri" type="submit" id="acl-apply" data-i18n="c_apply">Apply</button><button class="ctl" type="button" id="acl-new" data-i18n="acl_new">New rule</button></div>
       </form>
       <div class="card"><h2 data-i18n="acl_rules">ACL rules</h2>
         <p class="small mut" data-i18n="acl_intro">Rules apply immediately. Use Save to flash to keep changes after reboot.</p>
-        <div class="acl-line"><button class="ctl" id="acl-refresh" data-i18n="c_refresh">Refresh</button><span class="small mut" id="acl-state" role="status"></span></div>
+        <div class="actions"><button class="ctl" id="acl-refresh" data-i18n="c_refresh">Refresh</button><span class="small mut" id="acl-state" role="status"></span></div>
         <p class="acl-error" id="acl-error" role="alert"></p>
         <div class="scrollx"><table class="t" id="acl-rules"><thead><tr>
           <th data-i18n="acl_rule">Rule</th><th data-i18n="acl_mode">Mode</th><th data-i18n="acl_ingress">Ingress ports</th><th data-i18n="acl_matches">Match all</th><th data-i18n="acl_actions">Actions</th><th data-i18n="acl_template">Template</th><th class="row-actions" data-i18n="c_controls">Controls</th>
@@ -680,8 +671,8 @@ applyTheme();
       </div>
       <div class="card match-control-width" id="acl-counter-card"><h2 data-i18n="acl_counters">Counters</h2>
         <p class="small mut" data-i18n="acl_counter_note">Mode and width apply to each adjacent pair. 64 bit mode combines both counters.</p>
-        <div id="acl-counter-form"><div class="options" id="acl-counter-options"></div></div>
-        <div class="acl-line"><button class="ctl" id="acl-counter-refresh" data-i18n="c_refresh">Refresh</button><button class="ctl danger" id="acl-counter-reset" data-i18n="acl_reset">Reset all counters</button></div>
+        <div class="options" id="acl-counter-options"></div>
+        <div class="actions"><button class="ctl" id="acl-counter-refresh" data-i18n="c_refresh">Refresh</button><button class="ctl danger" id="acl-counter-reset" data-i18n="acl_reset">Reset all counters</button></div>
         <div class="scrollx"><table class="t" id="acl-counters"><thead><tr><th data-i18n="acl_counter">Counter</th><th data-i18n="acl_counter_mode">Mode</th><th data-i18n="acl_width">Width</th><th data-i18n="st_value">Value</th></tr></thead><tbody></tbody></table></div>
       </div>
     </section>
@@ -692,7 +683,7 @@ applyTheme();
           <span class="switch"><input type="checkbox" id="x_en"><i></i></span>
         </label>
         <form id="x_form">
-          <fieldset id="x_settings" disabled>
+          <fieldset id="x_settings" class="stack" disabled>
             <label class="row"><span class="lb" data-i18n="x_guest">Guest VLAN</span>
               <input class="in sm" id="x_guest" type="number" min="0" max="4094">
             </label>
@@ -710,7 +701,7 @@ applyTheme();
         <div class="scrollx"><table class="t" id="x_table" data-fit-selects>
           <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="x_mode">Mode</th><th data-i18n="x_action">Unauthorized traffic</th><th data-i18n="x_mab">MAC bypass</th><th data-i18n="x_status">Status</th><th data-i18n="x_supplicant">Supplicant</th><th data-i18n="x_counts">OK / fail</th></tr></thead>
           <tbody></tbody></table></div>
-        <p class="small mut" style="margin-top:8px" data-i18n="x_note">auto waits for a supplicant on the port, force-auth and force-unauth set the state by hand. Unauthorized traffic is dropped or moved to the guest VLAN (0 = none).</p>
+        <p class="small mut" data-i18n="x_note">auto waits for a supplicant on the port, force-auth and force-unauth set the state by hand. Unauthorized traffic is dropped or moved to the guest VLAN (0 = none).</p>
       </div>
     </section>
 
@@ -724,7 +715,7 @@ applyTheme();
         <div class="scrollx"><table class="t with-actions" id="sctable">
           <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="sc_bcast">Broadcast</th><th data-i18n="sc_mcast">Multicast</th><th data-i18n="sc_ucast">Unknown unicast</th><th data-i18n="sc_umcast">Unknown multicast</th><th data-i18n="c_controls">Controls</th></tr></thead>
           <tbody></tbody></table></div>
-        <p class="small mut" style="margin-top:8px" data-i18n="sc_note">Frames of a type above its limit are dropped where they enter the switch.</p>
+        <p class="small mut" data-i18n="sc_note">Frames of a type above its limit are dropped where they enter the switch.</p>
       </div>
     </section>
 
@@ -771,12 +762,10 @@ applyTheme();
           <label class="row"><span class="lb" data-i18n="sy_ip2">Secondary IP</span><input class="in" id="sy-ip2" size="15"></label>
           <label class="row"><span class="lb" data-i18n="sy_mask2">Secondary netmask</span><input class="in" id="sy-mask2" size="15"></label>
           <label class="row"><span class="lb" data-i18n="wol_mac">MAC address</span><input class="in mono" id="sy-mac" maxlength="17" size="17" spellcheck="false"></label>
-          <div style="display:flex;gap:10px;margin-top:12px">
-            <button class="ctl pri" id="sy-apply" data-i18n="c_apply">Apply</button>
-          </div>
+          <button class="ctl pri" id="sy-apply" data-i18n="c_apply">Apply</button>
         </div>
         <div class="card match-control-width" id="sy-services-card"><h2 data-i18n="sy_services">Services</h2>
-          <label class="row" style="justify-content:space-between"><span data-i18n="i_syslog">Syslog</span>
+          <label class="row"><span class="lb" data-i18n="i_syslog">Syslog</span>
             <span class="switch"><input type="checkbox" id="sy-syslog"><i></i></span></label>
           <label class="row"><span class="lb" data-i18n="sy_server">Server</span>
             <input class="in" id="sy-sysip" size="15" data-i18n-p="sy_sysip"></label>
@@ -785,36 +774,40 @@ applyTheme();
           <label class="row"><span class="lb" data-i18n="sy_sesstmo">Session timeout (s)</span>
             <input class="in" id="sy-sesstmo" type="number" min="1" max="65535"></label>
           <p class="small mut" data-i18n="sy_services_note">Service state reflects the startup config; runtime state is not readable.</p>
-          <div id="sy-telnet-row" hidden>
-            <label class="row"><span>Telnet</span><span class="switch"><input type="checkbox" id="sy-telnet"><i></i></span></label>
+          <div class="stack" id="sy-telnet-row" hidden>
+            <label class="row"><span class="lb">Telnet</span><span class="switch"><input type="checkbox" id="sy-telnet"><i></i></span></label>
             <p class="small mut" data-i18n="sy_telnet_note">Telnet sends the administrator password without encryption on TCP port 23.</p>
           </div>
         </div>
         <div class="card match-control-width" id="sy-ntpcard"><h2 data-i18n="sy_time">Time</h2>
-          <label class="row" style="justify-content:space-between"><span data-i18n="sy_ntp">NTP</span>
+          <label class="row"><span class="lb" data-i18n="sy_ntp">NTP</span>
             <span class="switch"><input type="checkbox" id="sy-ntp"><i></i></span></label>
           <label class="row"><span class="lb" data-i18n="sy_ntpsrv">NTP server</span><input class="in" id="sy-ntpsrv" size="24" maxlength="47" data-i18n-p="sy_ntpsrv_p"></label>
           <label class="row"><span class="lb" data-i18n="sy_ntpint">Poll interval [min]</span><input class="in sm" id="sy-ntpint" type="number" min="1" max="1440"></label>
           <label class="row"><span class="lb" data-i18n="sy_tz">Time zone</span><select class="in" id="sy-tz"></select></label>
           <label class="row"><span class="lb" data-i18n="sy_dst">Daylight saving</span><select class="in" id="sy-dst"><option value="off" data-i18n="c_offc">Off</option><option value="eu" data-i18n="sy_dst_eu">Europe</option><option value="us" data-i18n="sy_dst_us">United States</option></select></label>
-          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px">
+          <div class="actions">
             <button class="ctl pri" id="sy-ntpapply" data-i18n="c_apply">Apply</button>
             <button class="ctl" id="sy-ntprefresh" data-i18n="c_refresh">Refresh</button>
             <button class="ctl" id="sy-browser-sync" data-i18n="sy_browser_sync">Sync with browser</button>
           </div>
-          <label class="row" style="margin-top:10px"><span class="lb" data-i18n="sy_now">Local time</span><span class="mono" id="sy-now">-</span></label>
-          <label class="row"><span class="lb" data-i18n="sy_sync">Last synchronisation</span><span id="sy-sync">-</span></label>
-          <label class="row"><span class="lb" data-i18n="sy_ntpaddr">Server address</span><span class="mono" id="sy-ntpaddr">-</span></label>
-          <p class="small mut" style="margin-top:8px" data-i18n="sy_time_note">The switch has no battery backed clock.</p>
+          <div class="row"><span class="lb" data-i18n="sy_now">Local time</span><span class="mono" id="sy-now">-</span></div>
+          <div class="row"><span class="lb" data-i18n="sy_sync">Last synchronisation</span><span id="sy-sync">-</span></div>
+          <div class="row"><span class="lb" data-i18n="sy_ntpaddr">Server address</span><span class="mono" id="sy-ntpaddr">-</span></div>
+          <p class="small mut" data-i18n="sy_time_note">The switch has no battery backed clock.</p>
         </div>
         <div class="card match-control-width" id="sy-snmp" hidden><h2>SNMPv2c <span class="hint" data-i18n="snmp_read_only">Read-only</span></h2>
-          <div class="actions"><span id="sy-snmp-label" data-i18n="snmp_agent">SNMP agent</span><span class="small mut" id="sy-snmp-enabled"></span>
-            <label class="switch" style="margin-left:auto"><input type="checkbox" id="sy-snmp-toggle" aria-labelledby="sy-snmp-label"><i></i></label></div>
+          <label class="row"><span class="lb" id="sy-snmp-label" data-i18n="snmp_agent">SNMP agent</span>
+            <span class="actions">
+              <span class="switch"><input type="checkbox" id="sy-snmp-toggle" aria-labelledby="sy-snmp-label"><i></i></span>
+              <span class="small mut" id="sy-snmp-enabled"></span>
+            </span>
+          </label>
           <label class="row"><span class="lb" data-i18n="snmp_manager">Allowed manager</span><input class="in mono" id="sy-snmp-manager" maxlength="18" placeholder="192.0.2.250/32" aria-describedby="sy-snmp-manager-note"></label>
           <p class="small mut" id="sy-snmp-manager-note" data-i18n="snmp_manager_note">Manager IP or network in CIDR notation. Use /32 for one host.</p>
           <label class="row"><span class="lb" data-i18n="snmp_community">Community</span><input class="in" id="sy-snmp-secret" type="password" maxlength="32" autocomplete="new-password" aria-describedby="sy-snmp-community"></label>
           <p class="small mut" id="sy-snmp-community"></p>
-          <div style="display:flex;gap:10px;margin:12px 0">
+          <div class="actions">
             <button class="ctl pri" id="sy-snmp-apply" data-i18n="c_apply">Apply</button>
             <button class="ctl" id="sy-snmp-refresh" data-i18n="c_refresh">Refresh</button>
           </div>
@@ -840,9 +833,9 @@ applyTheme();
         </div>
         <div class="card dangerzone" id="sy-maintenance-card"><h2 data-i18n="sy_maint">Maintenance</h2>
           <form id="sy-reboot-form">
-            <fieldset id="sy-reboot-fields" disabled>
+            <fieldset id="sy-reboot-fields" class="stack" disabled>
               <legend data-i18n="sy_reboot_schedule">Scheduled reboot</legend>
-              <div class="reboot-days">
+              <div class="picks">
                 <label><input type="checkbox"><span data-i18n="sy_mon">Mon</span></label>
                 <label><input type="checkbox"><span data-i18n="sy_tue">Tue</span></label>
                 <label><input type="checkbox"><span data-i18n="sy_wed">Wed</span></label>
@@ -854,7 +847,7 @@ applyTheme();
               <label class="row"><span class="lb" data-i18n="sy_reboot_time">Reboot time</span>
                 <input class="in mono" id="sy-reboot-time" type="time" required></label>
               <p class="small mut" data-i18n="sy_reboot_note">Select the days to reboot. Clear all days to disable. The switch clock must be set.</p>
-              <button class="ctl pri" type="submit" style="margin-top:8px" data-i18n="c_apply">Apply</button>
+              <button class="ctl pri" type="submit" data-i18n="c_apply">Apply</button>
             </fieldset>
           </form>
           <div class="actions">
@@ -865,15 +858,15 @@ applyTheme();
         <div class="card match-control-width" id="sy-password-card"><h2 data-i18n="sy_password">Password</h2>
           <label class="row"><span class="lb" data-i18n="sy_newpw">New password</span><input class="in" id="sy-pw1" type="password" autocomplete="new-password"></label>
           <label class="row"><span class="lb" data-i18n="sy_repeat">Repeat</span><input class="in" id="sy-pw2" type="password" autocomplete="new-password"></label>
-          <button class="ctl pri" id="sy-pwapply" style="margin-top:8px" data-i18n="sy_pwapply">Change password</button>
-          <p class="small mut" style="margin-top:8px" data-i18n="sy_pw_note">Takes effect immediately; save to flash to keep it after reboot.</p>
+          <button class="ctl pri" id="sy-pwapply" data-i18n="sy_pwapply">Change password</button>
+          <p class="small mut" data-i18n="sy_pw_note">Takes effect immediately; save to flash to keep it after reboot.</p>
         </div>
       </div>
       <div class="grid2 system-editors">
         <div class="card"><h2><span data-i18n="sy_startup">Startup configuration</span>
           <span class="hint"><span id="cfgbytes"></span>, <span data-i18n="sy_replayed">replayed on every boot, with unknown lines highlighted before writing</span></span></h2>
           <textarea class="cfg" id="cfgedit" spellcheck="false"></textarea>
-          <div class="actions" id="cfg-actions" style="margin-top:10px">
+          <div class="actions" id="cfg-actions">
             <div class="actions">
               <button class="ctl" id="cfgreload" data-i18n="sy_reload">Reload from flash</button>
               <button class="ctl pri" id="cfgwrite" data-i18n="sy_write">Write to flash</button>
@@ -886,7 +879,7 @@ applyTheme();
           </div>
         </div>
         <div class="card" id="sy-console"><h2 data-i18n="sy_console">Console</h2>
-          <div style="display:flex;gap:8px">
+          <div class="actions">
             <input class="in" id="sy-cmd" data-i18n-p="sy_cmd" spellcheck="false">
             <button class="ctl pri" id="sy-send" data-i18n="sy_send">Send</button>
           </div>
@@ -894,9 +887,9 @@ applyTheme();
         </div>
       </div>
       <div class="card" id="firmware-update"><h2 data-i18n="fw_title">Firmware update</h2>
-        <p class="small mut" style="margin-bottom:12px" data-i18n="fw_intro">Upload an RTLPlayground image (512 KiB .bin). The image is staged to flash and CRC-checked; on success the switch reboots itself, re-verifies the image and applies it. The startup configuration is preserved.</p>
+        <p class="small mut" data-i18n="fw_intro">Upload an RTLPlayground image (512 KiB .bin). The image is staged to flash and CRC-checked; on success the switch reboots itself, re-verifies the image and applies it. The startup configuration is preserved.</p>
         <input type="file" id="fwfile" accept=".bin" style="max-width:100%" disabled>
-        <div id="fwinfo" class="small" style="margin:10px 0"></div>
+        <div id="fwinfo" class="small"></div>
         <div class="actions">
           <button class="ctl pri" id="fwup" disabled data-i18n="fw_upload">Upload</button>
           <progress id="fwprog" max="100" value="0" style="display:none;width:min(100%,220px)"></progress>
@@ -906,12 +899,12 @@ applyTheme();
     </section>
     <section class="tab grid2" id="tab-dhcp">
       <div class="card match-control-width"><h2 data-i18n="nav_dhcp-server">DHCP Server</h2>
-        <fieldset id="dhcpd-controls" disabled style="border:0;padding:0;min-width:0">
+        <fieldset id="dhcpd-controls" class="stack" disabled>
           <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
             <span class="switch"><input type="checkbox" id="dhcpd-on"><i></i></span></label>
           <label class="row"><span class="lb" data-i18n="dhcpd_vlan">VLAN</span>
             <select class="in" id="dhcpd-vlan"></select></label>
-          <label class="row" id="dhcpd-address-row" style="display:none"><span class="lb" data-i18n="dhcpd_address">Server IP</span>
+          <label class="row" id="dhcpd-address-row" hidden><span class="lb" data-i18n="dhcpd_address">Server IP</span>
             <input class="in" id="dhcpd-address" size="15" placeholder="0.0.0.0"></label>
           <label class="row"><span class="lb" data-i18n="dhcpd_first">Start address</span>
             <input class="in" id="dhcpd-first" size="15"></label>
@@ -933,13 +926,13 @@ applyTheme();
         <p class="small mut" id="dhcpd-client-note" data-i18n="dhcpd_client_note" hidden>Switch management addressing to Static to enable the DHCP server.</p>
         <p class="small mut" data-i18n="dhcpd_note">Use any range from .1 through .254 in the /24. The server and gateway addresses are reserved. Blank gateway and DNS 1 inherit the system settings.</p>
       </div>
-      <div class="card"><h2 data-i18n="nav_dhcp-snooping">DHCP Snooping</h2>
-        <fieldset id="dhcp-snoop" disabled style="border:0;padding:0;min-width:0">
-          <label class="row"><span data-i18n="c_enabled">Enabled</span>
+      <div class="card match-control-width"><h2 data-i18n="nav_dhcp-snooping">DHCP Snooping</h2>
+        <fieldset id="dhcp-snoop" class="stack" disabled>
+          <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
             <span class="switch"><input type="checkbox" id="dhcp-snoop-on"><i></i></span></label>
-          <div class="row" id="dhcp-snoop-trust" role="group" aria-labelledby="dhcp-snoop-trust-label" style="display:flex;gap:8px;flex-wrap:wrap">
-            <span class="small mut" id="dhcp-snoop-trust-label" data-i18n="sy_dhcp_trust">Trusted ports</span>
-            <span id="dhcp-snoop-trust-ports" style="display:flex;gap:8px;flex-wrap:wrap"></span>
+          <div class="row" role="group" aria-labelledby="dhcp-snoop-trust-label">
+            <span class="lb" id="dhcp-snoop-trust-label" data-i18n="sy_dhcp_trust">Trusted ports</span>
+            <span id="dhcp-snoop-trust-ports" class="picks"></span>
           </div>
           <button class="ctl pri" id="dhcp-snoop-apply" data-i18n="c_apply" disabled>Apply</button>
         </fieldset>
@@ -961,7 +954,7 @@ applyTheme();
       </div>
       <div class="grid2" style="margin-bottom:16px">
       <div class="card match-control-width"><h2 data-i18n="ping_settings">Settings</h2>
-        <form id="ping-form">
+        <form id="ping-form" class="stack">
           <label class="row"><span class="lb" data-i18n="ping_type">Address type</span>
             <select class="in" id="ping-type">
               <option value="host" data-i18n="ping_host">Hostname</option>
@@ -972,10 +965,12 @@ applyTheme();
             <input class="in mono" id="ping-target" size="24" maxlength="47" spellcheck="false" required>
           </label>
           <label class="row"><span class="lb" data-i18n="ping_count">Packet count</span>
-            <input class="in sm" id="ping-count" type="number" min="1" max="65535" value="4" required>
-            <span class="small mut">1–65535</span>
+            <span class="actions">
+              <input class="in sm" id="ping-count" type="number" min="1" max="65535" value="4" required>
+              <span class="small mut">1–65535</span>
+            </span>
           </label>
-          <div class="row">
+          <div class="actions">
             <button class="ctl pri" id="ping-start" type="submit">Ping</button>
             <button class="ctl" id="ping-stop" type="button" data-i18n="ping_stop" disabled>Stop</button>
           </div>

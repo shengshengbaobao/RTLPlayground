@@ -1177,7 +1177,6 @@ $("langSel").addEventListener("change", function() {
 i18nApply();
 
 var cardFields = "input.in, select.in";
-var rowLabels = "label.row > .lb";
 
 function inputLength(input) {
     if (input.type === "number") return Math.max(input.min.length, input.max.length, 1);
@@ -1188,8 +1187,8 @@ function fitCardControls(card, selector) {
     if (!card.clientWidth) return;
     var inputWidth = 0, selectWidth = 0;
     var fields = card.querySelectorAll(selector);
-    if (!fields.length) return;
-    var labels = card.querySelectorAll(".options label > span");
+    var labels = card.querySelectorAll(".row > .lb");
+    if (!fields.length && !labels.length) return;
     fields.forEach(function(field) {
         if (field.matches("input")) field.style.setProperty("--input-content", inputLength(field) + "ch");
     });
@@ -1202,9 +1201,6 @@ function fitCardControls(card, selector) {
     var labelWidth = Math.ceil(Math.max(0, ...Array.from(labels, function(label) {
         return label.getBoundingClientRect().width;
     })));
-    var rowLabelWidth = Math.ceil(Math.max(0, ...Array.from(card.querySelectorAll(rowLabels), function(label) {
-        return label.getBoundingClientRect().width;
-    })));
     card.removeAttribute("data-measuring-controls");
     var shorter = Math.min(inputWidth, selectWidth);
     var similar = Math.abs(inputWidth - selectWidth) <= Math.max(36, shorter / 4);
@@ -1212,14 +1208,13 @@ function fitCardControls(card, selector) {
         inputWidth = selectWidth = Math.max(inputWidth, selectWidth);
     card.style.setProperty("--input-width", inputWidth ? inputWidth + "px" : "auto");
     card.style.setProperty("--select-width", selectWidth ? selectWidth + "px" : "auto");
-    card.style.setProperty("--row-label-content", rowLabelWidth + "px");
     if (labels.length)
-        card.style.setProperty("--option-width", Math.max(labelWidth, inputWidth, selectWidth) + "px");
+        card.style.setProperty("--row-label-width", labelWidth + "px");
 }
 
-document.querySelectorAll(".match-control-width, [data-fit-selects]").forEach(function(card) {
+function observeControlWidths(card) {
     var selector = card.hasAttribute("data-fit-selects") ? "select.in" : cardFields;
-    var measured = selector + ", .options label > span, " + rowLabels;
+    var measured = selector + ", .row";
     var frame;
     function resize() {
         if (!frame) frame = requestAnimationFrame(function() {
@@ -1231,16 +1226,17 @@ document.querySelectorAll(".match-control-width, [data-fit-selects]").forEach(fu
     new MutationObserver(function(changes) {
         if (changes.some(function(change) {
             var target = change.target.nodeType === 1 ? change.target : change.target.parentElement;
-            return (target && target.closest(measured)) ||
+            return change.attributeName === "hidden" || (target && target.closest(measured)) ||
                 Array.from(change.addedNodes).concat(Array.from(change.removedNodes)).some(function(node) {
                     return node.nodeType === 1 && (node.matches(measured) || node.querySelector(measured));
                 });
         })) resize();
     }).observe(card, {
         childList: true, subtree: true, characterData: true, attributes: true,
-        attributeFilter: ["label", "min", "max", "maxlength", "size"]
+        attributeFilter: ["hidden", "label", "min", "max", "maxlength", "size"]
     });
-});
+}
+document.querySelectorAll(".match-control-width, [data-fit-selects]").forEach(observeControlWidths);
 
 /* The firmware shares one output buffer across connections and delimits
  * responses by closing, so the next request must wait for the previous
@@ -2680,11 +2676,8 @@ function decodeCounters(s) {
 var ctrPoll = null;
 
 function showCounters(port) {
-    var body = h("div");
-    var bar = h("div", {
-        class: "actions",
-        style: "margin-bottom:10px"
-    });
+    var body = h("div", {class: "stack"});
+    var bar = h("div", {class: "actions"});
     var nz = h("input", {
         type: "checkbox",
         checked: ""
@@ -2795,7 +2788,7 @@ function vlanFill() {
     return getJSON("/vlanlist.json").then(function(d) {
         var vl = d.vlan || [];
         $("vmgmtcur").dataset.id = d.mgmt;
-        $("vempty").style.display = vl.length ? "none" : "";
+        $("vempty").hidden = !!vl.length;
         tb.innerHTML = "";
         var p = Promise.resolve();
         vl.forEach(function(v) {
@@ -3053,40 +3046,14 @@ function vlanApply() {
 }
 $("vapply").addEventListener("click", vlanApply);
 $("vlan_add").addEventListener("click", function() {
-    var body = h("div");
-    body.appendChild(h("p", null, [
-        h("label", {
-            class: "row"
-        }, [
-            h("span", {
-                class: "lb",
-                "data-i18n": "v_vid"
-            }, [document.createTextNode(t("v_vid"))]),
-            h("input", {
-                id: "nvlid",
-                class: "in sm",
-                type: "number",
-                min: "1",
-                max: "4094"
-            })
-        ])
+    var body = h("div", {class: "stack"});
+    body.appendChild(h("label", {class: "row"}, [
+        h("span", {class: "lb", text: t("v_vid")}),
+        h("input", {id: "nvlid", class: "in sm", type: "number", min: "1", max: "4094"})
     ]));
-    body.appendChild(h("p", null, [
-        h("label", {
-            class: "row"
-        }, [
-            h("span", {
-                class: "lb",
-                "data-i18n": "c_name"
-            }, [document.createTextNode(t("c_name"))]),
-            h("input", {
-                id: "nvlname",
-                class: "in",
-                size: "12",
-                maxlength: "15",
-                "data-i18n-p": "v_optional"
-            })
-        ])
+    body.appendChild(h("label", {class: "row"}, [
+        h("span", {class: "lb", text: t("c_name")}),
+        h("input", {id: "nvlname", class: "in", size: "12", maxlength: "15", placeholder: t("v_optional")})
     ]));
     modal(t("v_add_title"), body, [h("button", {
         class: "ctl pri",
@@ -3724,38 +3691,39 @@ function buildLag() {
     var w = $("lagwrap");
     if (w.children.length) return;
     for (var g = 1; g <= 4; g++)(function(g) {
-        var card = h("fieldset", { class: "card" });
+        var card = h("fieldset", {class: "card match-control-width"});
         card.appendChild(h("h2", { text: t("lag_group", {n: g}) }));
-        var mr = h("div", { class: "actions small", style: "margin-bottom:10px" });
-        mr.appendChild(h("span", { class: "mut", text: t("lag_mode") }));
         var ms = h("select", { class: "in", id: "lgm" + g });
         ms.appendChild(h("option", { value: "static", text: t("lag_static") }));
         ms.appendChild(h("option", { value: "lacp", text: "LACP" }));
         ms.addEventListener("change", function() {
             $("lgs" + g).textContent = ms.value === "lacp" ? t("lacp_hint") : ""
         });
-        mr.appendChild(ms);
-        mr.appendChild(h("span", { class: "mono", id: "lgs" + g }));
-        card.appendChild(mr);
-        var pr = h("div", { class: "actions small", style: "margin-bottom:10px" });
-        pr.appendChild(h("span", { class: "mut", text: t("c_port") + ":" }));
+        card.appendChild(h("label", {class: "row"}, [
+            h("span", {class: "lb", text: t("lag_mode")}), ms
+        ]));
+        card.appendChild(h("p", {class: "mono", id: "lgs" + g}));
+        var pr = h("span", {class: "picks small"});
         for (var p = 1; p <= S.n; p++) {
             pr.appendChild(h("label", null, [
                 h("input", {type: "checkbox",id: "lg" + g + "p" + p}), 
-                document.createTextNode(" " + p + " "),
+                document.createTextNode(String(p)),
             ]))
         };
-        card.appendChild(pr);
-        
-        var hr = h("div", { class: "actions small", style: "margin-bottom:10px" });
-        hr.appendChild(h("span", { class: "mut", text: t("lag_hash") }));
+        card.appendChild(h("div", {class: "row", role: "group", "aria-labelledby": "lg-ports-" + g}, [
+            h("span", {class: "lb", id: "lg-ports-" + g, text: t("c_port")}), pr
+        ]));
+
+        var hr = h("span", {class: "picks small"});
         HASHF.forEach(function(f) {
             hr.appendChild(h("label", null, [h("input", {
                 type: "checkbox",
                 id: "lg" + g + "h" + f
-            }), document.createTextNode(" " + f + " ")]));
+            }), document.createTextNode(f)]));
         });
-        card.appendChild(hr);
+        card.appendChild(h("div", {class: "row", role: "group", "aria-labelledby": "lg-hash-" + g}, [
+            h("span", {class: "lb", id: "lg-hash-" + g, text: t("lag_hash")}), hr
+        ]));
         card.appendChild(h("button", { class: "ctl pri", text: t("c_apply"),
             onclick: function() {
                 lagApply(g)
@@ -3763,6 +3731,7 @@ function buildLag() {
         }));
         card.addEventListener("change", function() { card.dataset.dirty = "1" });
         w.appendChild(card);
+        observeControlWidths(card);
     })(g);
 }
 
@@ -4170,7 +4139,7 @@ function dhcpHex(bytes) {
 function dhcpServerFields() {
     var running = S.info.dhcp_server;
     var vlan = +$("dhcpd-vlan").value;
-    $("dhcpd-address-row").style.display = vlan && vlan !== +dhcpManagementVlan ? "" : "none";
+    $("dhcpd-address-row").hidden = !vlan || vlan === +dhcpManagementVlan;
     ["vlan", "address", "first", "last"].forEach(function(name) {
         $("dhcpd-" + name).disabled = running;
     });
