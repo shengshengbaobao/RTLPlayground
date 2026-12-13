@@ -196,6 +196,7 @@ var LANG = {
         stp_fwd: "Forward delay (s)",
         stp_txhold: "BPDU transmit limit",
         stp_bridge_apply: "Apply bridge settings",
+        stp_times_err: "Max age must be between 2 × (Hello interval + 1) and 2 × (forward delay − 1).",
         stp_off_msg: "Spanning tree disabled.",
         stp_bridge: "Bridge",
         stp_root: "Root",
@@ -402,7 +403,6 @@ var LANG = {
         sy_port: "Port",
         sy_sesstmo: "Session timeout (s)",
         sy_sesstmo_err: "Session timeout must be 1-65535 s",
-        sy_services_note: "The Syslog toggle initially shows its saved setting.",
         sy_telnet_note: "Telnet sends the administrator password without encryption on TCP port 23.",
         sy_password: "Password",
         sy_newpw: "New password",
@@ -716,6 +716,7 @@ var LANG = {
         stp_fwd: "转发延迟（秒）",
         stp_txhold: "BPDU 发送上限",
         stp_bridge_apply: "应用网桥设置",
+        stp_times_err: "最大老化时间须介于 2 ×（Hello 间隔 + 1）和 2 ×（转发延迟 − 1）之间。",
         stp_off_msg: "生成树已禁用。",
         stp_bridge: "网桥",
         stp_root: "根桥",
@@ -922,7 +923,6 @@ var LANG = {
         sy_port: "端口",
         sy_sesstmo: "会话超时（秒）",
         sy_sesstmo_err: "会话超时必须为 1-65535 秒",
-        sy_services_note: "打开此页时，Syslog 开关显示已保存的状态。",
         sy_telnet_note: "Telnet 通过 TCP 23 明文传输管理员密码。",
         sy_password: "密码",
         sy_newpw: "新密码",
@@ -2298,7 +2298,8 @@ var STP_PF = {
     TRIP: 128
 };
 var stpSig = "",
-    stpCur = null;
+    stpCur = null,
+    stpBridgeWriting = false;
 
 function stpSel(id, opts) {
     var s = h("select", {
@@ -2469,8 +2470,10 @@ function stpLoad() {
             stpBuild(s.ports);
         }
         stpCur = s;
-        var en = $("stpen");
-        if (document.activeElement !== en) en.checked = s.on;
+        if (!stpBridgeWriting) {
+            $("stpen").checked = s.on;
+            stpBridgeLock(false);
+        }
         var msg;
         if (!s.on) msg = t("stp_off_msg");
         else {
@@ -2488,7 +2491,7 @@ function stpLoad() {
         }
         $("stpids").textContent = msg;
         var bc = $("stpbridge");
-        if (!bc.dataset.dirty) {
+        if (!stpBridgeWriting && !bc.dataset.dirty) {
             $("stpver").value = s.type;
             $("stppcs").value = s.pcs;
             $("stpbh").value = s.bh;
@@ -2561,27 +2564,50 @@ function stpApplyPort(p) {
 $("stpbridge").addEventListener("change", function() {
     this.dataset.dirty = "1"
 });
+function stpBridgeLock(locked) {
+    $("stpen").disabled = $("stpbridge").disabled = $("stpbapply").disabled = locked;
+}
+async function stpWriteBridge(commands, reloadFields) {
+    if ($("stpbapply").disabled) return;
+    stpBridgeWriting = true;
+    stpBridgeLock(true);
+    await postCmds(commands).catch(function(error) { toast(error.message, "err"); });
+    await stpRequest;
+    if (reloadFields) delete $("stpbridge").dataset.dirty;
+    stpBridgeWriting = false;
+    await stpLoad();
+}
 $("stpbapply").addEventListener("click", function() {
-    var s = stpCur || {},
+    var s = stpCur,
         cmds = [];
+    if (!s || this.disabled) return;
+    var invalid = Array.from($("stpbridge").querySelectorAll("input")).some(function(input) {
+        return !input.reportValidity();
+    });
+    if (invalid) return;
+    var hello = $("stphello").valueAsNumber,
+        maxage = $("stpmaxage").valueAsNumber,
+        fwd = $("stpfwd").valueAsNumber,
+        txhold = $("stptxhold").valueAsNumber;
+    if (maxage < 2 * (hello + 1) || maxage > 2 * (fwd - 1)) {
+        toast(t("stp_times_err"), "err");
+        return;
+    }
     var ver = $("stpver").value,
         prio = $("stpprio").value;
     if (ver !== s.type) cmds.push("stp version " + ver);
     if (prio !== String(s.prio)) cmds.push("stp prio " + prio);
     if ($("stppcs").value !== s.pcs) cmds.push("stp pathcost " + $("stppcs").value);
     if ($("stpbh").value !== s.bh) cmds.push("stp bpdu " + $("stpbh").value);
-    [
-        ["stphello", "hello"],
-        ["stpmaxage", "maxage"],
-        ["stpfwd", "fwd"],
-        ["stptxhold", "txhold"]
-    ].forEach(function(f) {
-        var v = $(f[0]).value;
-        if (String(v) !== String(s[f[1]])) cmds.push("stp " + f[1] + " " + v);
-    });
-    delete $("stpbridge").dataset.dirty;
-    if (!cmds.length) return;
-    postCmds(cmds).then(stpLoad).catch(function() {});
+    // Firmware validates each timer write against the values already applied.
+    if (hello < s.hello) cmds.push("stp hello " + hello);
+    if (fwd > s.fwd) cmds.push("stp fwd " + fwd);
+    if (maxage !== s.maxage) cmds.push("stp maxage " + maxage);
+    if (hello > s.hello) cmds.push("stp hello " + hello);
+    if (fwd < s.fwd) cmds.push("stp fwd " + fwd);
+    if (txhold !== s.txhold) cmds.push("stp txhold " + txhold);
+    if (cmds.length) stpWriteBridge(cmds, true);
+    else delete $("stpbridge").dataset.dirty;
 });
 $("stpen").addEventListener("change", function() {
     var el = this,
@@ -2589,7 +2615,7 @@ $("stpen").addEventListener("change", function() {
     el.checked = !want;
     confirmModal(t(want ? "stp_en_q" : "stp_dis_q"), t(want ? "stp_en_d" : "stp_dis_d"),
         function() {
-            postCmd("stp " + (want ? "on" : "off")).then(stpLoad).catch(function() {})
+            stpWriteBridge(["stp " + (want ? "on" : "off")], false);
         });
 });
 (function() {
@@ -4117,9 +4143,6 @@ function sysLoad() {
         renderSnmp();
         $("sy-mode").value = S.info.ip_source === "dhcp" ? "dhcp" : "static";
         syModeUi();
-        var sl = (S.info.syslog_server || "").split(":");
-        if (sl[0] && sl[0] !== "0.0.0.0") $("sy-sysip").value = sl[0];
-        if (sl[1]) $("sy-sysport").value = sl[1];
         if (S.info.session_timeout) $("sy-sesstmo").value = S.info.session_timeout;
         $("sy-telnet-row").hidden = typeof S.info.telnet !== "boolean";
         $("sy-telnet").checked = S.info.telnet === true;
@@ -4320,13 +4343,6 @@ function cfgParseKnown(txt) {
     var mac = /^mac\s+([0-9a-f:]+)$/im.exec(txt);
     $("sy-mac").defaultValue = mac ? mac[1] : "";
     $("sy-mac").value = $("sy-mac").defaultValue;
-    var syslog = false;
-    txt.split(/\r?\n/).forEach(function(l) {
-        l = l.trim();
-        if (/^syslog on$/.test(l)) syslog = true;
-        if (/^syslog off$/.test(l)) syslog = false;
-    });
-    $("sy-syslog").checked = syslog;
 }
 function syModeUi() {
     var dhcp = $("sy-mode").value === "dhcp";
@@ -4510,27 +4526,57 @@ tabHooks.multicast = {
     }
 };
 
-$("sy-syslog").addEventListener("change", function() {
-    var cmds = [],
-        el = this;
-    if (el.checked) {
-        var sip = $("sy-sysip").value.trim(),
-            sp = $("sy-sysport").value.trim();
-        if (sip && !okIp(sip)) {
-            toast(t("sy_sysip_err"), "err");
-            el.checked = false;
-            return;
-        }
-        if (sp && !(+sp >= 1 && +sp <= 65535)) {
-            toast(t("sy_sysport_err"), "err");
-            el.checked = false;
-            return;
-        }
-        if (sip) cmds.push("syslog ip " + sip);
-        if (sp) cmds.push("syslog port " + sp);
-        cmds.push("syslog on");
-    } else cmds.push("syslog off");
-    postCmds(cmds).catch(function() {});
+var syslogState;
+
+async function syslogLoad(commands) {
+    var fields = $("sy-syslog-fields"), apply = $("sy-syslog-apply"), refresh = $("sy-syslog-refresh");
+    if (refresh.disabled) return;
+    fields.disabled = apply.disabled = refresh.disabled = true;
+    syslogState = null;
+    try {
+        if (commands) await postCmds(commands).catch(function(error) { toast(error.message, "err"); });
+        var status = (await postCmd("syslog", true)).body.trim();
+        var running = /^Current syslog status: (disabled|enabled, sending to [\d.]+:\d+)$/.exec(status);
+        await pollInfo();
+        var server = /^([\d.]+):(\d+)$/.exec(S.info.syslog_server || "");
+        if (!running || !server) throw new Error(t("feature_load_error"));
+        var enabled = running[1] !== "disabled";
+        syslogState = {enabled: enabled, ip: server[1], port: Number(server[2])};
+        $("sy-syslog").checked = enabled;
+        $("sy-sysip").value = server[1] === "0.0.0.0" ? "" : server[1];
+        $("sy-sysport").value = server[2];
+        if (commands && commands.includes("syslog on") && !enabled)
+            toast(t("t_failed", {c: "syslog on"}), "err");
+    } catch (error) {
+        toast(error.message, "err");
+    } finally {
+        fields.disabled = apply.disabled = !syslogState;
+        refresh.disabled = false;
+    }
+}
+
+$("sy-syslog-refresh").addEventListener("click", function() { syslogLoad(); });
+$("sy-syslog-apply").addEventListener("click", function() {
+    var current = syslogState;
+    if (!current) return;
+    var enabled = $("sy-syslog").checked,
+        ip = $("sy-sysip").value.trim() || "0.0.0.0",
+        port = $("sy-sysport").valueAsNumber;
+    if (!okIp(ip) || (enabled && ip === "0.0.0.0")) {
+        toast(t("sy_sysip_err"), "err");
+        return;
+    }
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        toast(t("sy_sysport_err"), "err");
+        return;
+    }
+    var configure = ip !== current.ip || port !== current.port;
+    var commands = [];
+    if (current.enabled && (!enabled || configure)) commands.push("syslog off");
+    if (ip !== current.ip) commands.push("syslog ip " + ip);
+    if (port !== current.port) commands.push("syslog port " + port);
+    if (enabled && (!current.enabled || configure)) commands.push("syslog on");
+    if (commands.length) syslogLoad(commands);
 });
 $("sy-telnet").addEventListener("change", async function() {
     this.disabled = true;
@@ -4782,7 +4828,7 @@ function tzText(m) {
 
 var ntpApplied = [];
 
-function ntpLoad() {
+function ntpLoad(reload) {
     return api("/cmd", {
         method: "POST",
         body: "ntp"
@@ -4791,6 +4837,7 @@ function ntpLoad() {
         if (!m) return;
         ntpApplied = ["ntp server " + m[2], "ntp interval " + m[4],
             "ntp timezone " + m[5], "ntp dst " + m[6], "ntp " + m[1]];
+        if (reload) delete $("sy-ntpcard").dataset.dirty;
         if ($("sy-ntpcard").dataset.dirty) return;
         $("sy-ntp").checked = m[1] === "on";
         $("sy-ntpsrv").value = m[2];
@@ -4827,9 +4874,11 @@ $("sy-ntpapply").addEventListener("click", function() {
         toast(t("sy_ntpint_err"), "err");
         return;
     }
-    var commands = ["ntp server " + srv, "ntp interval " + iv, "ntp timezone " + $("sy-tz").value, "ntp dst " + $("sy-dst").value,
-        "ntp " + ($("sy-ntp").checked ? "on" : "off")
-    ].filter(function(command) { return !ntpApplied.includes(command); });
+    var enabled = $("sy-ntp").checked;
+    var commands = ["ntp server " + srv, "ntp interval " + iv, "ntp timezone " + $("sy-tz").value, "ntp dst " + $("sy-dst").value]
+        .filter(function(command) { return !ntpApplied.includes(command); });
+    if (!enabled && ntpApplied.includes("ntp on")) commands.unshift("ntp off");
+    if (enabled && !ntpApplied.includes("ntp on")) commands.push("ntp on");
     delete $("sy-ntpcard").dataset.dirty;
     if (!commands.length) return;
     apply.disabled = true;
@@ -4839,7 +4888,7 @@ $("sy-ntpapply").addEventListener("click", function() {
         apply.disabled = false;
     });
 });
-$("sy-ntprefresh").addEventListener("click", ntpLoad);
+$("sy-ntprefresh").addEventListener("click", function() { ntpLoad(true); });
 $("sy-browser-sync").addEventListener("click", function() {
     var button = this;
     button.disabled = true;
@@ -4940,6 +4989,7 @@ async function updateLeds(command) {
 tabHooks.system = {
     enter: function() {
         sysLoad();
+        syslogLoad();
         ntpLoad();
         loadRebootSchedule();
         updateLeds();

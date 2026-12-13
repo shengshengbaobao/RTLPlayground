@@ -143,7 +143,7 @@ section.tab.act.grid2{display:grid}
 .picks label,.acl-picks label{display:inline-flex;align-items:center;gap:4px}
 .options{align-items:end}
 .options>label{display:grid;justify-items:start;gap:4px;min-width:0;max-width:100%}
-#stpbridge{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#stpbridge{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:0;padding:0;min-width:0}
 @container (min-width:45rem){
   #stpbridge{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
@@ -482,19 +482,19 @@ applyTheme();
     <section class="tab" id="tab-stp">
       <div class="card match-control-width" data-align-controls><h2><span data-i18n="stp_title">Spanning tree</span> <span class="hint" data-i18n="stp_h">RSTP, 802.1w</span></h2>
         <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
-          <span class="switch"><input type="checkbox" id="stpen"><i></i></span></label>
+          <span class="switch"><input type="checkbox" id="stpen" disabled><i></i></span></label>
         <p class="small mono" id="stpids">-</p>
-        <div id="stpbridge" class="options">
+        <fieldset id="stpbridge" class="options" disabled>
           <label><span class="small mut" data-i18n="stp_version">Version</span><select class="in" id="stpver"><option value="rstp">RSTP</option><option value="stp" data-i18n="stp_v_stp">STP compatible</option></select></label>
           <label><span class="small mut" data-i18n="stp_pcs">Path cost</span><select class="in" id="stppcs"><option value="long" data-i18n="stp_pcs_long">Long (32 bit)</option><option value="short" data-i18n="stp_pcs_short">Short (16 bit)</option></select></label>
           <label><span class="small mut" data-i18n="stp_bh">BPDUs while disabled</span><select class="in" id="stpbh"><option value="flood" data-i18n="stp_bh_flood">Flood</option><option value="filter" data-i18n="stp_bh_filter">Filter</option></select></label>
           <label><span class="small mut" data-i18n="stp_prio">Bridge priority</span><select class="in" id="stpprio"></select></label>
-          <label><span class="small mut" data-i18n="stp_hello">Hello [s]</span><input class="in" id="stphello" type="number" min="1" max="10"></label>
-          <label><span class="small mut" data-i18n="stp_maxage">Max age [s]</span><input class="in" id="stpmaxage" type="number" min="6" max="40"></label>
-          <label><span class="small mut" data-i18n="stp_fwd">Forward delay [s]</span><input class="in" id="stpfwd" type="number" min="4" max="30"></label>
-          <label><span class="small mut" data-i18n="stp_txhold">TX hold</span><input class="in" id="stptxhold" type="number" min="1" max="10"></label>
-        </div>
-        <button class="ctl pri" id="stpbapply" data-i18n="stp_bridge_apply">Apply bridge settings</button>
+          <label><span class="small mut" data-i18n="stp_hello">Hello [s]</span><input class="in" id="stphello" type="number" min="1" max="10" required></label>
+          <label><span class="small mut" data-i18n="stp_maxage">Max age [s]</span><input class="in" id="stpmaxage" type="number" min="6" max="40" required></label>
+          <label><span class="small mut" data-i18n="stp_fwd">Forward delay [s]</span><input class="in" id="stpfwd" type="number" min="4" max="30" required></label>
+          <label><span class="small mut" data-i18n="stp_txhold">TX hold</span><input class="in" id="stptxhold" type="number" min="1" max="10" required></label>
+        </fieldset>
+        <button class="ctl pri" id="stpbapply" data-i18n="stp_bridge_apply" disabled>Apply bridge settings</button>
         <p class="small mut" data-i18n="stp_prio_note">Lower priority wins the root election (default 8 = 32768). Settings apply immediately; use Save to flash to keep them.</p>
       </div>
       <div class="card"><h2 data-i18n="stp_portcfg">Port configuration</h2>
@@ -765,15 +765,20 @@ applyTheme();
           <button class="ctl pri" id="sy-apply" data-i18n="c_apply">Apply</button>
         </div>
         <div class="card match-control-width" id="sy-services-card"><h2 data-i18n="sy_services">Services</h2>
-          <label class="row"><span class="lb" data-i18n="i_syslog">Syslog</span>
-            <span class="switch"><input type="checkbox" id="sy-syslog"><i></i></span></label>
-          <label class="row"><span class="lb" data-i18n="sy_server">Server</span>
-            <input class="in" id="sy-sysip" size="15" data-i18n-p="sy_sysip"></label>
-          <label class="row"><span class="lb" data-i18n="sy_port">Port</span>
-            <input class="in" id="sy-sysport" type="number" min="1" max="65535"></label>
+          <fieldset class="stack" id="sy-syslog-fields" aria-labelledby="sy-syslog-label" disabled>
+            <label class="row"><span class="lb" id="sy-syslog-label" data-i18n="i_syslog">Syslog</span>
+              <span class="switch"><input type="checkbox" id="sy-syslog"><i></i></span></label>
+            <label class="row"><span class="lb" data-i18n="sy_server">Server</span>
+              <input class="in" id="sy-sysip" size="15" data-i18n-p="sy_sysip"></label>
+            <label class="row"><span class="lb" data-i18n="sy_port">Port</span>
+              <input class="in" id="sy-sysport" type="number" min="1" max="65535"></label>
+          </fieldset>
+          <div class="actions">
+            <button class="ctl pri" id="sy-syslog-apply" data-i18n="c_apply" disabled>Apply</button>
+            <button class="ctl" id="sy-syslog-refresh" data-i18n="c_refresh">Refresh</button>
+          </div>
           <label class="row"><span class="lb" data-i18n="sy_sesstmo">Session timeout (s)</span>
             <input class="in" id="sy-sesstmo" type="number" min="1" max="65535"></label>
-          <p class="small mut" data-i18n="sy_services_note">Service state reflects the startup config; runtime state is not readable.</p>
           <div class="stack" id="sy-telnet-row" hidden>
             <label class="row"><span class="lb">Telnet</span><span class="switch"><input type="checkbox" id="sy-telnet"><i></i></span></label>
             <p class="small mut" data-i18n="sy_telnet_note">Telnet sends the administrator password without encryption on TCP port 23.</p>
