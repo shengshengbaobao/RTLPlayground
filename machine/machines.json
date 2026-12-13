@@ -304,6 +304,11 @@
     "pcb": "2088501190"
   },
   {
+    "machine": "MERCURY_SE109_PRO_V1_0",
+    "friendly_name": "Mercury SE109 Pro V1.0",
+    "pcb": "2088500906"
+  },
+  {
     "machine": "MIMC_D4S2TX",
     "friendly_name": "MIMC D4S2TX(P)",
     "pcb": "PCB_K0402W_V3_0"
