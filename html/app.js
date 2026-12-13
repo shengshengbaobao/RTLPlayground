@@ -1750,6 +1750,66 @@ function portTip(i) {
     })
 });
 
+var refreshPortDino;
+
+function animatePortDino(strip) {
+    var dino = $("port-dino");
+    if (!dino.animate) return;
+    var reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    var walk, duration, frame;
+
+    function redraw() {
+        frame = 0;
+        var elapsed = walk ? walk.currentTime % duration : 0;
+        if (walk) walk.cancel();
+        walk = null;
+        var width = strip.clientWidth;
+        dino.hidden = reducedMotion.matches || !width;
+        if (dino.hidden) return;
+
+        var view = strip.getBoundingClientRect();
+        var start = -dino.offsetWidth, height = dino.offsetHeight;
+        var distance = width - start, stops = [], behind = false;
+        function stop(x, y, depth) {
+            stops.push({offset: (x - start) / distance,
+                transform: "translate(" + x + "px," + y + "px)", zIndex: depth});
+        }
+
+        for (var port of strip.children) {
+            // For SFP ports the firmware's enabled flag tracks module presence.
+            var empty = port.matches(".sfp.dis");
+            var front = empty || !behind;
+            if (!empty) behind = !behind;
+            var jack = port.querySelector(".jack").getBoundingClientRect();
+            // Change depth only after the sprite has cleared the jack.
+            var from = Math.max(start, jack.left - view.left + start - 2);
+            var to = Math.min(width, jack.right - view.left + 2);
+            if (to <= from) continue;
+            var y = jack.bottom - view.top - height + (front ? 2 : -2);
+            var depth = front ? 3 : 1;
+            if (!stops.length && from > start) stop(start, y, depth);
+            stop(from, y, depth);
+            stop(to, y, depth);
+        }
+        if (!stops.length) {
+            dino.hidden = true;
+            return;
+        }
+        if (stops[stops.length - 1].offset < 1) stop(width, y, depth);
+        duration = distance * 1000 / 64;
+        walk = dino.animate(stops, {duration: duration, iterations: Infinity});
+        walk.currentTime = elapsed % duration;
+    }
+
+    function schedule() {
+        if (!frame) frame = requestAnimationFrame(redraw);
+    }
+    new ResizeObserver(schedule).observe(strip);
+    strip.addEventListener("scroll", schedule, {passive: true});
+    reducedMotion.addEventListener("change", schedule);
+    return schedule;
+}
+
 function buildStrip() {
     var st = $("strip");
     st.innerHTML = "";
@@ -1783,16 +1843,21 @@ function buildStrip() {
 }
 
 function updateStrip() {
+    var sfpChanged = false;
     S.ports.forEach(function(p, i) {
         var el = $("pp" + i),
             lb = $("ppl" + i);
         if (!el) return;
-        el.classList.toggle("dis", !p.enabled);
+        var disabled = !p.enabled;
+        if (p.isSFP && el.classList.contains("dis") !== disabled) sfpChanged = true;
+        el.classList.toggle("dis", disabled);
         var up = linkUp(p);
         el.classList.toggle("up", !!up);
         if (up) el.style.setProperty("--pc", "var(" + "--s" + p.link.replace(/\-[HF]D$/,"").replace("2.5G","2G5").toLowerCase() + ")");
         lb.textContent = linkText(p, false);
     });
+    if (!refreshPortDino && S.n) refreshPortDino = animatePortDino($("strip"));
+    else if (sfpChanged && refreshPortDino) refreshPortDino();
     if (S.tip != null) portTip(S.tip);
     if (S.detail != null) {
         var b = $("mbody");

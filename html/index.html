@@ -267,7 +267,27 @@ table[data-fit-selects][data-measuring-controls] select.in{width:max-content;min
   background:var(--panel2);box-shadow:inset 0 0 0 1px var(--ctl-bd);
 }
 :root[data-theme="dark"] .switch input:disabled+i::before{background:var(--fg2)}
-#strip{display:flex;gap:6px;flex:1;min-width:0;overflow-x:auto}
+#port-strip{position:relative;isolation:isolate;flex:1;min-width:0}
+#strip{display:flex;gap:6px;overflow-x:auto}
+#dino-track{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#port-dino{position:absolute;top:0;left:0;width:28px;height:22px;color:#7053b5}
+:root[data-theme="dark"] #port-dino{color:#bda7f5}
+#port-dino::before{
+  content:"";position:absolute;inset:0 0 4px;
+  background:linear-gradient(var(--panel),var(--panel)) 20px 4px/2px 2px no-repeat,currentColor;
+  clip-path:polygon(
+    16px 0,24px 0,24px 2px,28px 2px,28px 8px,22px 8px,22px 10px,26px 10px,26px 12px,
+    20px 12px,20px 14px,18px 14px,18px 18px,10px 18px,10px 16px,6px 16px,6px 14px,
+    4px 14px,4px 12px,2px 12px,2px 10px,0 10px,0 6px,2px 6px,2px 8px,4px 8px,
+    4px 10px,8px 10px,8px 8px,12px 8px,12px 6px,14px 6px,14px 2px,16px 2px
+  );
+}
+#port-dino::after{
+  content:"";position:absolute;top:16px;left:10px;width:2px;height:2px;background:currentColor;
+  box-shadow:0 2px,0 4px,2px 4px,6px 0,6px 2px,8px 2px;
+  animation:dino-steps .32s steps(1) infinite;
+}
+@keyframes dino-steps{50%,100%{box-shadow:0 2px,2px 2px,6px 0,6px 2px,6px 4px,8px 4px}}
 .port:first-child{margin-left:auto}
 .port:last-child{margin-right:auto}
 .port{
@@ -277,9 +297,10 @@ table[data-fit-selects][data-measuring-controls] select.in{width:max-content;min
 .port.sfp{flex-basis:76px}
 .port .pn{font-weight:650;font-size:12px}
 .port .ps{font-size:10px;color:var(--fg2);display:block;line-height:1.2;overflow-wrap:anywhere}
+.port :is(.pn,.ps){position:relative;z-index:4}
 .port .jack{
   display:block;width:21px;height:12px;margin:4px auto 2px;border-radius:2px;
-  border:2px solid var(--fg2);border-top-width:8px;opacity:.55;position:relative;
+  border:2px solid var(--fg2);border-top-width:8px;opacity:.55;position:relative;z-index:2;
 }
 .port .jack:before{content:"";
   position:absolute;bottom:100%;left:50%;transform:translateX(-50%);
@@ -293,8 +314,8 @@ table[data-fit-selects][data-measuring-controls] select.in{width:max-content;min
 .port.up .jack:before{background-color:var(--pc)}
 .port.up.sfp .jack:before{background-color:color-mix(in srgb,var(--pc) 10%,var(--panel2))}
 .port.up .ps{color:var(--pc);font-weight:600}
-.port.dis{opacity:.45;border-style:dashed}
-:root[data-theme="dark"] .port.dis{opacity:1;color:var(--fg2);border-color:var(--ctl-bd)}
+.port.dis{opacity:.45;border-style:dashed;z-index:2}
+:root[data-theme="dark"] .port.dis{opacity:1;color:var(--fg2);border-color:var(--ctl-bd);z-index:auto}
 .badge{display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;border-radius:10px;padding:1px 8px;background:var(--panel2);color:var(--fg2)}
 table.t .badge{max-width:100%;white-space:normal}
 .badge.ok{color:var(--ok)}.badge.bad{color:var(--bad)}
@@ -371,7 +392,7 @@ button.danger{background:var(--bad);color:var(--badfg);border-color:transparent}
 }
 @media (max-width:720px){
   #ttitle{flex:1;min-width:0}
-  #strip{order:3;flex-basis:100%}
+  #port-strip{order:3;flex-basis:100%}
 }
 .sfp-table{--table-min-width:calc(10rem * (1 + var(--sfp-slots,1)))}
 .scrollx:has(>.sfp-table){container-type:inline-size}
@@ -434,7 +455,10 @@ applyTheme();
   <header id="top">
 
     <span id="ttitle"></span>
-    <div id="strip"></div>
+    <div id="port-strip">
+      <div id="strip"></div>
+      <div id="dino-track" aria-hidden="true"><span id="port-dino" hidden></span></div>
+    </div>
     <button type="button" id="dirty" aria-haspopup="dialog" data-i18n="hdr_dirty" data-i18n-t="hdr_dirty_t">Unsaved changes</button>
     <div id="top-actions">
       <button class="ctl" id="saveBtn" data-i18n="hdr_save" data-i18n-t="hdr_save_t">Save to flash</button>
