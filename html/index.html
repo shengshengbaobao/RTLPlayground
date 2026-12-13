@@ -143,9 +143,9 @@ section.tab.act.grid2{display:grid}
 .picks label,.acl-picks label{display:inline-flex;align-items:center;gap:4px}
 .options{align-items:end}
 .options>label{display:grid;justify-items:start;gap:4px;min-width:0;max-width:100%}
-.field-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--card-gap)}
-@container (min-width:42rem){
-  .field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#stpbridge{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+@container (min-width:45rem){
+  #stpbridge{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 .mirror-ports{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .mirror-port{display:grid;gap:6px;min-width:0;border:1px solid var(--bd);border-radius:7px;padding:8px}
@@ -237,6 +237,7 @@ table[data-fit-selects][data-measuring-controls] select.in{width:max-content;min
 }
 @media (max-width:570px){
   .row{--row-columns:minmax(0,1fr)}
+  #stpbridge{grid-template-columns:minmax(0,1fr)}
   .actions>.row,.options>label{flex-basis:100%}
   #l2-learning-controls{flex-basis:100%;margin-inline-start:0;justify-content:flex-start}
 }
@@ -483,15 +484,15 @@ applyTheme();
         <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
           <span class="switch"><input type="checkbox" id="stpen"><i></i></span></label>
         <p class="small mono" id="stpids">-</p>
-        <div id="stpbridge" class="field-grid">
-          <label class="row"><span class="lb" data-i18n="stp_version">Version</span><select class="in" id="stpver"><option value="rstp">RSTP</option><option value="stp" data-i18n="stp_v_stp">STP compatible</option></select></label>
-          <label class="row"><span class="lb" data-i18n="stp_hello">Hello [s]</span><input class="in" id="stphello" type="number" min="1" max="10"></label>
-          <label class="row"><span class="lb" data-i18n="stp_pcs">Path cost</span><select class="in" id="stppcs"><option value="long" data-i18n="stp_pcs_long">Long (32 bit)</option><option value="short" data-i18n="stp_pcs_short">Short (16 bit)</option></select></label>
-          <label class="row"><span class="lb" data-i18n="stp_maxage">Max age [s]</span><input class="in" id="stpmaxage" type="number" min="6" max="40"></label>
-          <label class="row"><span class="lb" data-i18n="stp_bh">BPDUs while disabled</span><select class="in" id="stpbh"><option value="flood" data-i18n="stp_bh_flood">Flood</option><option value="filter" data-i18n="stp_bh_filter">Filter</option></select></label>
-          <label class="row"><span class="lb" data-i18n="stp_fwd">Forward delay [s]</span><input class="in" id="stpfwd" type="number" min="4" max="30"></label>
-          <label class="row"><span class="lb" data-i18n="stp_prio">Bridge priority</span><select class="in" id="stpprio"></select></label>
-          <label class="row"><span class="lb" data-i18n="stp_txhold">TX hold</span><input class="in" id="stptxhold" type="number" min="1" max="10"></label>
+        <div id="stpbridge" class="options">
+          <label><span class="small mut" data-i18n="stp_version">Version</span><select class="in" id="stpver"><option value="rstp">RSTP</option><option value="stp" data-i18n="stp_v_stp">STP compatible</option></select></label>
+          <label><span class="small mut" data-i18n="stp_pcs">Path cost</span><select class="in" id="stppcs"><option value="long" data-i18n="stp_pcs_long">Long (32 bit)</option><option value="short" data-i18n="stp_pcs_short">Short (16 bit)</option></select></label>
+          <label><span class="small mut" data-i18n="stp_bh">BPDUs while disabled</span><select class="in" id="stpbh"><option value="flood" data-i18n="stp_bh_flood">Flood</option><option value="filter" data-i18n="stp_bh_filter">Filter</option></select></label>
+          <label><span class="small mut" data-i18n="stp_prio">Bridge priority</span><select class="in" id="stpprio"></select></label>
+          <label><span class="small mut" data-i18n="stp_hello">Hello [s]</span><input class="in" id="stphello" type="number" min="1" max="10"></label>
+          <label><span class="small mut" data-i18n="stp_maxage">Max age [s]</span><input class="in" id="stpmaxage" type="number" min="6" max="40"></label>
+          <label><span class="small mut" data-i18n="stp_fwd">Forward delay [s]</span><input class="in" id="stpfwd" type="number" min="4" max="30"></label>
+          <label><span class="small mut" data-i18n="stp_txhold">TX hold</span><input class="in" id="stptxhold" type="number" min="1" max="10"></label>
         </div>
         <button class="ctl pri" id="stpbapply" data-i18n="stp_bridge_apply">Apply bridge settings</button>
         <p class="small mut" data-i18n="stp_prio_note">Lower priority wins the root election (default 8 = 32768). Settings apply immediately; use Save to flash to keep them.</p>
