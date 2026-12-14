@@ -57,18 +57,20 @@ multicast lookup mode.
 
 ## Multicast status
 
-The Multicast page lists the VLAN and multicast MAC of each learned IPv4
-group. It shows listener ports and the forwarding mask selected for the
-ASIC entry, using physical port numbers. An empty forwarding list means
-the group is learned and uses VLAN flooding until a router port is active.
+On the Multicast page, the IGMP snooping card lists the VLAN and multicast
+MAC of each learned IPv4 group. It shows listener ports and the forwarding
+mask selected for the ASIC entry, using physical port numbers. An empty
+forwarding list means the group is learned and uses VLAN flooding until a
+router port is active.
 IPv4 groups mapped to the same MAC share the row. `igmp show` displays
 the same memberships with the ASIC port settings. When snooping is off,
 the command returns immediately.
 
-The port activity table samples ASIC broadcast and multicast RX/TX counters
-while the page is visible and active. Rates use the elapsed time between
-samples and are available with IGMP disabled. The first sample and any
-counter that decreased are shown without a rate.
+On the Overview page, a separate card below the Port card shows broadcast
+and multicast RX/TX rates for every physical port, even with snooping
+disabled. While the page is visible and active, it samples ASIC counters
+and calculates packets per second using the elapsed time between samples.
+The first sample and any counter that decreased are shown without a rate.
 
 ## Checking forwarding
 

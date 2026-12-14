@@ -85,6 +85,7 @@ section.tab.act{display:block}
 :where(.card,.stack)>:is(button.ctl,input[type=file],select.in){align-self:flex-start}
 :where(.card,.stack)>:is(p,div,span):empty{display:none}
 .card h2{font-size:14px;font-weight:650;color:var(--fg)}
+.card h3{font-size:14px;font-weight:600}
 .card h2 .hint{font-weight:400;font-size:12px;color:var(--fg2);margin-left:8px}
 fieldset.stack{border:0;padding:0}
 fieldset.stack>legend{margin-bottom:var(--card-gap);padding:0;font-weight:600}
@@ -181,7 +182,13 @@ table.t .actions{display:inline-flex;max-width:100%;justify-content:flex-end;gap
 .rate-field{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
 .row-info{display:inline-grid;place-items:center;width:var(--control-height);height:var(--control-height);color:var(--fg2)}
 button.ctl.icon{min-width:var(--control-height);padding-inline:5px}
-table.t .num{font-variant-numeric:tabular-nums;text-align:right}
+table.t .num,#mc-activity tr>:not(:first-child){font-variant-numeric:tabular-nums;text-align:right}
+#mc-groups,#mc-activity{table-layout:auto}
+:is(#mc-groups,#mc-activity) :is(th,td){overflow-wrap:normal}
+@container (max-width:24rem){
+  :is(#mc-groups,#mc-activity) :is(th,td){padding-inline:3px}
+  :is(#mc-groups,#mc-activity) th{text-wrap:balance}
+}
 #traffic,#sctable{--table-min-width:42rem}
 #l2table{--table-min-width:52rem}
 #l2-controls,#l2-learning-controls{column-gap:24px}
@@ -477,6 +484,14 @@ applyTheme();
           </tr></thead>
           <tbody></tbody></table></div>
       </div>
+      <div class="card">
+        <h2 id="mc-activity-title" data-i18n="mc_rates">Broadcast and multicast rates (packets/s)</h2>
+        <div class="scrollx"><table class="t" id="mc-activity" aria-labelledby="mc-activity-title">
+          <thead><tr><th scope="col" data-i18n="c_port">Port</th><th scope="col" data-i18n="mc_bcast_rx">Broadcast RX</th><th scope="col" data-i18n="mc_bcast_tx">Broadcast TX</th><th scope="col" data-i18n="mc_mcast_rx">Multicast RX</th><th scope="col" data-i18n="mc_mcast_tx">Multicast TX</th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+        <p class="small mut" id="mc-activity-error" role="status" data-i18n="mc_rates_failed" hidden>Could not read broadcast and multicast counters.</p>
+      </div>
     </section>
 
     <section class="tab" id="tab-ports">
@@ -737,21 +752,7 @@ applyTheme();
       </div>
     </section>
 
-    <section class="tab grid2" id="tab-multicast">
-      <div class="card match-control-width"><h2 data-i18n="nav_igmp">IGMP Snooping</h2>
-        <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
-          <span class="switch"><input type="checkbox" id="igmp-enabled" disabled><i></i></span></label>
-        <fieldset id="igmp-router-fields" class="stack" disabled>
-          <legend data-i18n="multicast_router_ports">Static router ports</legend>
-          <label class="row"><span class="lb">VLAN ID</span><select class="in" id="igmp-router-vlan"></select></label>
-          <p class="small mut" data-i18n="igmp_router_note">Only active VLAN members can act as routers. Clear all selections to remove the settings for this VLAN.</p>
-          <div class="picks" id="igmp-router-ports"></div>
-        </fieldset>
-        <div class="actions">
-          <button class="ctl pri" id="igmp-router-apply" data-i18n="c_apply" disabled>Apply</button>
-          <button class="ctl" id="igmp-refresh" data-i18n="c_refresh">Refresh</button>
-        </div>
-      </div>
+    <section class="tab" id="tab-multicast">
       <div class="card"><h2 data-i18n="nav_mld">MLD Snooping</h2>
         <label class="toggle"><span class="lb" data-i18n="c_enabled">Enabled</span>
           <span class="switch"><input type="checkbox" id="mld-enabled" disabled><i></i></span></label>
@@ -766,20 +767,25 @@ applyTheme();
           <button class="ctl" id="mld-refresh" data-i18n="c_refresh">Refresh</button>
         </div>
       </div>
-      <div class="card">
-        <h2 data-i18n="mc_groups">IGMP group memberships</h2>
-        <div class="scrollx"><table class="t" id="mc-groups">
+      <div class="card match-control-width"><h2 data-i18n="nav_igmp">IGMP Snooping</h2>
+        <label class="toggle"><span class="lb" data-i18n="c_enabled">Enabled</span>
+          <span class="switch"><input type="checkbox" id="igmp-enabled" disabled><i></i></span></label>
+        <fieldset id="igmp-router-fields" class="stack" disabled>
+          <legend data-i18n="multicast_router_ports">Static router ports</legend>
+          <label class="row"><span class="lb">VLAN ID</span><select class="in" id="igmp-router-vlan"></select></label>
+          <p class="small mut" data-i18n="igmp_router_note">Only active VLAN members can act as routers. Clear all selections to remove the settings for this VLAN.</p>
+          <div class="picks" id="igmp-router-ports"></div>
+        </fieldset>
+        <div class="actions">
+          <button class="ctl pri" id="igmp-router-apply" data-i18n="c_apply" disabled>Apply</button>
+          <button class="ctl" id="igmp-refresh" data-i18n="c_refresh">Refresh</button>
+        </div>
+        <h3 id="mc-groups-title" data-i18n="mc_groups">IGMP group memberships</h3>
+        <div class="scrollx"><table class="t" id="mc-groups" aria-labelledby="mc-groups-title">
           <thead><tr><th scope="col">VLAN ID</th><th scope="col" data-i18n="mc_mac">Multicast MAC</th><th scope="col" data-i18n="mc_members">Listener ports</th><th scope="col" data-i18n="mc_forward">Forwarding ports</th></tr></thead>
           <tbody></tbody>
         </table></div>
         <p class="small mut" id="mc-group-status" role="status"></p>
-      </div>
-      <div class="card">
-        <h2 data-i18n="mc_rates">Port activity (packets/s)</h2>
-        <div class="scrollx"><table class="t" id="mc-activity">
-          <thead><tr><th scope="col" data-i18n="c_port">Port</th><th scope="col" data-i18n="mc_bcast_rx">Broadcast RX</th><th scope="col" data-i18n="mc_bcast_tx">Broadcast TX</th><th scope="col" data-i18n="mc_mcast_rx">Multicast RX</th><th scope="col" data-i18n="mc_mcast_tx">Multicast TX</th></tr></thead>
-          <tbody></tbody>
-        </table></div>
       </div>
     </section>
 

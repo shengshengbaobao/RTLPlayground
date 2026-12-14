@@ -394,7 +394,8 @@ var LANG = {
         mc_forward: "Forwarding ports",
         mc_empty: "No group memberships learned.",
         mc_off: "IGMP snooping is disabled.",
-        mc_rates: "Port activity (packets/s)",
+        mc_rates: "Broadcast and multicast rates (packets/s)",
+        mc_rates_failed: "Could not read broadcast and multicast counters.",
         mc_bcast_rx: "Broadcast RX",
         mc_bcast_tx: "Broadcast TX",
         mc_mcast_rx: "Multicast RX",
@@ -919,7 +920,8 @@ var LANG = {
         mc_forward: "转发端口",
         mc_empty: "尚未学习到组播成员。",
         mc_off: "IGMP 侦听已关闭。",
-        mc_rates: "端口活动（包/秒）",
+        mc_rates: "广播与组播速率（包/秒）",
+        mc_rates_failed: "无法读取广播和组播计数。",
         mc_bcast_rx: "广播接收",
         mc_bcast_tx: "广播发送",
         mc_mcast_rx: "组播接收",
@@ -2128,12 +2130,15 @@ tabHooks.dash = {
     enter: function() {
         dashStatus();
         startClock();
+        multicastPoller.start();
         Promise.allSettled([pollInfo(), pollStatus()]).then(function() {
             if (curTab === "dash") return dashLoadVlans();
         }).catch(function() {});
     },
     leave: function() {
         stopClock();
+        multicastPoller.stop();
+        clearMulticastRates(false);
         if (ctrPoll) closeModal();
     },
     status: dashStatus,
@@ -4503,7 +4508,7 @@ var multicastReload = ["igmp", "mld"].map(function(protocol) {
 
     input.addEventListener("change", function() {
         update(loadStatus, protocol + (input.checked ? " on" : " off")).then(function() {
-            if (vlan) multicastPoller.tick();
+            if (vlan && curTab === "multicast") multicastPoller.tick();
         });
     });
     if (vlan) vlan.addEventListener("change", function() {
@@ -4536,39 +4541,51 @@ function multicastStatus(key) {
     status.hidden = !key;
 }
 
+function clearMulticastRates(failed) {
+    multicastSample = null;
+    $("mc-activity").tBodies[0].replaceChildren();
+    $("mc-activity-error").hidden = !failed;
+}
+
+function renderMulticastRates(activity) {
+    var now = performance.now();
+    var time = multicastSample ? (now - multicastSample.time) / 1000 : 0;
+    var counters = new Map();
+    activity.sort(function(a, b) { return a[0] - b[0]; });
+    var rows = activity.map(function([port, ...counts]) {
+        var previous = multicastSample && multicastSample.counters.get(port);
+        var values = counts.map(BigInt);
+        counters.set(port, values);
+        return multicastRow([port, ...values.map(function(value, i) {
+            if (!previous || time <= 0 || value < previous[i]) return "–";
+            return Math.round(Number(value - previous[i]) / time).toLocaleString(rtlLang);
+        })]);
+    });
+    multicastSample = {time: now, counters: counters};
+    $("mc-activity").tBodies[0].replaceChildren(...rows);
+    $("mc-activity-error").hidden = true;
+}
+
 var multicastPoller = new Poller(async function() {
     try {
         var data = await getJSON("/multicast.json");
+        if (curTab === "dash") return renderMulticastRates(data.activity);
         if (curTab !== "multicast") return;
-        var now = performance.now();
         var groups = data.groups.sort(function(a, b) {
             return a.vid - b.vid || a.mac.localeCompare(b.mac);
         });
-        var time = multicastSample ? (now - multicastSample.time) / 1000 : 0;
-        var counters = new Map();
-        var activity = data.activity.sort(function(a, b) { return a[0] - b[0]; });
-        var rows = activity.map(function([port, ...counts]) {
-            var previous = multicastSample && multicastSample.counters.get(port);
-            var values = counts.map(BigInt);
-            counters.set(port, values);
-            return multicastRow([port, ...values.map(function(value, i) {
-                if (!previous || time <= 0 || value < previous[i]) return "–";
-                return Math.round(Number(value - previous[i]) / time).toLocaleString(rtlLang);
-            })]);
-        });
-        multicastSample = {time: now, counters: counters};
         $("mc-groups").tBodies[0].replaceChildren(...groups.map(function(group) {
             return multicastRow([group.vid, group.mac,
                 rangeStr(group.members.sort()), rangeStr(group.forward.sort())]);
         }));
-        $("mc-activity").tBodies[0].replaceChildren(...rows);
         multicastStatus(data.igmp ? (groups.length ? "" : "mc_empty") : "mc_off");
     } catch (error) {
-        if (curTab !== "multicast") return;
-        multicastSample = null;
-        $("mc-groups").tBodies[0].replaceChildren();
-        $("mc-activity").tBodies[0].replaceChildren();
-        multicastStatus("mc_read_failed");
+        if (curTab === "dash") {
+            clearMulticastRates(true);
+        } else if (curTab === "multicast") {
+            $("mc-groups").tBodies[0].replaceChildren();
+            multicastStatus("mc_read_failed");
+        }
     }
 });
 
@@ -4579,7 +4596,8 @@ tabHooks.multicast = {
     },
     leave: function() {
         multicastPoller.stop();
-        multicastSample = null;
+        $("mc-groups").tBodies[0].replaceChildren();
+        multicastStatus("");
     }
 };
 
