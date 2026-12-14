@@ -184,7 +184,7 @@ var LANG = {
         pt_speed: "Speed",
         pt_mtu: "MTU",
         pt_sfp_note: "Use Save to flash to keep SFP speed after reboot.",
-        pt_name_err: "Use up to 15 characters without whitespace. Leave blank to clear.",
+        pt_name_err: "Use up to 15 printable ASCII characters, excluding spaces, double quotes and backslashes. Leave blank to clear.",
         pt_mtu_err: "MTU must be 64–16383 bytes.",
         stp_title: "Spanning tree",
         stp_h: "STP / RSTP",
@@ -709,7 +709,7 @@ var LANG = {
         pt_speed: "速率",
         pt_mtu: "MTU",
         pt_sfp_note: "点击「保存到 Flash」可在重启后保留 SFP 速率。",
-        pt_name_err: "端口名最多 15 个字符，不含空白字符。留空可清除。",
+        pt_name_err: "端口名最多 15 个可打印 ASCII 字符，不含空格、双引号或反斜杠。留空可清除。",
         pt_mtu_err: "MTU 必须为 64–16383 字节。",
         stp_title: "生成树",
         stp_h: "STP / RSTP",
@@ -2310,7 +2310,7 @@ function applyPort(i) {
     var mtu = mtuInput.valueAsNumber;
     var oldName = p.name || "";
     if (name !== oldName) {
-        if (name && !/^\S{1,15}$/.test(name)) {
+        if (name && (!/^[\x21-\x7e]{1,15}$/.test(name) || /["\\]/.test(name))) {
             toast(t("pt_name_err"), "err");
             return;
         }
@@ -2436,7 +2436,7 @@ function stpBuild(ports) {
             type: "number",
             min: "0",
             max: "200000000",
-            onchange: stpTouch
+            oninput: stpTouch
         }));
         var pr = [];
         for (var v = 0; v <= 240; v += 16) pr.push([String(v), String(v)]);
@@ -2595,8 +2595,8 @@ function stpApplyPort(p) {
     (stpCur ? stpCur.ports : []).forEach(function(pt) {
         if (stpKey(pt) === p) cur = stpPortVals(pt)
     });
-    var cost = parseInt($("stco" + p).value, 10);
-    if (isNaN(cost) || cost < 0 || cost > 200000000) {
+    var cost = $("stco" + p).valueAsNumber;
+    if (!Number.isInteger(cost) || cost < 0 || cost > 200000000) {
         toast(t("stp_cost_err"), "err");
         return;
     }
@@ -2622,7 +2622,7 @@ function stpApplyPort(p) {
     if (!cmds.length) return;
     postCmds(cmds).catch(function() {}).then(stpLoad);
 }
-$("stpbridge").addEventListener("change", function() {
+$("stpbridge").addEventListener("input", function() {
     this.dataset.dirty = "1"
 });
 function stpBridgeLock(locked) {
@@ -3241,6 +3241,10 @@ function l2StaticCommand(command, update) {
 function l2StaticSave(slot, entry, update) {
     var command = "l2 static " + slot + " " + entry.vlan + " " + entry.mac + " " + entry.port;
     var bytes = new TextEncoder().encode(entry.hostname);
+    if (bytes.length > 40) {
+        toast(t("l2_static_name_limit"), "err");
+        return;
+    }
     if (bytes.length) {
         var hex = Array.from(bytes, function(byte) { return byte.toString(16).padStart(2, "0"); }).join("");
         command += " name=" + hex;
@@ -3278,10 +3282,6 @@ function l2StaticAddRow(slot, entry) {
             (parseInt(address.slice(0, 2), 16) & 1) || address === "00:00:00:00:00:00" ||
             !vlan.value || !vlan.reportValidity() || !port.value) {
             toast(t("l2_static_invalid"), "err");
-            return;
-        }
-        if (new TextEncoder().encode(note).length > 40) {
-            toast(t("l2_static_name_limit"), "err");
             return;
         }
         l2StaticSave(slot, {mac: address, vlan: +vlan.value, port: +port.value, hostname: note}, function() {
@@ -4353,7 +4353,7 @@ $("sy-apply").addEventListener("click", function() {
         ip = $("sy-ip").value.trim(),
         mask = $("sy-mask").value.trim(),
         gw = $("sy-gw").value.trim();
-    if (!dhcp && (!okIp(ip) || !okIp(mask) || !okIp(gw))) {
+    if (!dhcp && (!unicastIp(ip) || !validNetmask(mask) || !okIp(gw))) {
         toast(t("sy_ip_err"), "err");
         return;
     }
@@ -5462,6 +5462,7 @@ $("fwfile").addEventListener("change", function() {
         n: f.size
     });
     f.arrayBuffer().then(function(buf) {
+        if ($("fwfile").files[0] !== f) return;
         var u = new Uint8Array(buf),
             msg = null;
         if (u.length !== 524288) msg = t("fw_size_err", {
@@ -5487,6 +5488,8 @@ $("fwfile").addEventListener("change", function() {
                 m: fwBoardName()
             })) + "</span>" : "");
         $("fwup").disabled = false;
+    }).catch(function() {
+        if ($("fwfile").files[0] === f) info.textContent = t("feature_load_error");
     });
 });
 $("fwup").addEventListener("click", function() {
