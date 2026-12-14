@@ -5060,9 +5060,9 @@ var CONF_OVERWRITE = [
     /^syslog\s+ip\b/, /^syslog\s+port\b/, /^dns\s+server\b/, /^passwd\b/, /^session\b/,
     /^ntp\s+server\b/, /^ntp\s+interval\b/, /^ntp\s+timezone\b/, /^ntp\s+dst\b/,
     /^reboot\s+schedule\b/,
-    /^vlan\s+\d{1,4}\s+mgmt$/, /^vlan\s+\d{1,4}(?!\s+mgmt\b)/,
+    /^vlan\s+\d{1,4}\s+mgmt$/, /^vlan\s+\d{1,4}\b(?!\s+mgmt\b)/,
     /^pvid\s+\d{1,2}\b/,
-    /^port\s+\d{1,2}(?!\s+(name|lldp|dot1x)\b)/, /^port\s+\d{1,2}\s+name\b/,
+    /^port\s+\d{1,2}\b(?!\s+(name|lldp|dot1x)\b)/, /^port\s+\d{1,2}\s+name\b/,
     /^sfp\s+\d{1,2}\b/,
     /^mirror\b/,
     /^lag\s+\d\b/, /^laghash\s+\d\b/, /^isolate\s+\d{1,2}\b/,
@@ -5098,7 +5098,9 @@ function mergeConf(base, texts) {
             }
             if ((m = line.match(/^vlan (\d{1,4}) d$/))) {
                 var deletedVid = Number(m[1]);
-                if (deletedVid !== 1) drop(new RegExp("^vlan 0*" + deletedVid + "( |$)"));
+                drop(new RegExp("^vlan 0*" + deletedVid + "( |$)"));
+                // vlan_setup creates VLAN 1 on every boot.
+                if (deletedVid === 1) conf.push("vlan 1 d");
                 drop(new RegExp("^igmp router 0*" + deletedVid + " "));
                 return;
             }
@@ -5216,8 +5218,8 @@ function mergeConf(base, texts) {
                 if (rx.test(line)) {
                     var key = line.match(rx)[0];
                     conf = conf.filter(function(item, i) {
-                        var hit = item === key || (mg && /^vlan \d{1,4} mgmt$/.test(item)) || (item.indexOf(key + " ") === 0 &&
-                            !/\smgmt$/.test(item) && item.indexOf(key + " name ") !== 0 && item.indexOf(key + " lldp ") !== 0);
+                        var existing = item.match(rx);
+                        var hit = existing && (mg || existing[0] === key);
                         if (hit && i < at) at = i;
                         return !hit;
                     });
