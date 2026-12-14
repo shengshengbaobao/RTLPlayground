@@ -77,9 +77,10 @@ __xdata uint16_t short_parsed;
 
 #define POSTBODY_CMD	1
 #define POSTBODY_LOGIN	2
-#define POSTBODY_TIMEOUT (5 * SYS_TICK_HZ)
+#define FIRST_BYTE_TIMEOUT SYS_TICK_HZ
+#define REQUEST_TIMEOUT (5 * SYS_TICK_HZ)
 __xdata uint8_t postbody_endpoint;
-static __xdata struct timer postbody_timer;
+static __xdata struct timer request_timer;
 
 enum reset_action { RESET_REBOOT = 1, RESET_FACTORY };
 
@@ -700,7 +701,7 @@ static uint8_t post_body_take(__xdata uint8_t *p)
 	}
 	memcpy(config_buf, p, have);
 	pre_acc = have;
-	timer_set(&postbody_timer, POSTBODY_TIMEOUT);
+	timer_set(&request_timer, REQUEST_TIMEOUT);
 	uip_conn->appstate.tstate = TSTATE_POSTBODY;
 	return 0;
 }
@@ -717,7 +718,7 @@ static void post_body_continue(void)
 	memcpy(config_buf + pre_acc, uip_appdata, take);
 	pre_acc += take;
 	if (pre_acc < content_length) {
-		timer_set(&postbody_timer, POSTBODY_TIMEOUT);
+		timer_set(&request_timer, REQUEST_TIMEOUT);
 		return;
 	}
 	config_buf[pre_acc] = NUL;
@@ -759,7 +760,7 @@ static uint16_t request_header_take(void)
 		}
 	}
 
-	timer_set(&postbody_timer, POSTBODY_TIMEOUT);
+	timer_set(&request_timer, REQUEST_TIMEOUT);
 	uip_conn->appstate.tstate = TSTATE_HEADER;
 	return 0;
 }
@@ -942,6 +943,9 @@ void httpd_appcall(void)
 		s->reset_pending = 0; // explicitly initialize reused XDATA appstate
 		if (uip_newdata())
 			goto newdata;
+		/* A browser may preconnect without sending a request. Release
+		 * the only HTTP slot before another navigation times out. */
+		timer_set(&request_timer, FIRST_BYTE_TIMEOUT);
 	} else if (uip_closed()) {
 		dbg_string("Connection closed\n");
 		s->tstate = TSTATE_CLOSED;
@@ -957,8 +961,8 @@ void httpd_appcall(void)
 			dbg_string("Closing because everything has been transmitted\n");
 			uip_close();
 			s->tstate = TSTATE_CLOSED;
-		} else if ((s->tstate == TSTATE_POSTBODY || s->tstate == TSTATE_HEADER)
-			   && timer_expired(&postbody_timer)) {
+		} else if ((s->tstate == TSTATE_NONE || s->tstate == TSTATE_HEADER ||
+			    s->tstate == TSTATE_POSTBODY) && timer_expired(&request_timer)) {
 			dbg_string("HTTP request never completed\n");
 			uip_abort();
 			s->tstate = TSTATE_CLOSED;

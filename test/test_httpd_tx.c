@@ -348,6 +348,7 @@ static int harvest(void)
 }
 
 static uint16_t client_subnet = 0x0a00;
+static uint16_t client_port = 40000;
 static uint16_t server_host = 0x0001;
 static uint16_t server_port = 80;
 
@@ -371,7 +372,7 @@ static void client_send(uint8_t flags, const char *payload, int plen)
 	TCPH->ipchksum = 0;
 	TCPH->srcipaddr[0] = hton16(client_subnet); TCPH->srcipaddr[1] = hton16((server_host & 0xff00) | 2);
 	TCPH->destipaddr[0] = hton16(client_subnet); TCPH->destipaddr[1] = hton16(server_host);
-	TCPH->srcport = hton16(40000);
+	TCPH->srcport = hton16(client_port);
 	TCPH->destport = hton16(server_port);
 	wr32(TCPH->seqno, cli_seq);
 	wr32(TCPH->ackno, cli_rcv_nxt);
@@ -1717,6 +1718,47 @@ static void scenario_fragmented_get_without_cookie(void)
 	      "fragmented GET without cookie: only the login file body is served");
 }
 
+static void scenario_http_preconnect(void)
+{
+	static const char root[] = "GET / HTTP/1.1\r\nHost: sw\r\n\r\n";
+	static const char rest[] = " / HTTP/1.1\r\nHost: sw\r\n\r\n";
+
+	/* Chrome may leave a speculative connection unused after a cached
+	 * favicon. The next navigation can come from another socket. */
+	ticks = 0xfff0;
+	session_start(MSS_FULL);
+	ticks += SYS_TICK_HZ - 1;
+	run_periodic(1);
+	CHECK(uip_conn_active(0), "preconnect: allow time for the initial request");
+	ticks++;
+	run_periodic(1);
+	CHECK(!uip_conn_active(0) && (TCPH->flags & TCP_RST),
+	      "preconnect: release a silent socket after one second across tick wrap");
+
+	/* A new handshake must work without reinitializing uIP or httpd. */
+	client_port = 40001;
+	cli_seq = 4000;
+	cli_rcv_nxt = 0;
+	client_send(TCP_SYN, NULL, 0);
+	client_ack(MSS_FULL);
+	client_send(TCP_ACK | TCP_PSH, root, sizeof(root) - 1);
+	drain(MSS_FULL);
+	CHECK(body_offset() >= 0 && stream_len - body_offset() == FILE_LEN && first_body_mismatch() == -1,
+	      "preconnect: the next navigation receives the complete login page");
+	client_port = 40000;
+
+	session_start(MSS_FULL);
+	ticks += SYS_TICK_HZ - 1;
+	client_send(TCP_ACK | TCP_PSH, "GET", 3);
+	ticks += 2 * SYS_TICK_HZ;
+	run_periodic(1);
+	CHECK(uip_conn_active(0), "preconnect: the first bytes switch to the header timeout");
+	client_send(TCP_ACK | TCP_PSH, rest, sizeof(rest) - 1);
+	drain(MSS_FULL);
+	CHECK(body_offset() >= 0 && stream_len - body_offset() == FILE_LEN && first_body_mismatch() == -1,
+	      "preconnect: a delayed header still completes");
+}
+
 static void scenario_first_login_navigation(void)
 {
 	static const char root[] = "GET / HTTP/1.1\r\nHost: sw\r\n\r\n";
@@ -2256,6 +2298,7 @@ int main(int argc, char **argv)
 	scenario_cookie_with_longer_name();
 	scenario_split_get_header_terminator();
 	scenario_fragmented_get_without_cookie();
+	scenario_http_preconnect();
 	scenario_first_login_navigation();
 	scenario_post_path_without_separator();
 	scenario_factory_reset();
