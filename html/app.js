@@ -394,7 +394,7 @@ var LANG = {
         mc_forward: "Forwarding ports",
         mc_empty: "No group memberships learned.",
         mc_off: "IGMP snooping is disabled.",
-        mc_rates: "Broadcast and multicast rates (packets/s)",
+        mc_rates: "Switch-wide broadcast and multicast rates (packets/s)",
         mc_rates_failed: "Could not read broadcast and multicast counters.",
         mc_bcast_rx: "Broadcast RX",
         mc_bcast_tx: "Broadcast TX",
@@ -920,7 +920,7 @@ var LANG = {
         mc_forward: "转发端口",
         mc_empty: "尚未学习到组播成员。",
         mc_off: "IGMP 侦听已关闭。",
-        mc_rates: "广播与组播速率（包/秒）",
+        mc_rates: "全交换机广播与组播速率（包/秒）",
         mc_rates_failed: "无法读取广播和组播计数。",
         mc_bcast_rx: "广播接收",
         mc_bcast_tx: "广播发送",
@@ -2130,15 +2130,12 @@ tabHooks.dash = {
     enter: function() {
         dashStatus();
         startClock();
-        multicastPoller.start();
         Promise.allSettled([pollInfo(), pollStatus()]).then(function() {
             if (curTab === "dash") return dashLoadVlans();
         }).catch(function() {});
     },
     leave: function() {
         stopClock();
-        multicastPoller.stop();
-        clearMulticastRates(false);
         if (ctrPoll) closeModal();
     },
     status: dashStatus,
@@ -4569,8 +4566,8 @@ function renderMulticastRates(activity) {
 var multicastPoller = new Poller(async function() {
     try {
         var data = await getJSON("/multicast.json");
-        if (curTab === "dash") return renderMulticastRates(data.activity);
         if (curTab !== "multicast") return;
+        renderMulticastRates(data.activity);
         var groups = data.groups.sort(function(a, b) {
             return a.vid - b.vid || a.mac.localeCompare(b.mac);
         });
@@ -4580,12 +4577,10 @@ var multicastPoller = new Poller(async function() {
         }));
         multicastStatus(data.igmp ? (groups.length ? "" : "mc_empty") : "mc_off");
     } catch (error) {
-        if (curTab === "dash") {
-            clearMulticastRates(true);
-        } else if (curTab === "multicast") {
-            $("mc-groups").tBodies[0].replaceChildren();
-            multicastStatus("mc_read_failed");
-        }
+        if (curTab !== "multicast") return;
+        clearMulticastRates(true);
+        $("mc-groups").tBodies[0].replaceChildren();
+        multicastStatus("mc_read_failed");
     }
 });
 
@@ -4596,6 +4591,7 @@ tabHooks.multicast = {
     },
     leave: function() {
         multicastPoller.stop();
+        clearMulticastRates(false);
         $("mc-groups").tBodies[0].replaceChildren();
         multicastStatus("");
     }
