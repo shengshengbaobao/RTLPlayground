@@ -2555,10 +2555,16 @@ void cmd_parser(void) __banked
 #endif
 		} else if (cmd_compare(0, "syslog")) {
 			parse_syslog();
+			if (cmd_words_len == 1)
+				return;
 		} else if (cmd_compare(0, "dns")) {
 			dns_parse();
+			if (cmd_words_len == 1)
+				return;
 		} else if (cmd_compare(0, "ntp") || cmd_compare(0, "time")) {
 			ntp_parse();
+			if (cmd_words_len == 1)
+				return;
 		} else if (cmd_compare(0, "reboot") && cmd_compare(1, "schedule")) {
 			parse_reboot_schedule();
 			if (cmd_words_len == 2)
@@ -2645,6 +2651,8 @@ void cmd_parser(void) __banked
 				parse_static_l2();
 			else
 				port_l2_learned();
+			if (cmd_words_len == 2 && (cmd_compare(1, "aging") || cmd_compare(1, "static")))
+				return;
 		} else if (cmd_compare(0, "igmp")) {
 			if (cmd_compare(1, "on"))
 				igmp_enable();
@@ -2674,6 +2682,8 @@ void cmd_parser(void) __banked
 			parse_mac_cmd();
 		} else if (cmd_compare(0, "wol")) {
 			parse_wol();
+			if (cmd_words_len == 2 && cmd_compare(1, "schedule"))
+				return;
 		} else if (cmd_compare(0, "ping")) {
 			parse_ping();
 		} else if (cmd_compare(0, "hostname")) {
