@@ -1314,11 +1314,9 @@ void send_multicast(void)
 	str_code_to_html("]}");
 }
 
-void send_vlanlist(void)
+void send_vlanlist(uint16_t start)
 {
-	/* Worst case per entry: {"id":4094,"name":"<117-char name>"} = 138 bytes
-	 * (name bound: CMD_BUF_SIZE=128 minus command prefix); +1 for closing ']'.
-	 * At worst case ~18 VLANs fit; typical configs with short names fit many more. */
+	/* Reserve space for a full entry, comma and optional continuation. */
 	__xdata uint16_t i;
 	__xdata uint16_t n;
 	uint8_t first = 1;
@@ -1328,12 +1326,12 @@ void send_vlanlist(void)
 	itoa16_html(management_vlan);
 	str_code_to_html("," JSONQUOTE("vlan") ":[");
 
-	for (i = 1; i < 4095; i++) {
+	for (i = start; i < 4095; i++) {
 		vlan_get(i);
 		if (!(sfr_data[0] & 0x02)) /* bit 1: VLAN table entry valid */
 			continue;
 
-		if (slen + 141 > TCP_OUTBUF_SIZE) /* comma + 138-byte worst-case entry + closing "]}" */
+		if (slen + CMD_BUF_SIZE + 32 > TCP_OUTBUF_SIZE)
 			break;
 
 		if (!first)
@@ -1355,5 +1353,9 @@ void send_vlanlist(void)
 
 	}
 	char_to_html(']');
+	if (i < 4095) {
+		str_code_to_html("," JSONQUOTE("next") ":");
+		itoa16_html(i);
+	}
 	char_to_html('}');
 }

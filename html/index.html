@@ -536,12 +536,12 @@ applyTheme();
     </section>
 
     <section class="tab" id="tab-vlan">
-      <div class="card"><h2><span data-i18n="v_title">VLANs</span><span id="vmgmtcur"></span></h2>
+      <div class="card"><h2><span data-i18n="v_title">VLANs</span></h2>
         <div class="scrollx"><table class="t with-actions" id="vtable">
           <thead><tr><th data-i18n="v_vid">VID</th><th data-i18n="c_name">Name</th><th data-i18n="v_members">Members</th><th data-i18n="v_tagged">Tagged</th><th data-i18n="v_untagged">Untagged</th><th data-i18n="v_pvid_on">PVID on</th><th data-i18n="c_controls">Controls</th></tr></thead>
           <tbody></tbody></table></div>
         <div class="actions">
-          <button class="ctl pri" id="vlan_add" data-i18n="v_add">Add a new VLAN</button>
+          <button class="ctl pri" id="vlan_add" disabled data-i18n="v_add">Add a new VLAN</button>
         </div>
         <p class="small mut" id="vempty" hidden data-i18n="v_empty">No VLANs configured.</p>
       </div>
@@ -550,7 +550,7 @@ applyTheme();
           <span class="switch"><input type="checkbox" id="vmgmtpromote"><i></i></span>
         </label>
         <div class="scrollx"><table class="t" id="vedit"><tbody></tbody></table></div>
-        <div class="actions"><button class="ctl pri" id="vapply" data-i18n="c_apply">Apply</button></div>
+        <div class="actions"><button class="ctl pri" id="vapply" disabled data-i18n="c_apply">Apply</button></div>
         <p class="small mut" data-i18n="v_legend">U = untagged member, T = tagged member, - = not a member. PVID assigns this VLAN to untagged ingress traffic.</p>
       </div>
     </section>

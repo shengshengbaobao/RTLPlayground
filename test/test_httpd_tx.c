@@ -211,7 +211,6 @@ bool send_counters(uint8_t phys_port) { (void)phys_port; return false; }
 void send_ports(void) { }
 void send_traffic(bool include_errors) { (void)include_errors; }
 void send_multicast(void) { }
-bool send_vlan(uint16_t vlan) { return vlan >= 4095; }
 bool vlan_cpu_update(uint16_t vlan, bool join) { (void)join; return vlan == 7 || vlan == 8; }
 void send_basic_info(void) { }
 void send_bandwidth(void) { }
@@ -233,25 +232,26 @@ void send_cmd_log(void) __banked { }
 void send_lag(void) { }
 void send_stp(void) { }
 void send_stp_counters(void) { }
-void send_vlanlist(void) { }
 void send_lldp(void) {}
 void send_dot1x(void) {}
 
-static unsigned acl_endpoint, acl_argument;
+static unsigned route_endpoint, route_argument;
 extern uint8_t outbuf[];
 extern uint16_t slen;
-static void acl_stub(unsigned endpoint, unsigned argument)
+static void route_stub(unsigned endpoint, unsigned argument)
 {
-	acl_endpoint = endpoint;
-	acl_argument = argument;
+	route_endpoint = endpoint;
+	route_argument = argument;
 	slen = strtox(outbuf, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{}");
 }
-void send_acl(void) { acl_stub(1, 0); }
-void send_acl_rules(uint8_t idx) { acl_stub(2, idx); }
-void send_acl_ranges(uint8_t kind) { acl_stub(3, kind); }
-void send_acl_meters(uint8_t idx) { acl_stub(4, idx); }
-void send_acl_fields(void) { acl_stub(5, 0); }
-void send_acl_counters(void) { acl_stub(6, 0); }
+void send_vlanlist(uint16_t start) { route_stub(7, start); }
+bool send_vlan(uint16_t vlan) { route_stub(8, vlan); return false; }
+void send_acl(void) { route_stub(1, 0); }
+void send_acl_rules(uint8_t idx) { route_stub(2, idx); }
+void send_acl_ranges(uint8_t kind) { route_stub(3, kind); }
+void send_acl_meters(uint8_t idx) { route_stub(4, idx); }
+void send_acl_fields(void) { route_stub(5, 0); }
+void send_acl_counters(void) { route_stub(6, 0); }
 
 extern uint8_t authenticated;
 extern char session_id[];
@@ -1452,7 +1452,7 @@ static void scenario_fragmented_get_cookie(void)
 	      "fragmented GET cookie: session is not lost on the redirected GET");
 }
 
-static void scenario_acl_routes(void)
+static void scenario_json_routes(void)
 {
 	static const struct {
 		const char *path;
@@ -1463,6 +1463,10 @@ static void scenario_acl_routes(void)
 		{"/aclrange.json?kind=2", 3, 2}, {"/aclmeter.json?idx=0", 4, 0},
 		{"/aclmeter.json?idx=63", 4, 63}, {"/aclfield.json", 5, 0},
 		{"/aclcounter.json", 6, 0},
+		{"/vlanlist.json", 7, 1}, {"/vlanlist.json?from=4094", 7, 4094},
+		{"/vlan.json?vid=1", 8, 1}, {"/vlan.json?vid=256", 8, 256},
+		{"/vlanlist.json?from=0", 0, 0}, {"/vlanlist.json?from=4095", 0, 0},
+		{"/vlan.json?vid=0", 0, 0}, {"/vlan.json?vid=12x", 0, 0},
 		{"/aclrule.json", 0, 0}, {"/aclrule.json?idx=", 0, 0},
 		{"/aclrule.json?idx=0", 0, 0}, {"/aclrule.json?idx=65", 0, 0},
 		{"/aclrule.json?idx=6553601", 0, 0}, {"/aclrule.json?idx=1x", 0, 0},
@@ -1472,20 +1476,21 @@ static void scenario_acl_routes(void)
 	for (unsigned i = 0; i < sizeof(requests) / sizeof(requests[0]); i++) {
 		session_start(MSS_FULL);
 		strcpy(session_id, "0123456789ab");
-		acl_endpoint = acl_argument = 0;
+		route_endpoint = route_argument = 0;
 		snprintf(get, sizeof get, "GET %s HTTP/1.1\r\nHost: sw\r\nCookie: session=0123456789ab\r\n\r\n", requests[i].path);
 		client_send(TCP_ACK | TCP_PSH, get, (int)strlen(get));
-		snprintf(label, sizeof label, "ACL route validates %s", requests[i].path);
-		CHECK(acl_endpoint == requests[i].endpoint && acl_argument == requests[i].argument
+		snprintf(label, sizeof label, "JSON route validates %s", requests[i].path);
+		CHECK(route_endpoint == requests[i].endpoint && route_argument == requests[i].argument
 		      && stream_contains(requests[i].endpoint ? "HTTP/1.1 200 OK" : "HTTP/1.1 400 Bad Request"), label);
 	}
 	/* Each new read endpoint must pass the existing session check. */
-	for (unsigned i = 0; i < 9; i++) {
+	for (unsigned i = 0; i < sizeof(requests) / sizeof(requests[0]); i++) {
+		if (!requests[i].endpoint) continue;
 		session_start(MSS_FULL);
-		acl_endpoint = 0;
+		route_endpoint = 0;
 		snprintf(get, sizeof get, "GET %s HTTP/1.1\r\nHost: sw\r\n\r\n", requests[i].path);
 		client_send(TCP_ACK | TCP_PSH, get, (int)strlen(get));
-		CHECK(!acl_endpoint && stream_contains("HTTP/1.1 401"), "ACL endpoint requires authentication");
+		CHECK(!route_endpoint && stream_contains("HTTP/1.1 401"), "JSON endpoint requires authentication");
 	}
 }
 
@@ -2246,7 +2251,7 @@ int main(int argc, char **argv)
 	scenario_fragmented_missing_content_length();
 	scenario_reset_after_ack();
 	scenario_fragmented_get_cookie();
-	scenario_acl_routes();
+	scenario_json_routes();
 	scenario_fragmented_get_cookie_value();
 	scenario_cookie_with_longer_name();
 	scenario_split_get_header_terminator();

@@ -52,7 +52,7 @@ void send_acl_meters(uint8_t idx) __banked;
 void send_acl_fields(void) __banked;
 void send_acl_counters(void) __banked;
 void send_dot1x(void);
-void send_vlanlist(void);
+void send_vlanlist(uint16_t start);
 
 /*  Convert only the lower nibble to ascii HEX char.
     For convenience the upper nibble is masked out.

@@ -285,15 +285,11 @@ var LANG = {
         v_pvid_no: "No",
         v_editor: "VLAN editor",
         v_optional: "Optional",
-        v_setmgmt_q: "Set {n} as the management ID?",
         v_setmgmt_t: "Set as management VLAN",
         v_member: "Member",
         v_pvid: "PVID",
         v_add: "Add a new VLAN",
-        v_mgmt_c: "WARNING: You must be able to access this VLAN to continue to manage the switch.",
         v_legend: "U = untagged, T = tagged, - = non-member. Selecting U sets the port’s PVID for untagged ingress frames.",
-        v_accept: "Accept",
-        v_ing_all: "All",
         v_del_t: "Delete VLAN",
         v_rename: "Rename",
         v_rename_t: "Rename VLAN",
@@ -301,11 +297,8 @@ var LANG = {
         v_del_d: "Ports keep their PVID until reassigned.",
         v_vid_err: "Enter a VLAN ID (1-4094)",
         v_name_err: "Start with a letter. Use only letters, digits and underscores. The names d and mgmt are reserved.",
-        v_loaded: "Loaded VLAN {n}",
-        v_notfound: "VLAN {n} not found (a new one can still be created)",
         v_nomember: "Select at least one member port (or delete the VLAN instead)",
         v_members_unavailable: "Could not read VLAN membership. Reload the VLAN page and try again.",
-        v_vid_first: "Enter a VLAN ID first",
         v_mgmt_q: "Set VLAN {n} as management VLAN?",
         v_vid_dup: "VLAN ID already exists",
         v_mgmt_d: "Management moves to the selected VLAN. Use the serial console if you lose access.",
@@ -817,15 +810,11 @@ var LANG = {
         v_pvid_no: "否",
         v_editor: "VLAN 编辑器",
         v_optional: "可选",
-        v_setmgmt_q: "将 {n} 设为管理 VLAN ID？",
         v_setmgmt_t: "设为管理 VLAN",
         v_member: "成员",
         v_pvid: "PVID",
         v_add: "添加新 VLAN",
-        v_mgmt_c: "警告：必须能够访问此 VLAN，才能继续管理交换机。",
         v_legend: "U 为无标签成员，T 为带标签成员，- 为非成员。选 U 会将该 VLAN 设为端口 PVID，供入站无标签帧使用。",
-        v_accept: "接受",
-        v_ing_all: "全部",
         v_del_t: "删除 VLAN",
         v_rename: "重命名",
         v_rename_t: "重命名 VLAN",
@@ -833,11 +822,8 @@ var LANG = {
         v_del_d: "端口的 PVID 在重新分配前保持不变。",
         v_vid_err: "请输入 VLAN ID (1-4094)",
         v_name_err: "以字母开头，只能使用字母、数字和下划线。d 和 mgmt 为保留名称。",
-        v_loaded: "已读取 VLAN {n}",
-        v_notfound: "VLAN {n} 不存在 (仍可新建)",
         v_nomember: "请至少选择一个成员端口 (或改为删除该 VLAN)",
         v_members_unavailable: "未能读取 VLAN 成员，请重新进入 VLAN 页面后重试。",
-        v_vid_first: "请先输入 VLAN ID",
         v_vid_dup: "该 VLAN ID 已存在",
         v_mgmt_q: "将 VLAN {n} 设为管理 VLAN?",
         v_mgmt_d: "管理接口将切换到所选 VLAN。若失去连接，请通过串口控制台恢复。",
@@ -2081,10 +2067,23 @@ function stopClock() {
 
 var dashVlans = [];
 
-async function dashLoadVlans() {
+async function getVlans() {
     var list = await getJSON("/vlanlist.json");
+    while (list.next) {
+        var page = await getJSON("/vlanlist.json?from=" + list.next);
+        if (page.mgmt !== list.mgmt || (page.next && page.next <= list.next))
+            throw new Error(t("v_members_unavailable"));
+        list.vlan.push(...page.vlan);
+        list.next = page.next;
+    }
+    return list;
+}
+
+async function dashLoadVlans() {
+    var list = await getVlans();
     var ports = [];
     for (var entry of list.vlan) {
+        if (curTab !== "dash") return;
         var vlan = await getJSON("/vlan.json?vid=" + entry.id).catch(function() { return null; });
         if (!vlan) continue;
         vlan.untagged_members.concat(vlan.tagged_members).forEach(function(port) {
@@ -2856,137 +2855,111 @@ function rangeStr(list) {
     return parts.join(", ");
 }
 
-var vlanRun = null, vlanNext = null;
+var vlanEntries = new Map(), vlanSelected, vlanManagement;
 
-function vlanRefresh() {
-    if (!vlanRun)
-        return vlanRun = vlanFill().finally(function() {
-            vlanRun = null;
-        });
-    if (!vlanNext)
-        vlanNext = vlanRun.catch(function() {}).then(function() {
-            vlanNext = null;
-            return vlanRefresh();
-        });
-    return vlanNext;
+function vlanRename(entry) {
+    var input = h("input", {
+        id: "nvlrename", class: "in", size: "12", maxlength: "15",
+        placeholder: t("v_optional"), value: entry.name || ""
+    });
+    modal(t("v_rename_title", {n: entry.id}), h("label", {class: "row"}, [
+        h("span", {class: "lb", text: t("c_name")}), input
+    ]), [h("button", {
+        class: "ctl pri", text: t("v_rename_t"),
+        onclick: async function() {
+            var name = input.value;
+            if (!validVlanName(name)) return;
+            this.disabled = true;
+            try {
+                var d = await getJSON("/vlan.json?vid=" + entry.id);
+                if (!this.isConnected || !$("mback").classList.contains("show")) return;
+                await vlanUpdate(vlan2str(entry.id, name || "-", d.tagged_members, d.untagged_members));
+            } catch (error) {
+                toast(t("v_members_unavailable"), "err");
+            } finally {
+                this.disabled = false;
+            }
+        }
+    })]);
 }
 
-function vlanFill() {
-    var tb = $("vtable").tBodies[0];
-    tb.style = "cursor:pointer;"
-    return getJSON("/vlanlist.json").then(function(d) {
-        var vl = d.vlan || [];
-        $("vmgmtcur").dataset.id = d.mgmt;
-        $("vempty").hidden = !!vl.length;
-        tb.innerHTML = "";
-        var p = Promise.resolve();
-        vl.forEach(function(v) {
-            p = p.then(function() {
-                return getJSON("/vlan.json?vid=" + v.id).catch(function() {
-                    return null
-                })
-            }).then(function(d) {
-                var tr = tb.insertRow();
-                tr.onclick = function(e) {
-                    e.preventDefault();
-                    vlanLoad(v.id);
-                };
-                var l = h("a", {
-                    href: "#vlan",
-                    text: String(v.id) + ($("vmgmtcur").dataset.id == v.id ? " (" + t("v_mgmt") + ")" : ""),
-                    "data-id": v.id,
-                    "data-name": v.name
-                });
-                tr.insertCell().appendChild(l);
-                tr.insertCell().textContent = v.name || "";
-                if (!d) {
-                    for (var c = 0; c < 4; c++) tr.insertCell().textContent = "?";
-                } else {
-                    tr.insertCell().textContent = rangeStr(d.tagged_members.concat(d.untagged_members).sort());
-                    tr.insertCell().textContent = rangeStr(d.tagged_members);
-                    tr.insertCell().textContent = rangeStr(d.untagged_members);
-                    tr.insertCell().textContent = rangeStr(d.pvid);
-                    l.dataset.t = d.tagged_members;
-                    l.dataset.u = d.untagged_members;
-                }
-                var act = tr.insertCell();
-                act.onclick = function(e) {
-                    e.stopPropagation()
-                };
-                var actions = h("span", { class: "actions" });
-                act.appendChild(actions);
-                actions.appendChild(h("button", {
-                    class: "ctl",
-                    text: t("v_rename"),
-                    title: t("v_rename_t"),
-                    onclick: function() {
-                        var body = h("div");
-                        body.appendChild(h("p", null, [
-                            h("label", {
-                                class: "row"
-                            }, [
-                                h("span", {
-                                    class: "lb",
-                                    "data-i18n": "c_name"
-                                }, [document.createTextNode(t("c_name"))]),
-                                h("input", {
-                                    id: "nvlrename",
-                                    class: "in",
-                                    size: "12",
-                                    maxlength: "15",
-                                    "data-i18n-p": "v_optional",
-                                    value: (v.name || "")
-                                })
-                            ])
-                        ]));
-                        modal(t("v_rename_title", { n: v.id }), body, [h("button", {
-                            class: "ctl pri",
-                            text: t("v_rename_t"),
-                            onclick: function() {
-                                var button = this;
-                                var name = $("nvlrename").value;
-                                if (!validVlanName(name)) return;
-                                button.disabled = true;
-                                getJSON("/vlan.json?vid=" + v.id).catch(function() {
-                                    throw new Error(t("v_members_unavailable"));
-                                }).then(function(members) {
-                                    return postCmd(vlan2str(v.id, name || "-", members.tagged_members, members.untagged_members), true);
-                                }).then(function() {
-                                    closeModal();
-                                    return vlanRefresh();
-                                }).catch(function(error) {
-                                    toast(error.message, "err");
-                                }).finally(function() {
-                                    button.disabled = false;
-                                });
-                            }
-                        })]);
-                    },
-                }));
-                if (v.id == $("vmgmtcur").dataset.id) {
-                    actions.appendChild(h("span", {
-                        title: t("v_mgmt_tt"),
-                        class: "row-info"
-                    }, [document.createTextNode("\u{1F6C8}")]));
-                } else {
-                    actions.appendChild(h("button", {
-                        class: "ctl icon",
-                        text: "\u2715",
-                        title: t("v_del_t"),
-                        "aria-label": t("v_del_t"),
-                        onclick: function() {
-                            confirmModal(t("v_del_q", {
-                                n: v.id
-                            }), t("v_del_d"), function() {
-                                postCmd("vlan " + v.id + " d").then(vlanRefresh).catch(function() {});
-                            });
-                        }
-                    }));
-                }
-            }).catch(function() {});
-        });
-        return p;
-    });
+function vlanRow(entry) {
+    var tr = $("vtable").tBodies[0].insertRow();
+    var management = entry.id === vlanManagement;
+    tr.style.cursor = "pointer";
+    tr.onclick = function(e) {
+        e.preventDefault();
+        vlanSelect(entry);
+    };
+    tr.insertCell().appendChild(h("a", {
+        href: "#vlan", "data-id": entry.id,
+        text: String(entry.id) + (management ? " (" + t("v_mgmt") + ")" : "")
+    }));
+    tr.insertCell().textContent = entry.name || "";
+    var d = entry.members;
+    var values = d ? [d.tagged_members.concat(d.untagged_members), d.tagged_members, d.untagged_members, d.pvid] : [];
+    for (var i = 0; i < 4; i++)
+        tr.insertCell().textContent = d ? rangeStr(values[i].sort()) : "?";
+    var actions = h("span", {class: "actions"});
+    var cell = tr.insertCell();
+    cell.onclick = function(e) { e.stopPropagation(); };
+    cell.appendChild(actions);
+    actions.appendChild(h("button", {
+        class: "ctl", text: t("v_rename"), title: t("v_rename_t"),
+        onclick: function() { vlanRename(entry); }
+    }));
+    actions.appendChild(management ? h("span", {
+        title: t("v_mgmt_tt"), class: "row-info", text: "\u{1F6C8}"
+    }) : h("button", {
+        class: "ctl icon", text: "\u2715", title: t("v_del_t"), "aria-label": t("v_del_t"),
+        onclick: function() {
+            confirmModal(t("v_del_q", {n: entry.id}), t("v_del_d"), function() {
+                vlanUpdate("vlan " + entry.id + " d");
+            });
+        }
+    }));
+    entry.row = tr;
+}
+
+// The editor and the membership changes must use the same complete snapshot.
+async function vlanUpdate(command, select = vlanSelected?.id) {
+    var tab = $("tab-vlan");
+    if (tab.inert) return;
+    tab.inert = true;
+    $("vapply").disabled = $("vlan_add").disabled = true;
+    try {
+        if (command) {
+            closeModal();
+            try {
+                await postCmd(command, true);
+                toast(t("t_cmds", {n: command.split("\n").length}), "ok");
+            } catch (error) {
+                // Earlier commands in a batch may already have taken effect.
+                reportCmdError(error);
+            }
+        }
+        vlanSelect(null);
+        vlanEntries.clear();
+        $("vtable").tBodies[0].replaceChildren();
+        $("vempty").hidden = true;
+        var list = await getVlans();
+        vlanManagement = list.mgmt;
+        $("vempty").hidden = !!list.vlan.length;
+        for (var entry of list.vlan) {
+            if (curTab !== "vlan") return;
+            entry.members = await getJSON("/vlan.json?vid=" + entry.id).catch(function() { return null; });
+            vlanEntries.set(entry.id, entry);
+            vlanRow(entry);
+        }
+        $("vlan_add").disabled = false;
+        if (list.vlan.some(function(v) { return !v.members; })) throw new Error();
+        vlanSelect(vlanEntries.get(select) || list.vlan[0]);
+        $("vapply").disabled = !vlanSelected;
+    } catch (error) {
+        toast(t("v_members_unavailable"), "err");
+    } finally {
+        tab.inert = false;
+    }
 }
 
 function buildVlanEdit() {
@@ -3038,56 +3011,28 @@ function segSet(p, v) {
     });
 }
 
-function vlanLoad(vid) {
-    if (!vid || vid < 1 || vid > 4094) {
-        toast(t("v_vid_err"), "err");
-        return;
+function vlanSelect(entry) {
+    if (vlanSelected) vlanSelected.row.classList.remove("sel");
+    vlanSelected = entry;
+    var d = entry && entry.members;
+    if (entry) entry.row.classList.add("sel");
+    $("vtitle").textContent = entry ? "VLAN " + entry.id + (entry.name ? " (" + entry.name + ")" : "") : "";
+    for (var p = 1; p <= S.n; p++) {
+        segSet(p, !d ? 0 : d.tagged_members.includes(p) ? 2 : d.untagged_members.includes(p) ? 1 : 0);
+        $("vp" + p).textContent = d ? t(d.pvid.includes(p) ? "v_pvid_yes" : "v_pvid_no") : "";
     }
-    getJSON("/vlan.json?vid=" + vid).then(function(d) {
-        $("vtitle").innerText = "VLAN " + vid + (d.name ? " (" + (d.name) + ")" : "");
-        $("vtitle").dataset.id = vid;
-        $("vtitle").dataset.name = d.name;
-        for (var p = 1; p <= S.n; p++) {
-            var setVal = 0;
-            if(d.untagged_members.includes(p)){setVal = 1;}
-            if(d.tagged_members.includes(p)){setVal = 2;}
-            segSet(p, setVal);
-            $("vp" + p).innerText = t(d.pvid.includes(p) ? "v_pvid_yes" : "v_pvid_no");
-        }
-        $("vmgmtpromote").checked = ($("vmgmtcur").dataset.id == vid);
-        toast(t("v_loaded", {
-            n: vid
-        }), "ok");
-        for (const vlanRow of $("vtable").tBodies[0].rows) {
-            vlanRow.className = vlanRow.firstChild.firstChild.dataset.id == vid ? "sel" : "";
-        }
-    }).catch(function() {
-        toast(t("v_notfound", {
-            n: vid
-        }), "err")
-    });
+    $("vmgmtpromote").checked = !!entry && entry.id === vlanManagement;
+    $("vmgmtpromote").disabled = !d || $("vmgmtpromote").checked;
+    $("vedit").inert = !d;
 }
 
 function vlan2str(i, n, t, u) {
     return ("vlan " + i + (n ? " " + n : "") + " " + t.map((x) => x + "t").concat(u).join(" ")).trim();
 }
 
-function pvidcmd(i, p) {
-    return "pvid " + p + " " + i;
-}
-
-function mySplit(a) {
-    if (a.trim() == "") return [];
-    return a.trim().split(",");
-}
-
 function vlanApply() {
-    var vid = $("vtitle").dataset.id;
-    var vname = $("vtitle").dataset.name;
-    if (!vid || vid < 1 || vid > 4094) {
-        toast(t("v_vid_err"), "err");
-        return;
-    }
+    if (!vlanSelected || $("vapply").disabled) return;
+    var vid = vlanSelected.id;
     var cmds = [],
         tagged = [],
         untagged = [];
@@ -3102,36 +3047,31 @@ function vlanApply() {
     }
     var taggedPorts = new Set(tagged);
     var untaggedPorts = new Set(untagged);
-    for (const vlanRow of $("vtable").tBodies[0].rows) {
-        var rowData = vlanRow.firstChild.firstChild.dataset;
-        if (rowData.id == vid) continue;
-        if (rowData.u === undefined || rowData.t === undefined) {
-            toast(t("v_members_unavailable"), "err");
-            return;
-        }
-        var previous = mySplit(rowData.u).map(Number);
+    for (var entry of vlanEntries.values()) {
+        if (entry.id === vid) continue;
+        var previous = entry.members.untagged_members;
         var remaining = previous.filter(function(port) { return !untagged.includes(port); });
-        var rowTagged = mySplit(rowData.t).map(Number);
+        var rowTagged = entry.members.tagged_members;
         remaining.forEach(function(port) { untaggedPorts.add(port); });
         rowTagged.forEach(function(port) { taggedPorts.add(port); });
         if (remaining.length !== previous.length)
-            cmds.push(vlan2str(rowData.id, rowData.name, rowTagged, remaining));
+            cmds.push(vlan2str(entry.id, entry.name, rowTagged, remaining));
     }
-    cmds.push(vlan2str(vid, vname, tagged, untagged));
+    var current = vlanSelected.members;
+    if (tagged.join() !== current.tagged_members.join() || untagged.join() !== current.untagged_members.join())
+        cmds.push(vlan2str(vid, vlanSelected.name, tagged, untagged));
     for (const port of taggedPorts)
-        if (!untaggedPorts.has(port)) cmds.push(pvidcmd(0, port));
-    for (const port of untagged) cmds.push(pvidcmd(vid, port));
-    if ($("vmgmtpromote").checked) {
-        /*must be the last command*/
+        if (!untaggedPorts.has(port) && (tagged.includes(port) || current.untagged_members.includes(port)))
+            cmds.push("pvid " + port + " 0");
+    for (const port of untagged)
+        if (!current.pvid.includes(port)) cmds.push("pvid " + port + " " + vid);
+    // Change management last, as this can move the switch to another VLAN.
+    if ($("vmgmtpromote").checked && vid !== vlanManagement) {
         cmds.push("vlan " + vid + " mgmt");
-    }
-    postCmd(cmds.join("\n"), true).then(function() {
-        toast(t("t_cmds", {
-            n: cmds.length
-        }), "ok")
-    }).then(vlanRefresh).catch(reportCmdError).then(function() {
-        vlanLoad(vid)
-    });
+        confirmModal(t("v_mgmt_q", {n: vid}), t("v_mgmt_d"), function() {
+            vlanUpdate(cmds.join("\n"), vid);
+        });
+    } else if (cmds.length) vlanUpdate(cmds.join("\n"));
 }
 $("vapply").addEventListener("click", vlanApply);
 $("vlan_add").addEventListener("click", function() {
@@ -3160,41 +3100,30 @@ function validVlanName(n) {
 }
 
 function addVlan() {
-    var vid = parseInt($("nvlid").value, 10);
-    if (!(vid >= 1 && vid <= 4094)) {
+    var vid = $("nvlid").valueAsNumber;
+    if (!Number.isInteger(vid) || vid < 1 || vid > 4094) {
         toast(t("v_vid_err"), "err");
         return;
     }
-    for (const r of $("vtable").tBodies[0].rows) {
-        if (r.firstChild.firstChild.dataset.id == vid) {
-            toast(t("v_vid_dup"), "err");
-            return;
-        }
+    if (vlanEntries.has(vid)) {
+        toast(t("v_vid_dup"), "err");
+        return;
     }
     var name = $("nvlname").value;
-    if (!validVlanName(name)) return false;
-    var cmd = "vlan " + vid + (name ? " " + name : "");
-    postCmd(cmd).then(function() {
-        closeModal();
-        vlanRefresh().then(function() {
-            vlanLoad(vid)
-        });
-    }).catch(function() {});
+    if (validVlanName(name)) vlanUpdate("vlan " + vid + (name ? " " + name : ""), vid);
 }
+
 tabHooks.vlan = {
     enter: function() {
+        $("vapply").disabled = $("vlan_add").disabled = true;
         needPorts(function() {
+            if (curTab !== "vlan") return;
             buildVlanEdit();
-            vlanRefresh().catch(function() {}).then(function() {
-                VlanInit();
-            })
-        })
-    },
+            vlanUpdate();
+        });
+    }
 };
 
-function VlanInit() {
-    vlanLoad($("vtable").tBodies[0].firstChild.firstChild.firstChild.dataset.id)
-};
 var l2Rows = [],
     l2SortCol = "pport",
     l2SortDir = -1,
@@ -4277,7 +4206,7 @@ function dhcpServerRender() {
 
 tabHooks.dhcp = {
     enter: function() {
-        Promise.all([pollInfo(), getJSON("/vlanlist.json")]).then(function(results) {
+        Promise.all([pollInfo(), getVlans()]).then(function(results) {
             var vlans = results[1];
             dhcpServerVlans = (vlans.vlan || []).map(function(entry) { return Number(entry.id); });
             dhcpManagementVlan = vlans.mgmt;
@@ -4533,7 +4462,7 @@ var multicastReload = ["igmp", "mld"].map(function(protocol) {
                 if (!match) throw new Error(t("feature_load_error"));
                 next.set(+match[1], match[2].split(" ").sort().join(" "));
             });
-            var list = await getJSON("/vlanlist.json");
+            var list = await getVlans();
             var previous = vlan.value;
             vlan.replaceChildren(...list.vlan.map(function(entry) {
                 return h("option", {value: entry.id,

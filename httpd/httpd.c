@@ -244,10 +244,10 @@ uint8_t parse_short(__xdata uint8_t *p)
 }
 
 
-/* ACL pages use bounded, complete decimal parameters. Do not let an absent
- * query read past the request path or a large number wrap into a valid index. */
-static bool acl_query(__xdata uint8_t *p, __code const char * __xdata prefix,
-		      __xdata uint8_t min, __xdata uint8_t max)
+/* Parse one complete decimal parameter. All upper bounds are at most
+ * 4094, so the next multiply by ten fits in short_parsed. */
+static bool index_query(__xdata uint8_t *p, __code const char * __xdata prefix,
+		      __xdata uint8_t min, __xdata uint16_t max)
 {
 	uint8_t digit;
 
@@ -1090,8 +1090,7 @@ newdata:
 				send_poe();
 #endif
 			} else if (!strcmp(q, "/vlan.json")) {
-				if (!query_args || !strstart(query_args, "vid=") ||
-				    parse_short(query_args + sizeof("vid=") - 1) || send_vlan(short_parsed))
+				if (!index_query(query_args, "vid=", 1, 4094) || send_vlan(short_parsed))
 					send_bad_request();
 			} else if (is_word(q, "/counters.json")) {
 				uint8_t cport = q[20] - '0';
@@ -1114,15 +1113,15 @@ newdata:
 			} else if (!strcmp(q, "/acl.json")) {
 				send_acl();
 			} else if (is_word(q, "/aclrule.json")) {
-				if (acl_query(query_args, "idx=", 1, 64))
+				if (index_query(query_args, "idx=", 1, 64))
 					send_acl_rules(short_parsed);
 				else send_bad_request();
 			} else if (is_word(q, "/aclrange.json")) {
-				if (acl_query(query_args, "kind=", 0, 2))
+				if (index_query(query_args, "kind=", 0, 2))
 					send_acl_ranges(short_parsed);
 				else send_bad_request();
 			} else if (is_word(q, "/aclmeter.json")) {
-				if (acl_query(query_args, "idx=", 0, 63))
+				if (index_query(query_args, "idx=", 0, 63))
 					send_acl_meters(short_parsed);
 				else send_bad_request();
 			} else if (!strcmp(q, "/aclfield.json")) {
@@ -1148,7 +1147,9 @@ newdata:
 			} else if (is_word(q, "/stpcnt.json")) {
 				send_stp_counters();
 			} else if (is_word(q, "/vlanlist.json")) {
-				send_vlanlist();
+				if (!query_args || index_query(query_args, "from=", 1, 4094))
+					send_vlanlist(query_args ? short_parsed : 1);
+				else send_bad_request();
 			} else if (is_word(q, "/snmp_config")) {
 				snmp_export_config();
 			} else if (is_word(q, "/config")) {
