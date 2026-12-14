@@ -110,6 +110,7 @@ class Handler(SimpleHTTPRequestHandler):
             "/lldp.json": self._api_lldp,
             "/lag.json": self._api_lag,
             "/mirror.json": self._api_mirror,
+            "/multicast.json": self._api_multicast,
             "/ports.json": self._api_ports,
             "/traffic.json": self._api_traffic,
             "/storm.json": self._api_storm,
@@ -658,6 +659,14 @@ class Handler(SimpleHTTPRequestHandler):
 
         last_called = now
         return ports
+
+    def _api_multicast(self):
+        now = time.monotonic()
+        activity = []
+        for port in range(1, PORTS + 1):
+            rates = (2, 4, 12, 36) if port % 2 else (0, 0, 0, 0)
+            activity.append([port, *(f"0x{int(now * rate):016x}" for rate in rates)])
+        return {"igmp": False, "groups": [], "activity": activity}
 
     def _api_traffic(self):
         global last_called, machine_config
