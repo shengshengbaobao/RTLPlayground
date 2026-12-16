@@ -57,9 +57,17 @@ static void sds_phy_init(void)
 	phy_write_mask(0x1, PHY_MMD30, 0xd, pval);
 }
 
-static void sds_init(void)
+static bool sds_init(void)
 {
-	sds_phy_init();
+	// MAC0 is on the RTL8224 on 8-port copper boards. Check its ID
+	// before configuring MMD30, including the N-series PCS swap.
+	__bit has_8224 = machine.sds_settings[0].usage == SDS_EPHY &&
+		machine.sds_settings[0].sds_settings_t.ephy.type == RTL8224;
+	__bit ready = true;
+	if (has_8224)
+		ready = rtl8224_wait_ready();
+	if (ready)
+		sds_phy_init();
 
 	if (machine_detected.isN) {
 		print_string("  N-settings");
@@ -67,15 +75,15 @@ static void sds_init(void)
 			// RX P/N swap for 8B/10B and 64B/66B respectively.
 			sds_modify(sds, 0, 0, 0, 0x0200);
 			sds_modify(sds, 6, 2, 0, 0x2000);
-			if (machine.sds_settings[sds].usage == SDS_EPHY &&
-			    machine.sds_settings[sds].sds_settings_t.ephy.type == RTL8224) {
+			if (sds == 0 && has_8224 && ready) {
 				// Apply the same 64B/66B polarity to the RTL8224 PCS at reset.
-				RTL8224_SDS_WRITE(0, 6, 2, 0x2000);
+				ready = rtl8224_sds_write(RTL8224_SDS_CMD(0, 6, 2), 0x2000);
 			}
 		}
 	}
 
 	print_string("\nsds_init done\n");
+	return ready;
 }
 
 
@@ -118,7 +126,7 @@ static bool sds0_find_phy(void)
 }
 #endif
 
-void static tm_init(void)
+static void tm_init(void)
 {
 	reg_read_m(RTL837X_TM_CTRL2);
 	sfr_mask_data(0, TM_CTRL2_EN_LATCH, 0);
@@ -138,7 +146,7 @@ void rtl837x_init(void) __banked
 		// LED_GLB_ACTIVE
 		reg_bit_set(0x65d8, 0x1d);
 
-	sds_init();
+	bool rtl8224_ok = sds_init();
 	// Disable all SERDES for configuration
 	REG_SET(RTL837X_REG_SDS_MODES, 0x000037ff);
 
@@ -154,15 +162,20 @@ void rtl837x_init(void) __banked
 	for (uint8_t sds = 0; sds < 2; sds++) {
 		enum sds_type usage = machine.sds_settings[sds].usage;
 		switch (usage) {
-			case SDS_EPHY:
+			case SDS_EPHY: {
 				uint8_t mac = sds ? MAC_SDS1 : MAC_SDS0;
 				uint8_t phy_type = machine.sds_settings[sds].sds_settings_t.ephy.type;
 				// uint8_t speed = get_phy_max_speed(phy_type);
 				switch (phy_type) {
 					case RTL8224:
-						phy_config_8224();
+						if (!rtl8224_ok || !phy_config_8224()) {
+							rtl8224_ok = false;
+							break;
+						}
 						sds_pcs_config(sds, SDS_10G_QXGMII, true);
-						rtl8224_phy_enable();
+						rtl8224_ok = rtl8224_phy_enable();
+						if (!rtl8224_ok)
+							sds_pcs_config(sds, SDS_OFF, false);
 						break;
 					case RTL8261BE:
 						phy_config_8261(mac);
@@ -182,10 +195,12 @@ void rtl837x_init(void) __banked
 						print_string("\tERROR: Unknown phy_type\n");
 				}
 				break;
-			case SDS_FIXED_LINK:
+			}
+			case SDS_FIXED_LINK: {
 				enum sds_modes mode = machine.sds_settings[sds].sds_settings_t.fl.mode;
 				sds_pcs_config(sds, mode, true);
 				break;
+			}
 			case SDS_SFP:
 			default:
 				sds_pcs_config(sds, SDS_OFF, false);
@@ -199,8 +214,15 @@ void rtl837x_init(void) __banked
 		reg_write_m(RTL837X_CFG_PHY_MDI_REVERSE);
 	}
 
+	// Keep the internal PHYs usable if the external quad did not start.
+	if (!rtl8224_ok) {
+		reg_read_m(RTL837X_REG_SMI_PORT_POLLING);
+		sfr_mask_data(0, 0x0f, 0);
+		reg_write_m(RTL837X_REG_SMI_PORT_POLLING);
+	}
+
 	// Disable PHYs for configuration
-	phy_write_mask(0xFF, PHY_MMD31, 0xa610, 0x2858);
+	phy_write_mask(rtl8224_ok ? 0xff : 0xf0, PHY_MMD31, 0xa610, 0x2858);
 
 	// Set bits 0x13 and 0x14 of 0x5fd4
 	// r5fd4:0002914a R5fd4-001a914a
@@ -213,7 +235,7 @@ void rtl837x_init(void) __banked
 	// [...]
 	///
 	uint16_t reg = 0x1238; // Port base register for the bits we set
-	for (char i = 0; i <= MACHINE_MAX_PORT; i++) {
+	for (uint8_t i = 0; i <= MACHINE_MAX_PORT; i++) {
 		if (machine.log_to_phys_port[i] != NOP)
 			// Bit 6 (0x40) enables replacement of the RTL-VLAN tag with an 802.1Q VLAN tag
 			REG_SET(reg, 0xf77);
@@ -240,15 +262,21 @@ void rtl837x_init(void) __banked
 
 
 	// enable EEE for all ports at 2.5G and 10G, but don't reset the PHYs
-	port_eee_enable_all(EEE_10G | EEE_2G5 | EEE_NORESET);
+	if (rtl8224_ok) {
+		port_eee_enable_all(EEE_10G | EEE_2G5 | EEE_NORESET);
+	} else {
+		for (uint8_t i = 4; i < 8; i++)
+			port_eee_enable(i, EEE_2G5 | EEE_NORESET);
+	}
 	
 	// TODO: patch the PHYs
 
 	// Re-enable PHY after configuration
 	uint16_t phy_mask = 0x00F0;
-	if (machine.isRTL8373)
-		phy_mask |= 0xFF;
-	else if (machine.sds_settings[0].usage == SDS_EPHY)
+	if (machine.isRTL8373) {
+		if (rtl8224_ok)
+			phy_mask |= 0x0f;
+	} else if (machine.sds_settings[0].usage == SDS_EPHY)
 		phy_mask |= 0x08;
 	if (machine.sds_settings[1].usage == SDS_EPHY)
 		phy_mask |= 0x100;
@@ -259,9 +287,10 @@ void rtl837x_init(void) __banked
 	// Otherwise, SFP-link is not detected/get a link.
 	reg_read_m(SMI_GLB_CTRL);
 	uint8_t set = 0x00;
-		if (machine.isRTL8373)
-		set = 0xF0; // mac 0-3
-	else if (machine.log_to_phys_port[MAC_SDS0] != NOP)
+	if (machine.isRTL8373) {
+		if (rtl8224_ok)
+			set = 0xF0; // mac 0-3
+	} else if (machine.log_to_phys_port[MAC_SDS0] != NOP)
 		set = 0x80; // mac 3
 	sfr_mask_data(1, 0xF0, set);
 	set = 0x0f; // default mac 4-7
