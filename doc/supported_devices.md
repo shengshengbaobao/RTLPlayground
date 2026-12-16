@@ -49,6 +49,7 @@ The following devices have been tested and are fully working:
 | LIANGUO  | HYWS-SGT0108S   | No      | [2G5F_20G_V1.01](devices/2G5F_20G_V1.01.md)                                           | 0.5M  | 8 + 1 |
 | LIANGUO  | SWTG024AS       | No      | [PCB-SWTG024AS-V2.0-17452](devices/PCB-SWTG024AS-V2.0-17452.md)                       | 0.5M  | 4 + 2 |
 | LIANGUO  | ZX-SWTGW215AS   | Yes     | [PCB-SWTG115AS-V2.0 / PCB-SWTG115AS-V2.1](devices/PCB-SWTG115AS-V2.0-16030.md)        | 2M    | 5 + 1 |
+| Mercury  | SE105M          | No      | [N10906](devices/N10906.md)                                                           | 0.5M  | 5 + 0 |
 | Mercury  | SE106 Pro       | Yes     | [2088501190 (V1.0)](devices/2088501190.md)                                            | 4M    | 4 + 2 |
 | Mercusys | MS108GS-M2      | No      | [2030501262](devices/2030501262.md)                                                   | 2M    | 8 + 0 |
 | MokerLink| 2G040210GSM     | Yes     | [2M-PCB43-V1.1](devices/2M-PCB43-V1.1.md)                                             |       | 4 + 2 |

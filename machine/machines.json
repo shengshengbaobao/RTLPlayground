@@ -294,6 +294,11 @@
     "pcb": "PCB_SWTG115AS_V2_0_16030"
   },
   {
+    "machine": "MERCURY_SE105M",
+    "friendly_name": "Mercury SE105M",
+    "pcb": "N10906"
+  },
+  {
     "machine": "MERCURY_SE106",
     "friendly_name": "Mercury SE106",
     "pcb": "2088500474"
