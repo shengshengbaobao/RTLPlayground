@@ -202,11 +202,6 @@ static bool sfp_module_read(uint8_t sfp)
 	uint8_t mode = sfp_rate_to_sds_config(rate);
 	if (mode == 0xff)
 		return false;
-	/* The MA5671A declares 1G but uses 2500BASE-X on the host side. */
-	if (mode == SDS_1000BASEX && sfp_speed[sfp] == SFP_SPEED_AUTO &&
-	    !strcmp(sfp_module_vendor[sfp], "HUAWEI") &&
-	    !strcmp(sfp_module_model[sfp], "MA5671A"))
-		mode = SDS_2500BASEX;
 	sds_pcs_config(sfp, mode, true);
 	__code const struct sfp_port *pins = &machine.sds_settings[sfp].sds_settings_t.sfp;
 	if (pins->tx_disable_until_ready) {

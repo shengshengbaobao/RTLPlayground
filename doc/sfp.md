@@ -17,6 +17,15 @@ the bit-rate. The EEPROM can be read via the MOD-DEF1 and MOD-DEF2 lines which
 provide a standard I2C interface to the standard 24C-EEPROM. The SoCs contain a simple
 I2C controller for reading such EEPROMs so that interfacing is very simple.
 
+## Host link rate
+
+Auto uses the rate advertised by the module EEPROM. Set the port rate
+explicitly when the module requires a different host interface. For example,
+a Huawei MA5671A that reports 1G and runs its host link at 2500BASE-X
+needs **2.5G** on the Ports page. For front-panel port 6 the equivalent
+console command is `sfp 6 2g5`. Save the configuration to keep the setting
+across reboots. Use `sfp 6 auto` to resume EEPROM-based selection.
+
 ## I2C Controller
 
 The I2C controller of the RTL8372/3 is very simple and probably designed specifically
