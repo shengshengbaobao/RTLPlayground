@@ -22,6 +22,7 @@ harness=r"""
 #define NUL 0
 #define PASSWORD "test-default"
 uint8_t flash_buf[256],cmd_buffer[64],save_cmd,err_status;
+uint8_t static_l2_entries[16];
 char passwd[32],image[1024],seen[16][64];int count;
 struct {uint32_t addr;uint16_t len;} flash_region;
 void strtox(char*d,const char*s){strcpy(d,s);}
@@ -34,7 +35,16 @@ void cmd_tokenize(void){err_status=cmd_buffer[0]=='#'?1:0;}
 void cmd_parser(void){assert(count<16);strcpy(seen[count++],(char*)cmd_buffer);}
 """
 tests=r"""
-void run(const char*s){memset(image,0,sizeof image);strncpy(image,s,sizeof image-1);count=0;execute_config();assert(save_cmd==1);}
+void run(const char *s) {
+    memset(image, 0, sizeof image);
+    strncpy(image, s, sizeof image - 1);
+    count = 0;
+    memset(static_l2_entries, 1, sizeof static_l2_entries);
+    execute_config();
+    assert(save_cmd == 1);
+    for (size_t i = 0; i < sizeof static_l2_entries; i++)
+        assert(!static_l2_entries[i]);
+}
 int main(void){
 run("one\ntwo\n");assert(count==2&&!strcmp(seen[1],"two"));
 run("one\rtwo\r");assert(count==2&&!strcmp(seen[0],"one"));
