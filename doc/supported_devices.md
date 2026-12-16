@@ -126,6 +126,7 @@ Build-verified board profiles awaiting hardware testing
 - [GRJ-4GT-2SX](adapted_targets.md)
 - [Lianguo LG-SG8T1 (WEB)](devices/SWTG018AS-A-V2.0.md)
 - [Mercury SE106 (2088500474)](devices/2088500474.md)
+- [Mercury SE106 V2.0 (2088500793)](devices/2088500793.md)
 - [Mercury SE106P 1.0.0 R (2088500677)](devices/2088500677.md)
 - [Mercury SE109 Pro V1.0 (2088500906)](devices/2088500906.md)
 - [MokerLink 2G05110GS](devices/PCB-SWTG115AS-V1.0-11639.md)
