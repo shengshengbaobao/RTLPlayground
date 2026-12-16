@@ -101,6 +101,15 @@ static void check_fallback(void)
 int main(void)
 {
 	alarm(10);
+	hw_reset();
+	hw_reg_set(RTL837X_REG_LED_GLB_ACTIVE, 0xffffffff);
+	machine_custom_init();
+	CHECK(hw_reg_get(RTL837X_REG_LED_GLB_ACTIVE) == 0xfcdb6880,
+	      "CM754 clears only the two LED polarity bits per RJ45 port");
+	hw_reg_set(RTL837X_REG_LED_GLB_ACTIVE, 0);
+	machine_custom_init();
+	CHECK(hw_reg_get(RTL837X_REG_LED_GLB_ACTIVE) == 0,
+	      "CM754 preserves inactive bits on the other LED pads");
 	CHECK(machine.mac_flash_offset == 0 && machine.reset_pin == GPIO48_I2C_SCL1,
 	      "CM754 uses the generated MAC and a separate GPIO48 reset button");
 	CHECK(RTL8224_SDS_CMD(0, 6, 2) == 0xc10c, "N-series PCS polarity command");

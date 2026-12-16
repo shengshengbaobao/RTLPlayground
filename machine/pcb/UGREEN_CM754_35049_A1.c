@@ -36,6 +36,15 @@ __code const struct machine machine = {
 };
 
 MACHINE_CUSTOM_INIT(
+	// Match the factory polarity on the 16 RJ45 LED pads only.
+	// The two-color LEDs show green at 2.5G and orange at lower rates.
+	reg_read_m(RTL837X_REG_LED_GLB_ACTIVE);
+	sfr_mask_data(0, 0x7f, 0);
+	sfr_mask_data(1, 0x97, 0);
+	sfr_mask_data(2, 0x24, 0);
+	sfr_mask_data(3, 0x03, 0);
+	reg_write_m(RTL837X_REG_LED_GLB_ACTIVE);
+
 	REG_SET(RTL837X_REG_LED_GLB_IO_EN, 0x7f24977fUL);
 	reg_read_m(RTL837X_PIN_MUX_0);
 	sfr_mask_data(0, 0xff, 0x80);
