@@ -3,15 +3,6 @@ DEFAULT_CONFIG_LOCATION = 454656
 CONFIG_LOCATION = 458752
 HTML_LOCATION = 262144
 HTML_LIMIT = $(DEFAULT_CONFIG_LOCATION)
-ifneq ($(strip $(PSE_IMAGE)),)
-ifneq ($(MACHINE),KEEPLINK_KP_9000_9XHPML_X_V3_1)
-$(error PSE_IMAGE requires MACHINE=KEEPLINK_KP_9000_9XHPML_X_V3_1)
-endif
-PSE_LOCATION = 393216
-PSE_LIMIT = 425984
-PSE_SHA256 = 401d91bd543feb573ef9ecb99644c456c6f382cecbfcc346ffe89ea4f0d5676b
-HTML_LIMIT = $(PSE_LOCATION)
-endif
 
 # Startup configuration embedded in the image. Override it to build a specific
 # machine with its own configuration: make MACHINE=<name> CONFIG=<file>
@@ -138,7 +129,15 @@ ifeq ($(TELNET),1)
 	CC_FLAGS += -DTELNET_CONSOLE
 endif
 ifneq ($(strip $(PSE_IMAGE)),)
-	CC_FLAGS += -DPOE_RTL8238B -DPSE_IMG_ADDR=$(PSE_LOCATION)UL
+# A bare PCB can be shared with a non-PoE variant. Require an explicit
+# machine capability before reserving flash space or compiling a driver.
+override PSE_PROFILE := $(shell jq -er --arg machine "$(MACHINE)" '.[] | select(.machine == $$machine) | .pse_profile // empty' $(MACHINE_REGISTRY))
+ifeq ($(strip $(PSE_PROFILE)),)
+$(error PSE_IMAGE requires a machine with a PSE profile)
+endif
+include machine/poe/$(PSE_PROFILE).mk
+HTML_LIMIT := $(PSE_LOCATION)
+CC_FLAGS += $(PSE_FLAGS)
 endif
 
 ifeq ($(CI),1)
@@ -207,7 +206,7 @@ all: $(VERSION_HEADER) $(BUILDDIR)/rtlplayground.img $(CONFIG) $(CONFIG_STAMP) $
 	"$(TOOLS_BUILDDIR)/fileadder" -a $(CONFIG_LOCATION) -s $(IMAGESIZE) -l $(IMAGESIZE) -d "$(CONFIG)" "$$tmp"; \
 	"$(TOOLS_BUILDDIR)/fileadder" -a $(HTML_LOCATION) -s $(IMAGESIZE) -l $(HTML_LIMIT) -z -d "$(HTML_MIN)" -b BANK1 "$$tmp"; \
 	if [ -n "$(PSE_IMAGE)" ]; then \
-		printf '%s  %s\n' '$(PSE_SHA256)' '$(PSE_IMAGE)' | sha256sum --check --status || { echo 'ERROR: Expected the verified RTL8238B image for this board.' >&2; exit 1; }; \
+		printf '%s  %s\n' '$(PSE_SHA256)' '$(PSE_IMAGE)' | sha256sum --check --status || { echo 'ERROR: PSE image does not match the selected machine profile.' >&2; exit 1; }; \
 		"$(TOOLS_BUILDDIR)/fileadder" -n -a $(PSE_LOCATION) -s $(IMAGESIZE) -l $(PSE_LIMIT) -d "$(PSE_IMAGE)" "$$tmp"; \
 	fi; \
 	"$(TOOLS_BUILDDIR)/crc_calculator" -u "$$tmp"; \
@@ -247,7 +246,6 @@ ifneq ($(strip $(MACHINE_SRC)),)
 $(MACHINE_SRC):
 	@echo "ERROR: selected machine has no PCB source (expected $(MACHINE_SRC))." >&2
 	@echo "       See machine/machines.json and machine/pcb/*.c for supported machines." >&2
-	@echo "       Example: make MACHINE=KP_9000_6XHML_X2" >&2
 	@false
 endif
 endif
@@ -334,7 +332,7 @@ ifeq ($(TELNET),1)
 SRCS += telnetd.c
 endif
 ifneq ($(strip $(PSE_IMAGE)),)
-SRCS += poe_rtl8238b.c
+SRCS += $(PSE_DRIVER)
 endif
 
 OBJS = ${SRCS:%.c=$(BUILDDIR)/%.rel}

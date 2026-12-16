@@ -235,7 +235,8 @@
   {
     "machine": "KEEPLINK_KP_9000_9XHPML_X_V3_1",
     "friendly_name": "keepLiNK KP-9000-9XHPML-X",
-    "pcb": "2M_PCB23_V3_1"
+    "pcb": "2M_PCB23_V3_1",
+    "pse_profile": "rtl8238b-dual"
   },
   {
     "machine": "KEEPLINK_KP_9000_9XHML_X_V3_1",
