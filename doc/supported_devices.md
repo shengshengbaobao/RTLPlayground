@@ -114,6 +114,10 @@ Experimental PR #561 profiles and validation status: [Lianguo and SEEKER](adapte
 - [Lianguo 2G5F4_10G2 V1.01](devices/LIANGUO_2G5F4_10G2_V1_01.md)
 - [SEEKER RTL-4GT-2S+ V1.03](devices/SEEKER_RTL_4GT_2S_PLUS_V1_03.md)
 
+Limited hardware verification
+
+- [UGREEN CM754 A1](devices/UGREEN-CM754-35049-A1.md) — 1 GbE on port 4 and 2.5 GbE on port 7, with forwarding between them. SFP+ remains untested.
+
 Build-verified board profiles awaiting hardware testing
 
 - [DOTX DX-1006N](devices/DOTX_DX_1006N.md)
@@ -141,6 +145,5 @@ LEDE board profiles awaiting local hardware verification:
 - [Sirivision SR-S25G2106F](devices/S25G2106FP_V1.1.md)
 - [Tenda TEM2005D](devices/10061921-V1.1.md)
 - [UGREEN CM753 A1](devices/UGREEN-CM753.md)
-- [UGREEN CM754 A1](devices/UGREEN-CM754.md)
 - [ZX-SWTG015AS](devices/PCB-SWTG115AS-V1.0-11639.md)
 - [ZX-SWTG018AS](devices/PCB-SWTG118AS-V1.0-11430.md)

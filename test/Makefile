@@ -42,6 +42,7 @@ TESTS = $(BUILDDIR)/test_cmd_editor \
         $(BUILDDIR)/test_dhcp_snoop \
         $(BUILDDIR)/test_ping \
         $(BUILDDIR)/test_wol \
+        $(BUILDDIR)/test_rtl8224 \
         $(BUILDDIR)/test_gpio_exp \
         $(BUILDDIR)/test_serdes_se106 \
         $(BUILDDIR)/test_serdes_dx1006n \
@@ -105,6 +106,10 @@ $(BUILDDIR)/test_igmp: test_igmp.c $(SRCROOT)/rtl837x_igmp.c | $(BUILDDIR)
 # rtl837x_pins.c is compiled UNMODIFIED from the firmware tree.
 $(BUILDDIR)/test_gpio_exp: test_gpio_exp.c hw_mock.c $(SRCROOT)/rtl837x_pins.c hw_mock.h | $(BUILDDIR)
 	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@ $(LDFLAGS)
+
+$(BUILDDIR)/test_rtl8224: CFLAGS += -I$(SRCROOT)/machine -DFRIENDLY_NAME='"UGREEN CM754"'
+$(BUILDDIR)/test_rtl8224: test_rtl8224.c hw_mock.c $(SRCROOT)/rtl837x_init.c $(SRCROOT)/rtl837x_phy.c $(SRCROOT)/rtl837x_pins.c $(SRCROOT)/timer.c $(SRCROOT)/machine/pcb/UGREEN_CM754_35049_A1.c $(SRCROOT)/rtl837x_phy.h $(SRCROOT)/machine.h hw_mock.h | $(BUILDDIR)
+	$(CC) $(CFLAGS) -ffunction-sections -fdata-sections $(filter %.c,$^) -o $@ $(LDFLAGS) -Wl,--gc-sections
 
 # Exercise the same SerDes code and board definitions linked into firmware.
 $(BUILDDIR)/test_serdes_se106: CFLAGS += -DRTLP_TEST_SE106=1 -DFRIENDLY_NAME='"Mercury SE106"'
