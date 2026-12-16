@@ -202,8 +202,6 @@ struct machine {
 	// Copper PHY MDI polarity. Use MDI_CFG(), MDI_CFG_KEEP_RESET, or zero
 	// for the legacy setting.
 	uint8_t mdi_cfg;
-	// Reapply SDS1 calibration when configuring the SFP module.
-	uint8_t sfp_sds1_recalibrate;
 	uint8_t sds_flags[2];
 	struct gpio_exp gpio_exp;
 };
@@ -212,7 +210,30 @@ struct machine_runtime
 {
 	uint8_t isRTL8373 : 1;
 	uint8_t isN : 1;
+	uint16_t failed_phys;
 };
+
+extern __xdata struct machine_runtime machine_detected;
+
+#ifdef MACHINE_BOARD_HEADER
+#include MACHINE_BOARD_HEADER
+#endif
+
+#ifdef BOARD_SERDES_CONFIG
+void machine_serdes_config(uint8_t sds, enum sds_modes mode) __banked;
+#endif
+#ifdef BOARD_PHY_INIT
+bool machine_phy_init(uint8_t mac) __banked;
+#endif
+
+// Logical MACs can share a management interface with a different data lane.
+#ifdef BOARD_SMI_SOURCE
+#define SMI_PORT(mac) ((mac) == BOARD_SMI_SOURCE ? BOARD_SMI_TARGET : (mac))
+#else
+#define SMI_PORT(mac) (mac)
+#endif
+
+#define PHY_FAILED(mac) ((machine_detected.failed_phys & ((uint16_t)1 << (mac))) != 0)
 
 #define EPHY_RTL8224(pin_reset)           \
     {                                     \

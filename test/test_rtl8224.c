@@ -64,7 +64,6 @@ void sds_pcs_config(uint8_t s, enum sds_modes mode, bool inband)
 	if (s == 1)
 		sds1++;
 }
-void port_eee_enable_all(uint8_t speed) { eee = 0xff; }
 void port_eee_enable(uint8_t port, uint8_t speed) { eee |= 1u << port; }
 
 static void start(bool is_n, uint16_t id, bool stuck, bool smi_stuck)

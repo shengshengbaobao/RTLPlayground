@@ -1215,7 +1215,7 @@ void check_links(void)
 
 		for (uint8_t port = 0; port < CPU_LOGICAL_PORT; port++) {
 			// Skip unused ports
-			if (machine.log_to_phys_port[port] == NOP)
+			if (machine.log_to_phys_port[port] == NOP || PHY_FAILED(port))
 				continue;
 			uint8_t new;
 			uint8_t old;
@@ -1449,10 +1449,13 @@ void setup_clock(void)
 }
 
 
-/*
- * Write a register reg of multipule phys, using a mask to select them, in page page
- * Data to be written is in v
- */
+// Keep SMI transactions as leaf functions so SDCC can overlay their parameters.
+// C4 selects the bus and C5 supplies its local write mask.
+#ifdef BOARD_SMI_LOCAL_MASK
+#define SMI_MASK(mask) ((mask) == PORT_BIT(BOARD_SMI_TARGET) ? BOARD_SMI_LOCAL_MASK : (uint8_t)(mask))
+#else
+#define SMI_MASK(mask) ((uint8_t)(mask))
+#endif
 void phy_write_mask(uint16_t phy_mask, uint8_t dev_id, uint16_t reg, uint16_t v)
 {
 #ifdef REGDBG
@@ -1460,7 +1463,7 @@ void phy_write_mask(uint16_t phy_mask, uint8_t dev_id, uint16_t reg, uint16_t v)
 	print_byte(v>>8); print_byte(v); write_char(' ');
 #endif
 	SFR_DATA_U16 = v;			    // SFR_A6, SFR_A7
-	SFR_SMI_PHYMASK = phy_mask;		// SFR_C5
+	SFR_SMI_PHYMASK = SMI_MASK(phy_mask);		// SFR_C5
 	SFR_SMI_REG_U16 = reg;			// SFR_C2, SFR_C3
 	SFR_SMI_DEV = (phy_mask >> 8) | dev_id  << 3 | 2; // SFR_C4: bit 2 can also be set for some option
 	SFR_EXEC_GO = SFR_EXEC_WRITE_SMI;
@@ -1474,13 +1477,16 @@ void phy_write_mask(uint16_t phy_mask, uint8_t dev_id, uint16_t reg, uint16_t v)
  */
 void phy_write(uint8_t phy_id, uint8_t dev_id, uint16_t reg, uint16_t v)
 {
-	uint16_t phy_mask =  bit_mask[phy_id];
+	if (phy_id >= 16 || PHY_FAILED(phy_id))
+		return;
+	phy_id = SMI_PORT(phy_id);
+	uint16_t phy_mask = bit_mask[phy_id];
 #ifdef REGDBG
 	print_string("P"); print_byte(phy_mask>>8); print_byte(phy_mask); print_byte(dev_id); write_char('.'); print_byte(reg>>8); print_byte(reg); write_char(':');
 	print_byte(v>>8); print_byte(v); write_char(' ');
 #endif
 	SFR_DATA_U16 = v;			    // SFR_A6, SFR_A7
-	SFR_SMI_PHYMASK = phy_mask;		// SFR_C5
+	SFR_SMI_PHYMASK = SMI_MASK(phy_mask);		// SFR_C5
 	SFR_SMI_REG_U16 = reg;			// SFR_C2, SFR_C3
 	SFR_SMI_DEV = (phy_mask >> 8) | dev_id  << 3 | 2; // SFR_C4: bit 2 can also be set for some option
 	SFR_EXEC_GO = SFR_EXEC_WRITE_SMI;
@@ -1496,6 +1502,11 @@ void phy_write(uint8_t phy_id, uint8_t dev_id, uint16_t reg, uint16_t v)
  */
 void phy_read(uint8_t phy_id, uint8_t dev_id, uint16_t reg)
 {
+	if (phy_id <= MAC_SDS1 && PHY_FAILED(phy_id)) {
+		SFR_DATA_U16 = 0xffff;
+		return;
+	}
+	phy_id = SMI_PORT(phy_id);
 #ifdef REGDBG
 	print_string("p"); print_byte(phy_id); print_byte(dev_id); write_char('.'); print_byte(reg>>8); print_byte(reg); write_char(':');
 #endif
@@ -1513,15 +1524,18 @@ void phy_read(uint8_t phy_id, uint8_t dev_id, uint16_t reg)
 }
 
 /*
- * Modify a register reg of phy phy_id, in page page
+ * Modify a PHY register
  * Set: bit mask of bits to set.
  * Mask: bit mask of bits to clear.
 
- * Note: We assume that the registers `SFR_SMI_REG_U16`, `SFR_SMI_PHY` and `SFR_SMI_DEV` 
+ * Note: We assume that the registers `SFR_SMI_REG_U16`, `SFR_SMI_PHY` and `SFR_SMI_DEV`
  * keep there value, and dont have to be rewritten everytime.
  */
 void phy_modify(uint8_t phy_id, uint8_t dev_id, uint16_t reg, uint16_t mask, uint16_t set)
 {
+	if (phy_id >= 16 || PHY_FAILED(phy_id))
+		return;
+	phy_id = SMI_PORT(phy_id);
 	uint8_t smi_phy = dev_id << 3 | 2;
 
 	// Read the data
@@ -1542,7 +1556,7 @@ void phy_modify(uint8_t phy_id, uint8_t dev_id, uint16_t reg, uint16_t mask, uin
 	// Write it back
 	SFR_SMI_REG_U16 = reg;
 	SFR_DATA_U16 = data;
-	SFR_SMI_PHYMASK = phy_mask;		// SFR_C5
+	SFR_SMI_PHYMASK = SMI_MASK(phy_mask);		// SFR_C5
 	SFR_SMI_DEV = smi_phy | (phy_mask >> 8);
 	SFR_EXEC_GO = SFR_EXEC_WRITE_SMI;
 	do {

@@ -23,11 +23,8 @@ static void sds_phy_init(void)
 {
 	phy_read(0, PHY_MMD30, 0xd);
 	uint16_t pval = SFR_DATA_U16;
-#ifdef BOARD_S25G2106FP_V1_1
-	// Some board revisions leave MAC0 without a PHY.
 	if (pval == 0xffff)
 		return;
-#endif
 
 	// PHY Initialization:
 	REG_WRITE(0x2f8, 0, 0, pval >> 8, pval);
@@ -44,10 +41,8 @@ static void sds_phy_init(void)
 
 	phy_read(0, PHY_MMD30, 0xd);
 	pval = SFR_DATA_U16;
-#ifdef BOARD_S25G2106FP_V1_1
 	if (pval == 0xffff)
 		return;
-#endif
 
 	REG_WRITE(0x2f8, 0, 0, pval >> 8, pval);
 
@@ -66,7 +61,7 @@ static bool sds_init(void)
 	__bit ready = true;
 	if (has_8224)
 		ready = rtl8224_wait_ready();
-	if (ready)
+	if (has_8224 && ready)
 		sds_phy_init();
 
 	if (machine_detected.isN) {
@@ -87,45 +82,6 @@ static bool sds_init(void)
 }
 
 
-#ifdef BOARD_S25G2106FP_V1_1
-static void sds0_phy_address(uint8_t address)
-{
-	reg_read_m(RTL837X_REG_SMI_PORT0_5_ADDR);
-	// MAC3's five PHY address bits start at bit 15.
-	sfr_mask_data(1, 0x80, address << 7);
-	sfr_mask_data(2, 0x0f, address >> 1);
-	reg_write_m(RTL837X_REG_SMI_PORT0_5_ADDR);
-}
-
-static bool sds0_has_rtl8221b(void)
-{
-	phy_read(MAC_SDS0, PHY_MMD_PMAPMD, 2);
-	if (SFR_DATA_U16 != 0x001c)
-		return false;
-	phy_read(MAC_SDS0, PHY_MMD_PMAPMD, 3);
-	return SFR_DATA_U16 == 0xc849 || SFR_DATA_U16 == 0xc84a;
-}
-
-static bool sds0_find_phy(void)
-{
-	uint8_t configured = machine.sds_settings[0].sds_settings_t.ephy.phy_addr;
-
-	if (sds0_has_rtl8221b())
-		return true;
-	// Address zero is the RTL8221 broadcast address.
-	for (__xdata uint8_t address = 1; address < 32; address++) {
-		if (address == configured)
-			continue;
-		sds0_phy_address(address);
-		if (sds0_has_rtl8221b())
-			return true;
-	}
-	sds0_phy_address(configured);
-	print_string("SDS0 RTL8221B not found\n");
-	return false;
-}
-#endif
-
 static void tm_init(void)
 {
 	reg_read_m(RTL837X_TM_CTRL2);
@@ -133,6 +89,19 @@ static void tm_init(void)
 	reg_write_m(RTL837X_TM_CTRL2);
 }
 
+
+static void set_phy_power(uint16_t ports, __xdata uint16_t value)
+{
+#ifdef BOARD_SMI_SOURCE
+	// A PHY routed to another bus needs a separate local write mask.
+	if (ports & PORT_BIT(BOARD_SMI_SOURCE)) {
+		phy_write(BOARD_SMI_SOURCE, PHY_MMD31, 0xa610, value);
+		ports &= ~PORT_BIT(BOARD_SMI_SOURCE);
+	}
+#endif
+	if (ports)
+		phy_write_mask(ports, PHY_MMD31, 0xa610, value);
+}
 
 void rtl837x_init(void) __banked
 {
@@ -146,6 +115,7 @@ void rtl837x_init(void) __banked
 		// LED_GLB_ACTIVE
 		reg_bit_set(0x65d8, 0x1d);
 
+	machine_detected.failed_phys = 0;
 	bool rtl8224_ok = sds_init();
 	// Disable all SERDES for configuration
 	REG_SET(RTL837X_REG_SDS_MODES, 0x000037ff);
@@ -182,9 +152,12 @@ void rtl837x_init(void) __banked
 						sds_pcs_config(sds, SDS_10G_USXGMII, true);
 						break;
 					case RTL8221B:
-#ifdef BOARD_S25G2106FP_V1_1
-						if (sds == 0 && !sds0_find_phy())
+#ifdef BOARD_PHY_INIT
+						if (!machine_phy_init(mac)) {
+							machine_detected.failed_phys |= PORT_BIT(mac);
+							print_string("External PHY unavailable\n");
 							break;
+						}
 #endif
 						phy_config_8221b(sds);
 						// Allways start with SGMII.
@@ -214,15 +187,18 @@ void rtl837x_init(void) __banked
 		reg_write_m(RTL837X_CFG_PHY_MDI_REVERSE);
 	}
 
-	// Keep the internal PHYs usable if the external quad did not start.
-	if (!rtl8224_ok) {
-		reg_read_m(RTL837X_REG_SMI_PORT_POLLING);
-		sfr_mask_data(0, 0x0f, 0);
-		reg_write_m(RTL837X_REG_SMI_PORT_POLLING);
-	}
+	if (!rtl8224_ok)
+		machine_detected.failed_phys |= 0x0f;
 
-	// Disable PHYs for configuration
-	phy_write_mask(rtl8224_ok ? 0xff : 0xf0, PHY_MMD31, 0xa610, 0x2858);
+	// Use data MACs for polling and the SMI route for software PHY writes.
+	__xdata uint16_t active = MACHINE_PORT_MASK & ~machine_detected.failed_phys;
+	__xdata uint16_t phy_mask = active & (machine.isRTL8373 ? 0xff : 0xf0);
+	if (machine.sds_settings[0].usage == SDS_EPHY)
+		phy_mask |= active & PORT_BIT(MAC_SDS0);
+	if (machine.sds_settings[1].usage == SDS_EPHY)
+		phy_mask |= active & PORT_BIT(MAC_SDS1);
+	REG_SET(RTL837X_REG_SMI_PORT_POLLING, phy_mask);
+	set_phy_power(phy_mask, 0x2858);
 
 	// Set bits 0x13 and 0x14 of 0x5fd4
 	// r5fd4:0002914a R5fd4-001a914a
@@ -261,42 +237,17 @@ void rtl837x_init(void) __banked
 	reg_bit_set(RTL837X_REG_HW_CONF, 0);
 
 
-	// enable EEE for all ports at 2.5G and 10G, but don't reset the PHYs
-	if (rtl8224_ok) {
-		port_eee_enable_all(EEE_10G | EEE_2G5 | EEE_NORESET);
-	} else {
-		for (uint8_t i = 4; i < 8; i++)
-			port_eee_enable(i, EEE_2G5 | EEE_NORESET);
+	// Configure EEE only for copper PHYs that completed startup.
+	for (uint8_t port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++) {
+		if (phy_mask & PORT_BIT(port))
+			port_eee_enable(port, EEE_10G | EEE_2G5 | EEE_NORESET);
 	}
-	
-	// TODO: patch the PHYs
+	set_phy_power(phy_mask, 0x2058);
 
-	// Re-enable PHY after configuration
-	uint16_t phy_mask = 0x00F0;
-	if (machine.isRTL8373) {
-		if (rtl8224_ok)
-			phy_mask |= 0x0f;
-	} else if (machine.sds_settings[0].usage == SDS_EPHY)
-		phy_mask |= 0x08;
-	if (machine.sds_settings[1].usage == SDS_EPHY)
-		phy_mask |= 0x100;
-	phy_write_mask(phy_mask, PHY_MMD31, 0xa610, 0x2058);
-
-	// Enables MAC access, SMI_GLB_CTRL
-	// SMI_POLLING bit 12..21 needed to be set when the MAC is used even without a PHY.
-	// Otherwise, SFP-link is not detected/get a link.
+	// SFP MACs need link polling, even though they have no copper PHY.
 	reg_read_m(SMI_GLB_CTRL);
-	uint8_t set = 0x00;
-	if (machine.isRTL8373) {
-		if (rtl8224_ok)
-			set = 0xF0; // mac 0-3
-	} else if (machine.log_to_phys_port[MAC_SDS0] != NOP)
-		set = 0x80; // mac 3
-	sfr_mask_data(1, 0xF0, set);
-	set = 0x0f; // default mac 4-7
-	if (machine.log_to_phys_port[MAC_SDS1] != NOP)
-		set |= 0x10; // mac 8
-	sfr_mask_data(2, 0x1f, set);
+	sfr_mask_data(1, 0xf0, active << 4);
+	sfr_mask_data(2, 0x1f, active >> 4);
 	reg_write_m(SMI_GLB_CTRL);
 
 	print_string("\nrtl837x_init done\n");

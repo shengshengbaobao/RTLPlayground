@@ -112,8 +112,10 @@ endif
 ifneq ($(MACHINE_PCB_NAME),)
 	MACHINE_CC_FLAGS += -DMACHINE_PCB_NAME=$(MACHINE_PCB_NAME)
 endif
-ifeq ($(MACHINE_PCB_NAME),S25G2106FP_V1_1)
-MACHINE_CC_FLAGS += -DBOARD_S25G2106FP_V1_1
+# PCB hooks are shared by aliases and by direct PCB builds.
+MACHINE_BOARD_HEADER := $(wildcard machine/pcb/$(basename $(notdir $(realpath $(MACHINE_SRC)))).h)
+ifneq ($(MACHINE_BOARD_HEADER),)
+	MACHINE_CC_FLAGS += -DMACHINE_BOARD_HEADER='"$(MACHINE_BOARD_HEADER)"'
 endif
 MACHINE_PORT_FLAGS := $(shell python3 tools/port_map.py $(MACHINE_SRC) $(MACHINE_CHIPSET))
 ifeq ($(strip $(MACHINE_PORT_FLAGS)),)
@@ -463,10 +465,14 @@ machine_check: $(SDCC) $(MACHINE_REGISTRY)
 	CHIPSET_SOURCE=machine/pcb/$${PCB}.c; \
 	CHIPSET=$$(sed -n 's/^#define MACHINE_CHIPSET //p' $$CHIPSET_SOURCE 2>/dev/null | head -n 1); \
 	test -n "$$CHIPSET" || { echo "ERROR: $$CHIPSET_SOURCE has no MACHINE_CHIPSET definition." >&2; exit 1; }; \
+	BOARD_HEADER=$$(realpath "$$CHIPSET_SOURCE"); BOARD_HEADER=$${BOARD_HEADER%.c}.h; \
+	EXTRA=(); \
+	if [ -f "$$BOARD_HEADER" ]; then EXTRA+=("-DMACHINE_BOARD_HEADER=\"$$BOARD_HEADER\""); fi; \
+	if [ -n "$$PROFILE" ]; then EXTRA+=("-DMACHINE_PROFILE_HEADER=\"$$PROFILE\""); fi; \
 	PORT_FLAGS=$$(python3 tools/port_map.py "$$CHIPSET_SOURCE" "$$CHIPSET"); \
-	$(CC) $(CC_FLAGS) $$PORT_FLAGS -DMACHINE_CHIPSET=$$CHIPSET "-DFRIENDLY_NAME=\"$$FRIENDLY_NAME\"" -DMACHINE_PCB_NAME=$${PCB} -MMD -o $(BUILDDIR)/tmp/machine_check -c $$CHIPSET_SOURCE; \
+	$(CC) $(CC_FLAGS) "$${EXTRA[@]}" $$PORT_FLAGS -DMACHINE_CHIPSET=$$CHIPSET "-DFRIENDLY_NAME=\"$$FRIENDLY_NAME\"" -DMACHINE_PCB_NAME=$${PCB} -MMD -o $(BUILDDIR)/tmp/machine_check -c $$CHIPSET_SOURCE; \
 	if ! grep -q 'MACHINE_CUSTOM_INIT(' $$CHIPSET_SOURCE; then \
-		$(CC) $(CC_FLAGS) $$PORT_FLAGS -DMACHINE_CHIPSET=$$CHIPSET "-DFRIENDLY_NAME=\"$$FRIENDLY_NAME\"" -DMACHINE_PCB_NAME=$${PCB} -MMD -o $(BUILDDIR)/tmp/machine_check -c $(MACHINE_INIT_DEFAULT); \
+		$(CC) $(CC_FLAGS) "$${EXTRA[@]}" $$PORT_FLAGS -DMACHINE_CHIPSET=$$CHIPSET "-DFRIENDLY_NAME=\"$$FRIENDLY_NAME\"" -DMACHINE_PCB_NAME=$${PCB} -MMD -o $(BUILDDIR)/tmp/machine_check -c $(MACHINE_INIT_DEFAULT); \
 	fi; \
 	done
 	@rm -rf $(BUILDDIR)/tmp

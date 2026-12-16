@@ -291,6 +291,13 @@ every code bank.
 The hook is compiled with the PCB definition, so every machine that includes
 that PCB source uses the same initialization.
 
+A PCB needing a PHY or SerDes hook can declare its capabilities in
+`machine/pcb/<MACHINE_PCB>.h`. The build selects this header from the
+resolved PCB source for both machine and direct PCB builds. Implement
+`machine_phy_init(mac)` or `machine_serdes_config(sds, mode)` in that
+PCB source. Keep per-board register tables there. The per-machine
+`profile_header` still selects early boot settings independently.
+
 ## Step 3: build and verify
 
 ```

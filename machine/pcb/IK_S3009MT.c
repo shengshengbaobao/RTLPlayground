@@ -3,7 +3,6 @@
 
 __code const struct machine machine = {
 	MACHINE_COMMON_SETTING,
-	.sfp_sds1_recalibrate = 1,
 	.log_to_phys_port = { 1, 2, 3, 4, 5, 6, 7, 8, 9 },
 
 	.sds_settings[0] = EPHY_RTL8224(GPIO_NA),
@@ -40,3 +39,19 @@ __code const struct machine machine = {
 	},
 	.led_mux_custom = 0,
 };
+
+#pragma codeseg BANK2
+
+// Reapply the board's RX calibration after each active SDS1 mode change.
+void machine_serdes_config(uint8_t sds, enum sds_modes mode) __banked
+{
+	if (sds != 1 || !machine_detected.isRTL8373)
+		return;
+	sds_write_v(sds, 0x21, 0x00, 0x4906);
+	sds_write_v(sds, 0x36, 0x05, 0x4000);
+	sds_write_v(sds, 0x1f, 0x02, 0x001f);
+	if (machine_detected.isN && mode == SDS_10GBASER)
+		sds_modify(sds, 0x06, 0x02, 0x2000, 0x2000);
+	else if (machine_detected.isN && mode == SDS_1000BASEX)
+		sds_modify(sds, 0x00, 0x00, 0x0200, 0x0200);
+}

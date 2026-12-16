@@ -855,6 +855,8 @@ uint16_t port_isolation_get(uint8_t port) __banked
 
 void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 {
+	if (!MACHINE_PORT_VALID(port) || PHY_FAILED(port))
+		return;
 	if (port_to_sds_usage(port) == SDS_SFP) {
 		print_string("EEE can't be enabled for SFP port "); print_phys_port(port); print_string("\n");
 		return;
@@ -918,7 +920,7 @@ void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 
 void port_eee_disable(uint8_t port) __banked
 {
-	if (port_to_sds_usage(port) == SDS_SFP)
+	if (!MACHINE_PORT_VALID(port) || PHY_FAILED(port) || port_to_sds_usage(port) == SDS_SFP)
 		return;
 
 	print_string("EEE off for "); print_phys_port(port); write_char('\n');

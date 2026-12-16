@@ -143,8 +143,7 @@ static void cabletest_print(void)
 
 bool cabletest_supported(uint8_t port) __banked
 {
-	if ((uint8_t)(port - MACHINE_MIN_PORT) > MACHINE_MAX_PORT - MACHINE_MIN_PORT ||
-	    machine.log_to_phys_port[port] == NOP)
+	if (!MACHINE_PORT_VALID(port) || PHY_FAILED(port))
 		return false;
 	if (port >= 4 && port <= 7)
 		return true;

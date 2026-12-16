@@ -464,16 +464,9 @@ void sds_pcs_config(uint8_t sds, __xdata enum sds_modes interface, __xdata bool 
 	print_string_no_syslog("Patch: patch_data_mac: ");
 	serdes_apply_patch(sds, patch_data_mac);
 
-	// The IK-S3009MT needs its SDS1 calibration reapplied after a mode change.
-	if (sds == 1 && machine.sfp_sds1_recalibrate && machine_detected.isRTL8373) {
-		sds_write_v(sds, 0x21, 0x00, 0x4906);
-		sds_write_v(sds, 0x36, 0x05, 0x4000);
-		sds_write_v(sds, 0x1f, 0x02, 0x001f);
-		if (machine_detected.isN && interface == SDS_10GBASER)
-			sds_modify(sds, 0x06, 0x02, 0x2000, 0x2000);
-		else if (machine_detected.isN && interface == SDS_1000BASEX)
-			sds_modify(sds, 0x00, 0x00, 0x0200, 0x0200);
-	}
+#ifdef BOARD_SERDES_CONFIG
+	machine_serdes_config(sds, interface);
+#endif
 
 	// delay 250mS
 	delay(50);
@@ -536,7 +529,8 @@ void sds_pcs_config(uint8_t sds, __xdata enum sds_modes interface, __xdata bool 
 void sds_poll_recovery(void) __banked
 {
 	for (uint8_t sds = 0; sds < 2; sds++) {
-		if (!(machine.sds_flags[sds] & SDS_RECOVER_LINK))
+		if (!(machine.sds_flags[sds] & SDS_RECOVER_LINK) ||
+		    PHY_FAILED(sds ? MAC_SDS1 : MAC_SDS0))
 			continue;
 		if (machine.sds_settings[sds].usage == SDS_SFP && !sfp_ready(sds)) {
 			recovery_pending &= ~(1 << sds);

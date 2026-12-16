@@ -1410,6 +1410,8 @@ void parse_port(void)
 		}
 	} else if (port_to_sds_usage(phy_settings.port) == SDS_SFP) {
 		print_string(" is SFP no PHY information available.\n");
+	} else if (PHY_FAILED(phy_settings.port)) {
+		cmd_error("PHY unavailable\n");
 	} else if (cmd_compare(2, "cabletest")) {
 		if (cmd_words_len > 3 && cmd_compare(3, "show"))
 			cabletest_show();
