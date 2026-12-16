@@ -108,6 +108,11 @@ static void test_soc_gpio(void)
 	boot();
 	n = hw_i2c_count();
 	gpio_input_setup(GPIO38);
+	hw_reg_set(RTL837X_PIN_MUX_1, 0xffffffff);
+	hw_reg_set(RTL837X_REG_GPIO_32_63_DIRECTION, 0xffffffff);
+	gpio_input_setup(GPIO48_I2C_SCL1);
+	CHECK(hw_reg_get(RTL837X_PIN_MUX_1) == 0xffffe7ff, "GPIO48 clears only the SCL1 field");
+	CHECK(hw_reg_get(RTL837X_REG_GPIO_32_63_DIRECTION) == 0xfffeffff, "GPIO48 is an input");
 	CHECK(hw_i2c_count() == n, "SoC GPIOs do not touch the I2C bus");
 }
 
