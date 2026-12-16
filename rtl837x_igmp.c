@@ -19,7 +19,6 @@
 
 extern __code const struct machine machine;
 extern __xdata uint8_t sfr_data[4];
-extern __xdata struct machine_runtime machine_detected;
 __xdata uint8_t mld_enabled;
 
 #define IGMP_ROUTER_VLANS 16
@@ -285,7 +284,7 @@ void igmp_vlan_changed(__xdata uint16_t vid) __banked
 
 void igmp_setup(void) __banked
 {
-	__xdata uint16_t mask = machine_detected.isRTL8373 ? PMASK_9 : PMASK_6;
+	__xdata uint16_t mask = MACHINE_PORT_MASK;
 	if (igmpEnabled) {
 		for (__xdata uint8_t i = 0; i < IGMP_GROUPS; i++)
 			group_program(&groups[i], 0);
@@ -338,7 +337,7 @@ void mld_set(uint8_t enabled) __banked
 	multicast_port_config();
 	if (enabled) {
 		/* Allow dynamic router-port learning without changing the static mask. */
-		uint16_t ports = machine_detected.isRTL8373 ? PMASK_9 : PMASK_6;
+		uint16_t ports = MACHINE_PORT_MASK;
 		reg_read_m(RTL837X_IGMP_ROUTER_PORT);
 		sfr_data[0] = (sfr_data[0] & 0xfc) | (ports >> 8);
 		sfr_data[1] = ports;
@@ -484,7 +483,7 @@ static void learn_router(uint8_t port, uint16_t active) __reentrant
 static void igmp_forward(uint8_t port, uint16_t active) __reentrant
 {
 	static __xdata uint16_t i;
-	uint16_t pmask = machine_detected.isRTL8373 ? PMASK_9 : PMASK_6;
+	uint16_t pmask = MACHINE_PORT_MASK;
 	static __xdata uint16_t m;
 	static __xdata uint8_t lag;
 

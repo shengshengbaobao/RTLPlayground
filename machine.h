@@ -64,6 +64,8 @@
 #endif
 #endif
 
+// Firmware builds validate that every MAC within these bounds is wired.
+#define MACHINE_PORT_MASK ((uint16_t)((2u << MACHINE_MAX_PORT) - (1u << MACHINE_MIN_PORT)))
 #define MACHINE_PORT_VALID(p) \
 	((uint8_t)((p) - MACHINE_MIN_PORT) <= (MACHINE_MAX_PORT - MACHINE_MIN_PORT))
 

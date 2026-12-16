@@ -27,7 +27,6 @@ extern __xdata uint8_t err_status;
 
 extern __code const struct machine machine;
 extern __xdata uint8_t sfr_data[4];
-extern __xdata struct machine_runtime machine_detected;
 
 
 extern __xdata struct uip_eth_addr uip_ethaddr;
@@ -1498,7 +1497,7 @@ void stp_off(void) __banked
 		trap_rma_set(RTL837X_RMA0_CONF, RTL837X_RMA_ACT_DROP);
 	} else {
 		/* Restore BPDU transparency: flood them again like an unmanaged switch. */
-		stp_fdb_update(PMASK_CPU | (machine_detected.isRTL8373 ? PMASK_9 : PMASK_6));
+		stp_fdb_update(PMASK_CPU | MACHINE_PORT_MASK);
 		trap_rma_set(RTL837X_RMA0_CONF, RTL837X_RMA_ACT_FORWARD);
 	}
 }

@@ -110,8 +110,8 @@ static void ds_rule(uint8_t index, __xdata uint16_t destination)
 
 void dhcp_snoop_apply(void) __banked
 {
-	ds_trusted = dhcp_snoop_trust & PMASK_9;
-	ds_untrusted = PMASK_9 & ~ds_trusted;
+	ds_trusted = dhcp_snoop_trust & MACHINE_PORT_MASK;
+	ds_untrusted = MACHINE_PORT_MASK & ~ds_trusted;
 
 	ds_active = dhcp_snoop_on && ds_trusted && ds_untrusted;
 	if (!ds_active) {

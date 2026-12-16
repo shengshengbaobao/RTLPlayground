@@ -749,12 +749,10 @@ void send_lag(void)
 		} else {
 			/* Static Members */
 			uint16_t ports = port_lag_members_get(l);
-			for (uint8_t i = 16; i > 0; i--) {
-				if(!!(ports & 0x8000)) {
-					json_add_array_uint_item(machine.log_to_phys_port[i-1]);
-				}
-				ports <<= 1;
-			}	
+			for (uint8_t i = MACHINE_MAX_PORT + 1; i > MACHINE_MIN_PORT; i--) {
+				if (ports & PORT_BIT(i - 1))
+					json_add_array_uint_item(machine.log_to_phys_port[i - 1]);
+			}
 		}
 		char_to_html(']');
 		if(isLACP) {

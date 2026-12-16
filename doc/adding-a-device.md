@@ -194,9 +194,12 @@ __code const struct machine machine = {
 ```
 
 `MACHINE_COMMON_SETTING` (from `machine_defs.h`) initializes `machine_name` and
-`isRTL8373` from `FRIENDLY_NAME` and `MACHINE_CHIPSET`. The logical port range
-comes from `MACHINE_MIN_PORT` and `MACHINE_MAX_PORT` in `machine.h`.
-Keep it as the first initializer and list the board-specific fields after it.
+`isRTL8373` from `FRIENDLY_NAME` and `MACHINE_CHIPSET`. Keep this initializer
+first. The build derives `MACHINE_MIN_PORT` and `MACHINE_MAX_PORT` from the
+nine literal entries in `log_to_phys_port`. Use each panel number from 1 to N
+once, in the order wired to the MACs. Mark unused positions at either end
+with `NOP`. The port loops require a contiguous range of populated MACs.
+Both normal builds and `machine_check` reject gaps and duplicate numbers.
 
 ### Fields
 
