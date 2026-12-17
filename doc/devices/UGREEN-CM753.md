@@ -6,6 +6,7 @@ the fifth copper port to SDS0 via the RTL8221B and the SFP+ port to SDS1.
 The boot-time topology, port numbering, LED routing and SFP+ module detection
 await hardware validation. The profile uses MDIO address 0 for the external
 PHY, GPIO38 for module presence and GPIO39/40 for I²C.
+The `UGREEN_CM753` target selects `machine/pcb/UGREEN_CM753_35048_A1.c`.
 
 The three 2 MiB SPI flash chips at U2, U8 and U9 have distinct factory
 images. Preserve the dumps by PCB location. The active flash for each

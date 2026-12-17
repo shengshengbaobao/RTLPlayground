@@ -24,6 +24,9 @@ of the device just above the big label, might be covered by a QC sticker.
 
 <img src="photos/PCB-K0402W-V3.0/HiSource_HI-K0402WS.jpg" width="300" />
 
+* MIMC D4S2TX(P), with the reported `PCB-K0402W-V3.0` board. Its owner
+  reported normal operation without specifying the firmware version or tests.
+
 * Ztyuav Z-QWYT0402
 
 <img src="photos/PCB-K0402W-V3.0/Ztyuav_Z-QWYT0402.jpg" width="300" />
@@ -41,15 +44,19 @@ of the device just above the big label, might be covered by a QC sticker.
 ### Programming
 
 Installation requires the SPI clamp, see
-[flashing the ROM directly](../../README.md#5-flashing-the-rom-directly-hardware-way-but-also-only-way-to-rescue).
+[flashing the ROM directly](../flashing.md#programmer).
 
-The board has two flash chips `BY25Q16BS` with 16M-bit size. The front switch, switches between the two flash chips.
+The documented dual-flash board has two `BY25Q16BS` chips of 16 Mbit each. Its front switch selects between the two chips.
 These can be programed independently by using said switch - so it is e.g. possible to run the original and new firmware in parallel.
 The switch actually controls the HOLD line of each flash chip, and toggling the switch results in a reboot.
 
 If the programming clip keeps HOLD not connected, the flashing will commence on whatever the switch selected, regardless on which chip was clipped.
 
-For the initial flash (at least with flashrom), the bin file produced by the build is much smaller than the flash chip, it is suggested to pad the file to keep flashrom happy: `truncate -s 2097152 rtlplayground-*-HISOURCE_HI_K0402WS_PCB_K0402WS_V3_0.bin`. Note: do not then proceed to use this resulting padded file for the web flashing (as it bricks the device), use the original unpadded .bin.
+The standard image covers the first 512 KiB of Flash. Preserve the remaining
+contents, including device-specific data, when programming a larger chip.
+If the programmer erases the whole chip, construct its output from a complete
+backup and replace the intended firmware region. Keep the original 512 KiB
+image for a compatible RTLPlayground Web update.
 
 ### What works (expected from label + similar devices)
 
@@ -111,7 +118,8 @@ Voltage is created by chip marked as `Techcode TD1720`.
 
 A reset button can be easily added by soldering a push button from TP131 (near the Spi ROM) to ground via a 1KOhm resistor.
 
-**PS:** `The reset button GPIO must be defined in the machine.c file before building the image, it must be selected the GPIO30_ACL_BIT3_EN instead of GPIO_NA under the PCB-K0402W-V3.0 configuration.`
+The shared PCB definition currently assigns `GPIO30_ACL_BIT3_EN` to the reset
+input. Confirm the connection and button behavior on the individual board.
 
 Photo of the mod
 

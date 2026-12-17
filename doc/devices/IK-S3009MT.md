@@ -18,7 +18,7 @@ RTL8373N switch with 8 × 2.5G RJ45 ports and 1 × SFP+ port. 1 MiB SPI flash.
 | SFP TX disable | Not connected (`GPIO_NA`) |
 | SFP I2C SDA / SCL | 39 / 40 |
 | Reset | Not connected (`GPIO_NA`) |
-| External PHY reset | GPIO36, as pulsed by the supplied OEM image |
+| External PHY reset | The profile pulses GPIO36. Its physical connection remains unverified. |
 | Flash mode | Single I/O (`flash_sio = 1`) |
 
 ## LEDs

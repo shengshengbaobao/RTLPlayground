@@ -3,7 +3,7 @@ Hisource Hi-K0402WS V2
 RTL8372-based 4×2.5G + 2×SFP+ unmanaged switch.
 
 Installation requires the SPI clamp, see
-[flashing the ROM directly](../../README.md#5-flashing-the-rom-directly-hardware-way-but-also-only-way-to-rescue).
+[flashing the ROM directly](../flashing.md#programmer).
 
 ### Brands
 

@@ -27,7 +27,9 @@ make MACHINE=S604GTP_2SX_SL
 ### What does not work
 
 - The per-port PoE LEDs stay off
-- Reset button
+- A previous report listed the reset button as not working. The current PCB
+  definition assigns GPIO54 to the reset input. Its behavior on the reported
+  unit needs to be checked with the current firmware.
 
 ### Not tested
 

@@ -8,7 +8,7 @@ ports 1–4 to MACs 4–7, the RTL8221D on port 5 to MAC3/SDS0 and the SFP
 cage to MAC8/SDS1. Port order, SFP pins and LED modes await V1.0 hardware
 validation.
 
-Keep a full factory dump before [initial SPI installation](../../README.md#5-flashing-the-rom-directly-hardware-way-but-also-only-way-to-rescue).
+Keep a full factory dump before [initial SPI installation](../flashing.md#programmer).
 
 ![PCB top](photos/PCB-K0501W-V1.0/pcb-top.jpg)
 ![PCB bottom](photos/PCB-K0501W-V1.0/pcb-bottom.jpg)

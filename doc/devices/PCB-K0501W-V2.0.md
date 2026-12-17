@@ -12,7 +12,7 @@ However, there are several differences:
 
 All ports and LEDs are supported.
 Installation requires the SPI clamp, see
-[flashing the ROM directly](../../README.md#5-flashing-the-rom-directly-hardware-way-but-also-only-way-to-rescue).
+[flashing the ROM directly](../flashing.md#programmer).
 The BoyaMicro 25Q16BSSIG flash chip is supported by flashprog with chip name "B.25D16AS/BY25Q16BS/BY25Q16ES".
 
 ## PCB pictures

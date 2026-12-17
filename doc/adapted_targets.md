@@ -16,7 +16,7 @@ is inferred from the factory image and awaits physical verification.
 
 ## Build
 
-With the dependencies listed in the [README](../README.md), run:
+With the dependencies listed in the [build guide](building.md), run:
 
 ```sh
 make CI=1 MACHINE=LIANGUO_2G5F4_10G2_V1_01
@@ -25,8 +25,9 @@ make CI=1 MACHINE=GRJ_4GT_2SX
 ```
 
 No extra compiler define is needed. The `MACHINE` argument omits the
-`MACHINE_` prefix used in C. SDCC 4.5 and GNU make 4.3 or newer are required;
-on macOS use a suitable `gmake` or the project's Docker environment:
+`MACHINE_` prefix used in C. The build uses the project's patched SDCC toolchain.
+On macOS, use a suitable `gmake` or the project's Docker environment. The
+following commands use Docker.
 
 ```sh
 docker build -t rtlplayground-dev .

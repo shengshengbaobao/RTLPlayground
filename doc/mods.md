@@ -2,11 +2,17 @@
 
 ## SPI-Flash Memory
 
-SPI-Flash memory can be replaced with an other type. Because the chip is defect, like #69 & #70 or you have an unmanaged-switch with a small flash size, and want to convert it to a managed-variant to run `RTLPlayground` software on it. Currently `RTLPlayground`-firmware expects `8 MBit / 1 MiB`.
+SPI Flash can be replaced when the board and replacement chip are compatible.
+The standard firmware image is 512 KiB. Supported boards with a 512 KiB chip
+can run it, and in-system firmware updates need at least 1 MiB for staging.
+When replacing a chip, consider 2 MiB or more and preserve the original device
+data. Check the board's addressing and data layout before selecting a capacity.
 
 ### Size
 
-The SOC (RTL837x network chip) used 24-bit address to access the device. This means that in theory, a memory size up to `2^24 x 8-bit = 16777216 x 8-bit = 128 MBit or 16 MiB` could be used, this is *untested*!
+The SoC uses 24-bit Flash addresses, covering up to 16 MiB in theory. The
+[20240111 board documentation](devices/20240111.md) reports a 16 MiB chip.
+This does not establish compatibility with every chip or board.
 
 ### Speed
 
@@ -25,10 +31,10 @@ Most use package are `SO8`-type may also called `SOIC8`-type. Which can also hav
 
 ### Specification
 
-1. Size: At least `8 MBit / 1 MiB` (theoretic max. `128 MBit / 16 MiB`, but is not *tested*!)
+1. Size: the image is 512 KiB. In-system firmware updates need at least 1 MiB.
 2. Speed: `62.5 MHz` or better.
-3. Support for `DUAL SPI operation`.
-   Device need support for command `BBh`, `Dual I/O Fast Read` or `Fast Read Dual I/O`.
+3. The standard read mode uses `BBh`, `Dual I/O Fast Read`. Some PCB profiles
+   use single-I/O read instead. Check the selected board definition and chip.
 
 ### Known Working
 

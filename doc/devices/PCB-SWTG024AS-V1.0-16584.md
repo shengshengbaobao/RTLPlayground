@@ -25,7 +25,7 @@ silkscreened `PCB-SWTG024AS-V1.0-16584`, with `2023-09-13` below it.
 ### Build target
 
 ```
-make MACHINE=ZX-SWTG024AS
+make MACHINE='ZX-SWTG024AS'
 ```
 
 ### Ports

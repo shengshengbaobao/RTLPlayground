@@ -5,9 +5,9 @@ Following is documentation for switches marked as `KP-9000-6XH-X2` or
 
 Managed units (`KP-9000-6XHML-X2`, Mokerlink 2G040210GSM) can be installed from
 the stock web interface, see
-[installation through the Web interface](../../README.md#4-installation-through-the-web-interface-software-way).
+[installation through the Web interface](../flashing.md#stock-web-interface).
 Unmanaged units need the SPI clamp, see
-[flashing the ROM directly](../../README.md#5-flashing-the-rom-directly-hardware-way-but-also-only-way-to-rescue).
+[flashing the ROM directly](../flashing.md#programmer).
 
 ### Label specifications
 

@@ -1,11 +1,16 @@
 # Supported Hardware
-The following devices have been tested and are fully working:
+
+The tables and notes below collect reported devices and their PCB revisions.
+Testing varies by device and firmware version. Check each device page for the
+reported coverage and known limitations. The complete set of build profiles is
+listed in [machine targets](machine_targets.md). A build profile alone does not
+establish hardware support.
 
 | Brand    | Type            | Managed | PCB                                                                                   | Flash | Ports |
 |----------|-----------------|---------|---------------------------------------------------------------------------------------|-------|-------|
 | Ampcom   | WAM902-SWTG018AS| No      | [PCB-SWTG018AS-A V2.0.1_19649](devices/PCB-SWTG018AS-A-V2.0.1_19649.md)               | 0.5M  | 8 + 1 |
 | Ampcom   | WAMJHJ-8125MNG  | Yes     | [PCB-SWTG018AS-A V2.0.1_19649](devices/PCB-SWTG018AS-A-V2.0.1_19649.md)               | 2M    | 8 + 1 |
-| Binardat | 2G06-04210GSM   | No      | [PCB-SWTG024AS-A-2.0.1](devices/20240111.md)                                          | 16M   | 4 + 2 |
+| Binardat | 2G06-04210GSM   | Yes     | [20240111](devices/20240111.md)                                                       | 16M   | 4 + 2 |
 | Davuaz   | Da-K6501W       | No      | [PCB-K0501W-V2.0](devices/PCB-K0501W-V2.0.md)                                         |       | 5 + 1 |
 | DOTX     | DX-1009N        | No      | [PCB-SWTG118AS-V1.0-11430](devices/PCB-SWTG118AS-V1.0-11430.md)                       | 0.5M  | 8 + 1 |
 | FOXNEO   | FNS-1200        | No      | [PCB-K0402W-V3.0](devices/PCB-K0402W-V3.0.md)                                         | 2M    | 4 + 2 |
@@ -47,10 +52,11 @@ The following devices have been tested and are fully working:
 | keepLINK | KP-9000-9XHPML-X | Yes    | [2M-PCB51-ML-V1.1](devices/2M-PCB51-ML-V1.1.md)                                       | 2M    | 8 + 1 |
 | keepLINK | KP-9000-9XHPML-X | Yes    | [2M-PCB51-ML-V1.2](devices/2M-PCB51-ML-V1.2.md)                                       | 2M    | 8 + 1 |
 | LIANGUO  | HYWS-SGT0108S   | No      | [2G5F_20G_V1.01](devices/2G5F_20G_V1.01.md)                                           | 0.5M  | 8 + 1 |
+| LIANGUO  | LG-SG4T2        | Unknown | [PCB-SWTG024AS-A-V2.0.1_19650](devices/PCB-SWTG024AS-A-V2.0.1_19650.md)              |       | 4 + 2 |
 | LIANGUO  | SWTG024AS       | No      | [PCB-SWTG024AS-V2.0-17452](devices/PCB-SWTG024AS-V2.0-17452.md)                       | 0.5M  | 4 + 2 |
 | LIANGUO  | ZX-SWTGW215AS   | Yes     | [PCB-SWTG115AS-V2.0 / PCB-SWTG115AS-V2.1](devices/PCB-SWTG115AS-V2.0-16030.md)        | 2M    | 5 + 1 |
 | Mercury  | SE105M          | No      | [N10906](devices/N10906.md)                                                           | 0.5M  | 5 + 0 |
-| Mercury  | SE106 Pro       | Yes     | [2088501190 (V1.0)](devices/2088501190.md)                                            | 4M    | 4 + 2 |
+| Mercury  | SE106 Pro V1.0  | Yes     | [2088501190 (V1.0)](devices/2088501190.md)                                            | 4M    | 4 + 2 |
 | Mercusys | MS108GS-M2      | No      | [2030501262](devices/2030501262.md)                                                   | 2M    | 8 + 0 |
 | MokerLink| 2G040210GSM     | Yes     | [2M-PCB43-V1.1](devices/2M-PCB43-V1.1.md)                                             |       | 4 + 2 |
 | MokerLink| 2G08110GSN      | No      | [PCB-SWTG018AS-A V2.0.1_19649](devices/PCB-SWTG018AS-A-V2.0.1_19649.md)               | 0.5M  | 8 + 1 |
@@ -58,7 +64,7 @@ The following devices have been tested and are fully working:
 | MokerLink| ZX_SWTGW218AS   | Yes     | [PCB-SWTG118AS-V2.0-16029](devices/PCB-SWTG118AS-V2.0-16029.md)                       | 2M    | 8 + 1 |
 | Netcore  | GS9             | No      | [PB-2132](devices/PB-2132.md)                                                         | 4M    | 8 + 1 |
 | Nicgiga  | S25-0402-N      | No      | [SR-S25G2206F-N-V1.2](devices/SR-S25G2206F-N-V1.2.md)                                 | 2M    | 4 + 2 |
-| ONT      | ONT-S207CW-62TS-SE | No   | [PCB-SWTG024AS-A-2.0.1](devices/NONAME-20240111.md)                                   | 0.5M  | 4 + 2 |
+| ONT      | ONT-S207CW-62TS-SE | No   | [20240111, reported](devices/20240111.md)                                              | Unknown | 4 + 2 |
 | POEPlus  | S604GTP-2SX-SL  | Yes     | [RTL-4GT-2S+ V1.04](devices/RTL-4GT-2S+_V1.04.md)                                     | 2M    | 4 + 2 |
 | RealHD   | PSW8-25MG       | Yes     | [PCB-AFGW SWTG218ANS V2.0.2](devices/PCB-AFGW-SWTG218ANS_V2.0.2_23308.md)             | 2M    | 8 + 1 |
 | Ruiying  | RY-4GT-2SX      | No      | [FG-4GT-2SX_V2.0](devices/FG-4GT-2SX_V2.0.md)                                         | 4M    | 4 + 2 |
@@ -118,19 +124,25 @@ Experimental PR #561 profiles and validation status: [Lianguo and SEEKER](adapte
 Limited hardware verification
 
 - [UGREEN CM754 A1](devices/UGREEN-CM754-35049-A1.md) — 1 GbE on port 4 and 2.5 GbE on port 7, with forwarding between them. SFP+ remains untested.
+- [MIMC D4S2TX(P)](devices/PCB-K0402W-V3.0.md) — the owner reported normal operation. The firmware version and individual tests were not provided.
+- [Sirivision SR-S25G2206F with S25G2206FP V1.1 PCB](devices/S25G2206FP_V1.1.md) — the owner reported normal operation with FP firmware. The firmware version and individual tests were not provided. Check the PCB marking before choosing the target.
 
 Build-verified board profiles awaiting hardware testing
 
 - [DOTX DX-1006N](devices/DOTX_DX_1006N.md)
 - [iKuai IK-S3009MT](devices/IK-S3009MT.md)
-- [GRJ-4GT-2SX](adapted_targets.md)
+- [GRJ-4GT-2SX](devices/GRJ-4GT-2SX.md)
+- [Hasivo S600W-4GT-2XGT-SE](devices/S600W-4GT-2XGT-SE.md)
+- [keepLiNK KP-9000-6XH-X, 2M-PCB38 V1.1](devices/2M-PCB38-V1.1.md)
+- [keepLiNK KP-9000-9XH-X, 2M-PCB23 V2.0](devices/2M-PCB23-V2.0.md)
+- [SWTG024AS V2.0 managed and unmanaged profiles](devices/PCB-SWTG024AS-V2.0-17452.md) — select the target for the actual board variant.
 - [Lianguo LG-SG8T1 (WEB)](devices/SWTG018AS-A-V2.0.md)
 - [Mercury SE106 (2088500474)](devices/2088500474.md)
 - [Mercury SE106 V2.0 (2088500793)](devices/2088500793.md)
 - [Mercury SE106P 1.0.0 R (2088500677)](devices/2088500677.md)
 - [Mercury SE109 Pro V1.0 (2088500906)](devices/2088500906.md)
 - [MokerLink 2G05110GS](devices/PCB-SWTG115AS-V1.0-11639.md)
-- [XikeStor SKS3210-4E2X](devices/PCB-SWTG024AS-V2.0-17452.md#xikestor-sks3210-4e2x)
+- [XikeStor SKS3210-4E2X](devices/PCB-SWTG024AS-V2.0-17452.md)
 
 LEDE board profiles awaiting local hardware verification:
 
@@ -142,7 +154,7 @@ LEDE board profiles awaiting local hardware verification:
 - [Lianguo HYWS-SGT0108S V1.03](devices/2G5F_10G_V1.03.md)
 - [MIMC D8S1TX](devices/PCB-K0801W-V2.0.md)
 - [Ruiying RY-5GT-1SX](devices/FG-5GT-1SX_V1.1.md)
-- [Ruiying RY-5GT-1SX-POE](devices/FG-5GT-1SX_V1.1.md#ry-5gt-1sx-poe)
+- [Ruiying RY-5GT-1SX-POE](devices/FG-5GT-1SX_V1.1.md)
 - [Sirivision SR-S25G1006-N](devices/S25G2006P-N-V1.1.md)
 - [Sirivision SR-S25G2106F](devices/S25G2106FP_V1.1.md)
 - [Tenda TEM2005D](devices/10061921-V1.1.md)

@@ -20,7 +20,7 @@ The original software runs the UART at a baud rate depending on the switch type:
 - **Managed switch**: 57600 baud
 
 Installation requires the SPI clamp, see
-[flashing the ROM directly](../../README.md#5-flashing-the-rom-directly-hardware-way-but-also-only-way-to-rescue).
+[flashing the ROM directly](../flashing.md#programmer).
 
 The board has a single flash populated at `U4` or `U2`. A 2MB flash on `U4` and a 512KB flash on `U2` have been reported.
 

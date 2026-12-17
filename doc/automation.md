@@ -1,32 +1,28 @@
 # Automation
 
-## Upload
+The recommended initial installation uses a programmer and a full original Flash
+backup. See the [flashing notes](flashing.md).
 
-You can automate upload of the firmware via WEB with curl:
+## Existing RTLPlayground devices
 
-1. Authorize with /login endpoint and save cookie:
+The firmware updater checks the image and device identity, uploads a standard
+firmware image and waits for the device to return. The switch needs at least
+1 MiB of Flash for update staging. It prompts for the password when
+`RTLP_PASSWORD` is not set.
 
-   ```bash
-   curl -c cookies.txt  http://${SWITCH_IP}/login -d pwd=${PASSWORD} -i
-   ```
+```sh
+python3 tools/fwupdate.py "$SWITCH_IP" "$FIRMWARE_FILE_PATH"
+```
 
-   This will save session cookie in cookies.txt
-2. Send the firmware via form:
+A connection failure during upload leaves the result unconfirmed. Check the
+running version and device status before attempting another update. The updater
+also supports a read-only status query when no image is supplied.
 
-    ```bash
-    curl -b cookies.txt http://${SWITCH_IP}/upload -F "uploadedfile=@${FIRMWARE_FILE_PATH}" -i
-    ```
+```sh
+python3 tools/fwupdate.py "$SWITCH_IP"
+```
 
-    You can expect that server will close connection, without responding to request.
-    Wait for SWITCH_IP to be responding again.
-
-## Port status
-
-In similar way to upload, you can fetch the json status of the ports.
-
-1. Get the session cookie as for upload.
-2. Send a request to `/traffic.json` with the session cookie:
-
-    ```bash
-    curl -b cookies.txt http://${SWITCH_IP}/traffic.json
-    ```
+The Web API uses HTTP and an authenticated session cookie. Protect the password
+and cookie, and use the management interface only on a trusted network. See the
+[HTTP API reference](api.md) for available endpoints and operations that alter
+state.

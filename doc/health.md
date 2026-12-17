@@ -28,7 +28,7 @@ which is nothing a user needs unless they are chasing a problem, so it is
 switched on at build time:
 
 ```
-make MACHINE=SWTGW218AS HEALTH=1
+make MACHINE=HUOYEE_IG204 HEALTH=1
 ```
 
 Without it the hooks compile to nothing and `health` is not a command.

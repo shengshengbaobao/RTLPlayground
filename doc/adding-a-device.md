@@ -38,9 +38,8 @@ the PCB inside the casing and the photo shows where this is from.
 3. If your device's PCB is already covered then reuse the existing definition:
    - run `ls machine/pcb/<MACHINE_PCB>*.c` to list the supported variants and pick the one matching your PCB
    - add an entry to `machine/machines.json` with its target name, model name
-     and the name of `machine/pcb/<MACHINE_PCB>.c` or
-     `machine/pcb/<MACHINE_PCB_EXT>.c` (always this device's own PCB name,
-     even when that PCB file is itself a symlink)
+     and the name of the matching `machine/pcb/<MACHINE_PCB>.c` or
+     `machine/pcb/<MACHINE_PCB_EXT>.c` board definition
    - build with `make MACHINE=<MACHINE> CI=1` and verify on your hardware
    - when everything works, update the documentation and open a pull request.
 
@@ -78,7 +77,6 @@ the managed switch assumes the base name and the unmanaged has _UNMANAGED append
 `<MACHINE>` is the machine symbol without its `MACHINE_` prefix, so `MACHINE` is
 passed exactly as spelled on the command line: `make MACHINE=MY_BOARD_1_0`
 needs an entry with `"machine": "MY_BOARD_1_0"` in `machine/machines.json`.
-- when everything works, update the documentation and open a pull request.
 
 ## Step 1: machine build settings
 
@@ -117,13 +115,10 @@ The `pcb` value is the PCB source basename without `.c`. The Makefile passes
 the model string with `-DFRIENDLY_NAME`, so it is available to all translation
 units.
 
-`machine/pcb/<MACHINE_PCB>.c` is the definition of this unique machine's PCB,
-even when that PCB file is itself a symlink to a shared definition. If you are
-unable to find an exact match, copy
-the closest existing board and adjust it; do not start from a blank file, the field
-meanings are easier to see in a real example. The best choice is usually a device
-that has the same number and type of Ethernet ports and the same number of SFP+
-cages.
+`machine/pcb/<MACHINE_PCB>.c` defines the board selected by the registry entry.
+Several machine targets can share the same definition. If there is no matching
+board, use a similar existing definition as a starting point and verify the
+port mapping, SFP wiring, LEDs and other board signals against the hardware.
 
 The struct should contain important comments such as the LED colour and
 port-type as shown in the following example and nothing else:
@@ -250,33 +245,18 @@ array of size 0.
 
 ### Reusing an existing definition
 
-If the new PCB board is electrically identical to one that already exists — same
-port mapping, same SFP wiring, same LEDs — do not copy the file. Make the new PCB
-file a symlink, so the two boards cannot drift apart:
+When devices use the same PCB and wiring, their entries in
+`machine/machines.json` can refer to the same `pcb` value. Maintain the port,
+SFP, LED and board initialization settings in that shared PCB definition.
+Confirm the physical board and variant before selecting the definition.
 
-```
-ln -s EXISTING_PCB.c machine/pcb/MY_PCB_BOARD_1_0.c
-```
-Then add a `machine/machines.json` entry with its own `machine`, `friendly_name`
-and `"pcb": "MY_PCB_BOARD_1_0"`. The entry names the new PCB, not
-`EXISTING_PCB.c`, so the chain is two steps, never a direct reference to the
-shared definition.[^2]
+For example, `FOXNEO_FNS_1200`, `HISOURCE_HI_K0402WS_V3_0` and
+`MIMC_D4S2TX` each select `PCB_K0402W_V3_0`. The [machine target list](machine_targets.md)
+shows the current assignments. A change to a shared PCB definition affects
+every target that selects it. Document the validation scope for each device.
 
-The new board needs its own entry in `machine/machines.json`.
-`MACHINE_CHIPSET` stays with the shared PCB source and must match the SoC of the
-board definition being reused.
-Existing example: `machine/pcb/PCB_K0402WS_V3_0.c` is selected by the
-`HISOURCE_HI_K0402WS_PCB_K0402W_V3_0` entry in `machine/machines.json`, along
-with the six `KEEPLINK_KP_9000_*` revision variants.
-
-Two files that differ only in whitespace or comments are duplicates and should
-be collapsed this way.
-
-[^2]: Always set `pcb` to this device's own PCB filename without `.c`, even
-    when that file is a symlink to a shared definition. The Makefile uses this
-    value for `MACHINE_PCB_NAME`, which the Web interface shows as `pcb_ver`.
-    If `machine/pcb/<MACHINE_PCB>.c` later turns out to be misconfigured, it
-    can be replaced by a regular file and fixed once for every machine using it.
+Existing separately named PCB definitions may use symlinks when they share the
+same implementation. Preserve distinct definitions when their wiring differs.
 
 ### Custom initialization
 
@@ -304,7 +284,8 @@ PCB source. Keep per-board register tables there. The per-machine
 make MACHINE=MY_BOARD_1_0 CI=1
 ```
 
-The generated flash image appears as `output/rtlplayground-<version>-MY_BOARD_1_0.bin`.
+The generated flash image appears under `output/MY_BOARD_1_0/` as
+`rtlplayground-<version>-MY_BOARD_1_0.bin`.
 An unknown or empty `MACHINE` fails before anything is compiled.
 
 Then run the checks CI runs:
@@ -328,14 +309,16 @@ tools for that.
 
 ## Step 4: documentation
 
-Once the board has been tested on hardware:
+Document a new profile when it is added. State clearly whether each claim is
+based on the source, a build, a factory image or a hardware test. Update the
+results as testing progresses:
 
 1. Add a row to the table in [Supported devices](supported_devices.md).
    Keep the table sorted by brand and then type, both case insensitive.
 2. Add `doc/devices/<PCB_DOC_NAME>.md` describing the board, the build target
    (`make MACHINE=MY_BOARD_1_0`), what works and what is unverified, plus
-   photos and the PCB silkscreen marking.
-   The photos should consist of: the front and reverse of the PCB and should be
+   available photos and the PCB silkscreen marking.
+   When available, useful photos include: the front and reverse of the PCB and should be
    as straight as possible and croppped to show just the PCB; front of the device.
    The rear of the device is only necessary if it has a switch or power-port, other
    photos such as the label are not required.
