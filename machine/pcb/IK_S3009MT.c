@@ -5,7 +5,7 @@ __code const struct machine machine = {
 	MACHINE_COMMON_SETTING,
 	.log_to_phys_port = { 1, 2, 3, 4, 5, 6, 7, 8, 9 },
 
-	.sds_settings[0] = EPHY_RTL8224(GPIO_NA),
+	.sds_settings[0] = EPHY_RTL8224(GPIO36_PWM_OUT),
 	.sds_settings[1].usage = SDS_SFP,
 	.sds_settings[1].sds_settings_t.sfp.pin_detect = GPIO38,
 	.sds_settings[1].sds_settings_t.sfp.pin_los = GPIO_NA,
@@ -14,31 +14,28 @@ __code const struct machine machine = {
 
 	.reset_pin = GPIO_NA,
 	.flash_sio = 1,
-	.high_leds = { .mux = LED_27 | LED_28_SYS | LED_29, .enable = LED_27 | LED_28_SYS | LED_29 },
+	.high_leds = { .mux = LED_27 | LED_28_SYS | LED_29, .enable = LED_28_SYS | LED_29 },
 	.port_led_set = { 0, 0, 0, 0, 0, 0, 0, 0, 1 },
 
+	/* Stock startup LED registers 0x6548/44 and 0x6540/3c. */
 	.led_sets = {
-		{   /* Set 0 (RJ45):
-		     * 2.5G: Green (link + act)
-		     * 1000M / 100M / 10M: Yellow (link + act)
-		     */
-			LEDS_2G5 | LEDS_LINK | LEDS_ACT,
-			LEDS_2G5 | LEDS_LINK | LEDS_ACT,
-			LEDS_TWO_PAIR_1G | LEDS_1G | LEDS_500M | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT,
-			LEDS_TWO_PAIR_1G | LEDS_1G | LEDS_500M | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT,
-		},
-		{   /* Set 1 (SFP+):
-		     * 1000M lamp on channels 0, 2 (Pad 26)
-		     * 10G lamp on channels 1, 3 (Pad 27)
-		     */
-			LEDS_TWO_PAIR_1G | LEDS_1G | LEDS_500M | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT,
-			LEDS_10G | LEDS_5G | LEDS_2G5 | LEDS_LINK | LEDS_ACT,
-			LEDS_TWO_PAIR_1G | LEDS_1G | LEDS_500M | LEDS_100M | LEDS_10M | LEDS_LINK | LEDS_ACT,
-			LEDS_10G | LEDS_5G | LEDS_2G5 | LEDS_LINK | LEDS_ACT,
-		},
+		{ 0x00141UL, 0, 0x00174UL, 0 },
+		{ 0x00140UL, 0xf0000UL, 0x0017fUL, 0 },
 	},
 	.led_mux_custom = 0,
 };
+
+MACHINE_CUSTOM_INIT(
+	/* Stock LED polarity and RLDP indicator control. */
+	reg_bit_set(RTL837X_REG_LED_GLB_ACTIVE, 29);
+	reg_read_m(RTL837X_REG_LED_RLDP_1);
+	sfr_mask_data(0, 0x03, 0x03);
+	reg_write_m(RTL837X_REG_LED_RLDP_1);
+	REG_SET(RTL837X_REG_LED_RLDP_2, 0xffffffffUL);
+	reg_read_m(RTL837X_REG_LED_RLDP_3);
+	sfr_mask_data(0, 0x0f, 0x0f);
+	reg_write_m(RTL837X_REG_LED_RLDP_3);
+)
 
 #pragma codeseg BANK2
 
