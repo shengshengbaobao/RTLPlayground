@@ -57,19 +57,16 @@ For the initial flash (at least with flashrom), the bin file produced by the bui
 - Both SFP ports supporting 1G, 2.5G and 10G modules 
 - LEDs
 
-### RJ45 LED colors (MIMC D4S2TX, #21)
+### OEM-derived LED settings
 
-The four copper ports have an amber LED driven by `LED0` and a green LED
-driven by `LED1`; `LED2` and `LED3` do not drive pads on this PCB. This is the
-opposite of the older PCB-K0402W V1/V2 definitions, which put 2.5G on `LED0`
-and 1G/100M on `LED2`. LED set 0 now lights amber at 1G, 100M and 10M and
-green at 2.5G, both blinking with traffic. The SFP+ LED set is unchanged.
-
-The corresponding registers for LED set 0 are `0x6548 = 0x01410174`,
-`0x6544 = 0x00000000` and `0x6528 = 0x00010000`. They were verified on the
-reporter's hardware with `regset 6548 01410174`, `regset 6544 0` and
-`regset 6528 00010000`: 1G/100M now light amber and 2.5G lights green. A
-reboot restores the previous values.
+This shared PCB definition uses LED masks and pad control recovered from the
+supplied MIMC OEM backup. Its startup sets `0x6548 = 0x01740141`,
+`0x6540 = 0x01450140`, and the SFP extended speed field `0x6528[19:16] = 0xf`.
+The same settings apply to the other models using this PCB. An earlier report
+for this PCB observed 1G amber and 2.5G green with `0x6548 = 0x01410174`.
+The owner reported that the MIMC device worked normally, without specifying
+the firmware version or individual tests. LED colors and traffic indication
+have not been independently verified for this unit.
 
 ### PCB overview
 
