@@ -506,9 +506,14 @@
     "pcb": "UGREEN_CM753_35048_A1"
   },
   {
-    "machine": "UGREEN_CM754",
-    "friendly_name": "UGREEN CM754",
+    "machine": "UGREEN_CM754_35049_A1",
+    "friendly_name": "CM754-35049 A1",
     "pcb": "UGREEN_CM754_35049_A1"
+  },
+  {
+    "machine": "UGREEN_CM754_15812_A2",
+    "friendly_name": "CM754-15812 A2",
+    "pcb": "UGREEN_CM754_15812_A2"
   },
   {
     "machine": "VIMIN_S250402_N",

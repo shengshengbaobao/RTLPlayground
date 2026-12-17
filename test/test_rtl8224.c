@@ -79,8 +79,13 @@ static void start(bool is_n, uint16_t id, bool stuck, bool smi_stuck)
 	hw_reg_set(RTL837X_REG_SMI_PORT_POLLING, 0xff);
 	hw_reg_set(RTL837X_REG_GPIO_32_63_OUTPUT, 0x90);
 	hardware_reset_external_phys();
+#ifdef RTLP_CM754_A1
+	CHECK(!pulse_low && ticks == 0 && hw_reg_get(RTL837X_REG_GPIO_32_63_OUTPUT) == 0x90,
+	      "A1 leaves the unknown PHY reset pin untouched");
+#else
 	CHECK(pulse_low && ticks == 4 && hw_reg_get(RTL837X_REG_GPIO_32_63_OUTPUT) == 0x90,
-	      "GPIO36 is driven low for four ticks then released");
+	      "A2 drives GPIO36 low for four ticks then releases it");
+#endif
 	SFR_EXEC_STATUS = smi_stuck;
 	SFR_DATA_U16 = id;
 	/* Advance to the deadline so missing or wrong IDs fail deterministically. */
@@ -100,6 +105,17 @@ static void check_fallback(void)
 int main(void)
 {
 	alarm(10);
+#ifdef RTLP_CM754_A1
+	hw_reset();
+	hw_reg_set(RTL837X_REG_LED_GLB_ACTIVE, 0xffffffff);
+	machine_custom_init();
+	CHECK(hw_reg_get(RTL837X_REG_LED_GLB_ACTIVE) == 0xffffffff,
+	      "A1 does not apply the A2 LED polarity override");
+	CHECK(machine.mac_flash_offset == 0 && machine.reset_pin == GPIO_NA,
+	      "A1 uses a generated MAC and has no configured reset pin");
+	CHECK(machine.sds_settings[0].sds_settings_t.ephy.reset_pin == GPIO_NA,
+	      "A1 does not assume the A2 PHY reset pin");
+#else
 	hw_reset();
 	hw_reg_set(RTL837X_REG_LED_GLB_ACTIVE, 0xffffffff);
 	machine_custom_init();
@@ -111,6 +127,7 @@ int main(void)
 	      "CM754 preserves inactive bits on the other LED pads");
 	CHECK(machine.mac_flash_offset == 0 && machine.reset_pin == GPIO48_I2C_SCL1,
 	      "CM754 uses the generated MAC and a separate GPIO48 reset button");
+#endif
 	CHECK(RTL8224_SDS_CMD(0, 6, 2) == 0xc10c, "N-series PCS polarity command");
 	start(true, 0xffff, false, false);
 	CHECK(!mmd_reads, "no global PHY setup before a valid chip ID");
