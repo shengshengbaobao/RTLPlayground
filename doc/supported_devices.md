@@ -123,11 +123,13 @@ Experimental PR #561 profiles and validation status: [Lianguo and SEEKER](adapte
 
 Limited hardware verification
 
-- [UGREEN CM754 A1](devices/UGREEN-CM754-35049-A1.md) — 1 GbE on port 4 and 2.5 GbE on port 7, with forwarding between them. SFP+ remains untested.
+- [UGREEN CM754-15812 A2](devices/UGREEN-CM754-15812-A2.md) — 1 GbE on port 4 and 2.5 GbE on port 7, with forwarding between them. SFP+ remains untested.
 - [MIMC D4S2TX(P)](devices/PCB-K0402W-V3.0.md) — the owner reported normal operation. The firmware version and individual tests were not provided.
 - [Sirivision SR-S25G2206F with S25G2206FP V1.1 PCB](devices/S25G2206FP_V1.1.md) — the owner reported normal operation with FP firmware. The firmware version and individual tests were not provided. Check the PCB marking before choosing the target.
 
 Build-verified board profiles awaiting hardware testing
+
+- [UGREEN CM754-35049 A1](devices/UGREEN-CM754-35049-A1.md)
 
 - [DOTX DX-1006N](devices/DOTX_DX_1006N.md)
 - [iKuai IK-S3009MT](devices/IK-S3009MT.md)
