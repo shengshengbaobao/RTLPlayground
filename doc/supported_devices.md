@@ -160,6 +160,6 @@ LEDE board profiles awaiting local hardware verification:
 - [Sirivision SR-S25G1006-N](devices/S25G2006P-N-V1.1.md)
 - [Sirivision SR-S25G2106F](devices/S25G2106FP_V1.1.md)
 - [Tenda TEM2005D](devices/10061921-V1.1.md)
-- [UGREEN CM753 A1](devices/UGREEN-CM753.md)
+- [UGREEN CM753-35048 A1](devices/UGREEN-CM753.md)
 - [ZX-SWTG015AS](devices/PCB-SWTG115AS-V1.0-11639.md)
 - [ZX-SWTG018AS](devices/PCB-SWTG118AS-V1.0-11430.md)
