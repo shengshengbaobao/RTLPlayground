@@ -23,7 +23,27 @@ the PCB inside the casing and the photo shows where this is from.
 - `<MACHINE_PCB>` is `S1100W_88T_1SX_SE_V1_05`: the `PCB_DOC_NAME` with every remaining punctuation character (hyphens, dots, ...) converted to `_`.
 - `<MACHINE_PCB_EXT>` is `S1100W_88T_1SX_SE_V1_05__POE`: `<MACHINE_PCB>` plus an extension suffix for an _optional_ add-on; see the later section for details.
 - `<MACHINE_MODEL>` is `CSCI SW-425A` — the human-readable vendor and model string shown in the UI.
-- `<MACHINE>` is `CSCI_SW_425A`: (`<MACHINE_MODEL>`) in all capitals with punctuation converted to `_`. This is the name passed to `make MACHINE=...`.
+- `<MACHINE>` is `CSCI_SW_425A`: (`<MACHINE_MODEL>`) in capitals with each run of punctuation and spaces converted to one `_`, trimming leading and trailing separators. This is the name passed to `make MACHINE=...`.
+
+Use the brand followed by the retail model. Use `OEM` for generic designs
+or when no brand can be established. Follow the spelling on the
+product label or the manufacturer's product page. Preserve the case of
+brands such as `iKuai`, `POEPlus`, `keepLINK` and `MiMC`. The device helper
+reuses an existing brand's spelling from `machine/machines.json`. For a new
+brand it keeps the spelling you enter. Use one spelling across all models.
+Include the revision or wiring variant in both names when needed to distinguish
+otherwise identical models.
+For example, `Lianguo LG-SG5T1 (WEB)` becomes `LIANGUO_LG_SG5T1_WEB`.
+
+Omit vendor prefixes from the PCB identifier and its document and photo paths.
+Keep model prefixes printed as part of the board number. Encode a PCB `+` as
+`_PLUS` so that `__` remains available for a variant. Document the literal
+silkscreen and any differences between variants on the same board page.
+
+After editing the registry manually, run `python3 tools/machine_catalog.py --write`
+and update the matching device page and [hardware table](supported_devices.md).
+The interactive helper also regenerates the [target index](machine_targets.md).
+`make machine_check` checks the naming rules and index before compiling.
 
 ### Quick Start
 > [!TIP]
@@ -52,6 +72,7 @@ are insufficient to do so. These are represented by the following suffixes, appe
 The current list of suffixes is:
 * POE: `POE`
 * Reset/VLAN-switch: `VLANSW`
+* `LOS51` for the alternate GPIO51 RX_LOS connection
 * Special Case[^1]: `UNMANAGED`
 
 Uplink port configurations:
@@ -59,7 +80,7 @@ Uplink port configurations:
 * 2xRJ45: `2C`
 * For the 8x1-variant: `1C`
 
-For example for `MY_BOARD_V1.0.c` the 1SFP, 1RJ, POE variant would be: `MY_BOARD_V1.0__1S1C_POE.c`
+For example for `MY_BOARD_V1_0.c` the 1SFP, 1RJ, POE variant would be: `MY_BOARD_V1_0__1S1C_POE.c`
 
 [^1]: This is only used in the situation where it is necessary to disambiguate between a
 managed and unmanaged device that share the same PCB but do not share the same pin map. In all cases
@@ -75,8 +96,8 @@ the managed switch assumes the base name and the unmanaged has _UNMANAGED append
 | `doc/devices/photos/<PCB_DOC_NAME>/` | Directory for holding photos of the devices |
 
 `<MACHINE>` is the machine symbol without its `MACHINE_` prefix, so `MACHINE` is
-passed exactly as spelled on the command line: `make MACHINE=MY_BOARD_1_0`
-needs an entry with `"machine": "MY_BOARD_1_0"` in `machine/machines.json`.
+passed exactly as spelled on the command line: `make MACHINE=BRAND_MODEL_V1_0`
+needs an entry with `"machine": "BRAND_MODEL_V1_0"` in `machine/machines.json`.
 
 ## Step 1: machine build settings
 
@@ -92,10 +113,9 @@ The device product string is what the CLI or the Web-Interface prints to
 identify the device.
 
 > [!NOTE]
-> `machine_name` is a `char[30]` and can hold at most 29 characters plus the
-> null terminator. For `PCB=` builds, the product name is always
-> `GENERIC_PCB`. For registered machines, keep `friendly_name` to 29 characters
-> or less; longer values trigger an SDCC warning and are truncated.
+> `machine_name` is a `char[32]` with room for 31 ASCII bytes and the null
+> terminator. Longer names fail the build. A direct `PCB=` build displays
+> `GENERIC_PCB` as the product name.
 
 ## Step 2: the machine description and PCB definition
 
@@ -251,7 +271,7 @@ SFP, LED and board initialization settings in that shared PCB definition.
 Confirm the physical board and variant before selecting the definition.
 
 For example, `FOXNEO_FNS_1200`, `HISOURCE_HI_K0402WS_V3_0` and
-`MIMC_D4S2TX` each select `PCB_K0402W_V3_0`. The [machine target list](machine_targets.md)
+`MIMC_D4S2TX_P` each select `PCB_K0402W_V3_0`. The [machine target list](machine_targets.md)
 shows the current assignments. A change to a shared PCB definition affects
 every target that selects it. Document the validation scope for each device.
 
@@ -281,11 +301,11 @@ PCB source. Keep per-board register tables there. The per-machine
 ## Step 3: build and verify
 
 ```
-make MACHINE=MY_BOARD_1_0 CI=1
+make MACHINE=BRAND_MODEL_V1_0 CI=1
 ```
 
-The generated flash image appears under `output/MY_BOARD_1_0/` as
-`rtlplayground-<version>-MY_BOARD_1_0.bin`.
+The generated flash image appears under `output/BRAND_MODEL_V1_0/` as
+`rtlplayground-<version>-BRAND_MODEL_V1_0.bin`.
 An unknown or empty `MACHINE` fails before anything is compiled.
 
 Then run the checks CI runs:
@@ -296,7 +316,7 @@ make -C test          # host-side unit tests
 ```
 
 `make machine_check` checks every entry in `machine/machines.json`, so a new
-target is covered without registering it anywhere else. The workflow in
+target is included automatically after the index is regenerated. The workflow in
 `.github/workflows/build.yml` checks the registry on pushes and pull
 requests. On the default branch it builds and publishes images for every
 entry. Other branches and pull requests compile representative 4+2 and 8+1
@@ -314,9 +334,11 @@ based on the source, a build, a factory image or a hardware test. Update the
 results as testing progresses:
 
 1. Add a row to the table in [Supported devices](supported_devices.md).
-   Keep the table sorted by brand and then type, both case insensitive.
+   Keep the table sorted by brand and then model, both case insensitive.
+   Run `python3 tools/check_device_docs.py` to check the product, board link
+   and target against the registry.
 2. Add `doc/devices/<PCB_DOC_NAME>.md` describing the board, the build target
-   (`make MACHINE=MY_BOARD_1_0`), what works and what is unverified, plus
+   (`make MACHINE=BRAND_MODEL_V1_0`), what works and what is unverified, plus
    available photos and the PCB silkscreen marking.
    When available, useful photos include: the front and reverse of the PCB and should be
    as straight as possible and croppped to show just the PCB; front of the device.
@@ -333,7 +355,7 @@ results as testing progresses:
 
 
 3. If the board shares a PCB with other revisions, follow
-   `doc/devices/KP-9000-6XH-X2.md` and document which `MACHINE` to pick for
+   [the keepLINK example](devices/2M-PCB43-V2.1.md) and document which `MACHINE` to pick for
    which silkscreen.
 
 ### Identifying the CPU variant

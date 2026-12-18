@@ -19,7 +19,7 @@ written to disk; unless -y or -g/--git-add is given, that confirmation
 also asks whether the files should be staged with git add (answered
 before anything is written).
 
-Run it from the repository root; run tools/add_device.md for the full
+Run it from the repository root; see doc/adding-a-device.md for the full
 description of the naming rules and the step-by-step behaviour.
 """
 import argparse
@@ -30,6 +30,10 @@ import shutil
 import subprocess
 import sys
 import unittest
+
+from machine_catalog import (
+    TARGETS, machine_name as target_name, pcb_name, target_index, validate_name, vendor_spellings,
+)
 
 DOC_DEVICES = 'doc/devices'
 DOC_PHOTOS = os.path.join(DOC_DEVICES, 'photos')
@@ -49,8 +53,6 @@ GIT_ADD = False
 # writing anything to disk.
 YES = False
 
-_NAME_CHARS = re.compile(r'[^A-Za-z0-9]')
-
 
 def to_pcb_doc_name(pcb_id):
     """<PCB_IDENTIFIER> -> <PCB_DOC_NAME>: spaces become '_'.
@@ -61,17 +63,11 @@ def to_pcb_doc_name(pcb_id):
 
 
 def to_machine_pcb(name):
-    """<PCB_DOC_NAME> -> <MACHINE_PCB>: every remaining punctuation
-    character (hyphens, dots, ...) becomes '_'.
-
-    Example: 'S1100W-88T-1SX_SE_V1.05' -> 'S1100W_88T_1SX_SE_V1_05'
-    """
-    return _NAME_CHARS.sub('_', name)
+    return pcb_name(name)
 
 
 def machine_name(vendor, model):
-    """<MACHINE> = <MACHINE_MODEL> in capitals with punctuation -> '_'."""
-    return to_machine_pcb(f'{vendor} {model}'.upper())
+    return target_name(f'{vendor} {model}')
 
 
 class TestConversions(unittest.TestCase):
@@ -108,11 +104,40 @@ class TestConversions(unittest.TestCase):
                          'GOODTOP_GT_ST018M')
 
     def test_machine_name_spaces_in_vendor_or_model(self):
-        self.assertEqual(machine_name('Steamemo', 'IG204 V1'),
+        self.assertEqual(machine_name('STEAMEMO', 'IG204 V1'),
                          'STEAMEMO_IG204_V1')
 
     def test_machine_name_lowercase(self):
         self.assertEqual(machine_name('vendor', 'model-1'), 'VENDOR_MODEL_1')
+
+    def test_machine_suffixes(self):
+        self.assertEqual(machine_name('Lianguo', 'LG-SG5T1 (WEB)'), 'LIANGUO_LG_SG5T1_WEB')
+        self.assertEqual(machine_name('MiMC', 'D4S2TX(P)'), 'MIMC_D4S2TX_P')
+        self.assertEqual(to_machine_pcb('RTL-4GT-2S+_V1.04'), 'RTL_4GT_2S_PLUS_V1_04')
+
+    def test_vendor_case(self):
+        brands = ('iKuai', 'POEPlus', 'keepLINK', 'MiMC', 'EarthViewse',
+                  'Sirivision', 'HYWS', 'Lianguo', 'OEM', 'UGREEN', 'TP-Link')
+        entries = [{'friendly_name': f'{brand} Sample'} for brand in brands]
+        for brand in brands:
+            self.assertEqual(vendor_name(brand.swapcase(), entries), brand)
+        self.assertEqual(vendor_name('myBrand-X', entries), 'myBrand-X')
+        device = machine_description_template('PCB_1_0.c', 'myBrand-X', 'D4S2TX(P)')
+        self.assertEqual(device['friendly_name'], 'myBrand-X D4S2TX(P)')
+        self.assertEqual(device['machine'], 'MYBRAND_X_D4S2TX_P')
+
+    def test_conflicting_vendor_case(self):
+        entries = [machine_description_template('PCB.c', vendor, model)
+                   for vendor, model in [('iKuai', 'One'), ('Ikuai', 'Two')]]
+        with self.assertRaisesRegex(ValueError, 'inconsistent vendor spelling'):
+            target_index(entries)
+
+    def test_name_limits(self):
+        validate_name('keepLINK KP-9000-6XHML-X2 V1.1', '2M_PCB43_V1_1')
+        with self.assertRaises(ValueError):
+            validate_name('Vendor ' + 'A' * 25, 'PCB1')
+        with self.assertRaises(ValueError):
+            validate_name('Vendor Switch', 'VENDOR_PCB1')
 
     def test_normalize_ws(self):
         self.assertEqual(normalize_ws('S1100W  88T-1SX_SE\tV1.05'),
@@ -255,7 +280,7 @@ def select_pcb_file(machine_pcb):
     for name in sorted(os.listdir(PCB_DIR)):
         if not name.endswith('.c'):
             continue
-        if name.startswith(machine_pcb):
+        if name == machine_pcb + '.c' or name.startswith(machine_pcb + '__'):
             candidates.append(name)
     if not candidates:
         return None
@@ -279,13 +304,7 @@ def create_machine_description(pcb_file, vendor, model):
     mdl = machine_name(vendor, model)
     source = os.path.join(MACHINE_DIR, 'machines.json')
     description = machine_description_template(pcb_file, vendor, model)
-    if os.path.isfile(source):
-        with open(source, encoding='utf-8') as f:
-            descriptions = json.load(f)
-    else:
-        descriptions = []
-    if not isinstance(descriptions, list):
-        raise ValueError('%s must contain a JSON array' % source)
+    descriptions = read_registry()
 
     existing_index = next(
         (index for index, entry in enumerate(descriptions)
@@ -301,14 +320,17 @@ def create_machine_description(pcb_file, vendor, model):
         descriptions.append(description)
         action = 'add'
 
+    descriptions.sort(key=lambda item: item['machine'])
+    index = target_index(descriptions)
     if DRY_RUN:
         print(f'Would {action} machine entry {mdl} in machine/machines.json.')
     else:
         with open(source, 'w', encoding='utf-8') as f:
             json.dump(descriptions, f, indent=2)
             f.write('\n')
+        TARGETS.write_text(index, encoding='utf-8')
         print(f'Updated machine/machines.json with target {mdl}.')
-    return [source], mdl
+    return [source, str(TARGETS)], mdl
 
 
 def machine_description_template(pcb_file, vendor, model):
@@ -568,15 +590,24 @@ def main():
     run(pcb_id, vendor, model, chipset)
 
 
-def machine_already_supported(mdl):
-    """Return info lines when a machine target already has a registry entry."""
+def read_registry():
+    """Read all previously registered products."""
     path = os.path.join(MACHINE_DIR, 'machines.json')
     if not os.path.isfile(path):
-        return None
+        return []
     with open(path, encoding='utf-8') as f:
         descriptions = json.load(f)
     if not isinstance(descriptions, list):
         raise ValueError('%s must contain a JSON array' % path)
+    return descriptions
+
+
+def vendor_name(vendor, descriptions):
+    return vendor_spellings(descriptions).get(vendor.casefold(), vendor)
+
+
+def machine_already_supported(mdl, descriptions):
+    """Return info lines when a machine target already has a registry entry."""
     for description in descriptions:
         if isinstance(description, dict) and description.get('machine') == mdl:
             return [
@@ -594,8 +625,14 @@ def run(pcb_id, vendor, model, chipset):
     print(f'<PCB_DOC_NAME>   : {pcb_doc_name}')
     print(f'<MACHINE_PCB>    : {machine_pcb}')
 
+    try:
+        descriptions = read_registry()
+        vendor = vendor_name(vendor, descriptions)
+        validate_name(f'{vendor} {model}', machine_pcb)
+    except ValueError as exc:
+        sys.exit(str(exc))
     mdl = machine_name(vendor, model)
-    info = machine_already_supported(mdl)
+    info = machine_already_supported(mdl, descriptions)
     if info:
         print()
         print('=== Device already supported ===')
