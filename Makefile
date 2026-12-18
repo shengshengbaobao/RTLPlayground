@@ -49,10 +49,7 @@ ifeq ($(GENERIC_PCB_BUILD),1)
 	MACHINE_SRC = machine/pcb/$(PCB).c
 	FRIENDLY_NAME = GENERIC_PCB
 	MACHINE_PCB_NAME = $(PCB)
-	MACHINE_LINK_TARGET := $(shell readlink $(MACHINE_SRC) 2>/dev/null)
-	ifneq ($(MACHINE_LINK_TARGET),)
-		MACHINE_PCB_NAME = $(basename $(notdir $(MACHINE_LINK_TARGET)))
-	endif
+	# A shared source retains the selected PCB identity in the image.
 	MACHINE_PROFILE_HEADER := $(wildcard machine/$(MACHINE_PCB_NAME).h)
 else ifneq ($(strip $(MACHINE)),)
 	MACHINE_DESCRIPTOR = $(MACHINE_REGISTRY)
@@ -98,7 +95,7 @@ endif
 	MACHINE_CC_FLAGS += -DFRIENDLY_NAME='"$(FRIENDLY_NAME)"'
 	# Use the model as a DNS label. A bare PCB build uses its PCB name.
 	HOSTNAME_SOURCE := $(if $(GENERIC_PCB_BUILD),$(MACHINE_PCB_NAME),$(FRIENDLY_NAME))
-	DEFAULT_HOSTNAME := $(shell printf '%s\n' '$(HOSTNAME_SOURCE)' | LC_ALL=C sed -E 's/^[[:alpha:]]+ +//; s/[^a-zA-Z0-9-]+/-/g; s/^-+//' | cut -c1-23 | sed -E 's/-+$$//')
+	DEFAULT_HOSTNAME := $(shell printf '%s\n' '$(HOSTNAME_SOURCE)' | LC_ALL=C sed -E 's/^[^ ]+ +//; s/[^a-zA-Z0-9-]+/-/g; s/^-+//' | cut -c1-23 | sed -E 's/-+$$//')
 	MACHINE_CC_FLAGS += -DDEFAULT_HOSTNAME='"$(DEFAULT_HOSTNAME)"'
 ifneq ($(MACHINE_PCB_NAME),)
 	MACHINE_CC_FLAGS += -DMACHINE_PCB_NAME=$(MACHINE_PCB_NAME)
@@ -449,6 +446,7 @@ MACHINE_DEFS := $(shell jq -er 'if type == "array" then .[].machine else error("
 .PHONY: machine_check
 machine_check: SHELL := /bin/bash
 machine_check: $(SDCC) $(MACHINE_REGISTRY)
+	@python3 tools/machine_catalog.py
 	@mkdir -p $(BUILDDIR)/tmp
 	@set -eo pipefail; \
 	test -n "$(MACHINE_DEFS)" || { echo "ERROR: No machine entries found in $(MACHINE_REGISTRY)." >&2; exit 1; }; \

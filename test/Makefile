@@ -13,7 +13,7 @@ SRCROOT  = ..
 # -include shim first so __xdata/__code/__banked vanish before any firmware header.
 CFLAGS   = -std=gnu11 -g -O1 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-unknown-pragmas \
            -Wno-pointer-sign \
-           -DRTLP_HOST_TEST \
+           -DRTLP_HOST_TEST -DDEFAULT_HOSTNAME='"hosttest"' -DMACHINE_PCB_NAME=TEST_BOARD \
            -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer \
            -include sdcc_shim.h -Istub -I$(SRCROOT) -I$(SRCROOT)/httpd -I$(SRCROOT)/uip
 ifeq ($(findstring clang,$(shell $(CC) --version 2>/dev/null)),)
@@ -108,19 +108,19 @@ $(BUILDDIR)/test_igmp: test_igmp.c $(SRCROOT)/rtl837x_igmp.c | $(BUILDDIR)
 $(BUILDDIR)/test_gpio_exp: test_gpio_exp.c hw_mock.c $(SRCROOT)/rtl837x_pins.c hw_mock.h | $(BUILDDIR)
 	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@ $(LDFLAGS)
 
-$(BUILDDIR)/test_rtl8224: CFLAGS += -I$(SRCROOT)/machine -DFRIENDLY_NAME='"CM754-15812 A2"'
-$(BUILDDIR)/test_rtl8224: test_rtl8224.c hw_mock.c $(SRCROOT)/rtl837x_init.c $(SRCROOT)/rtl837x_phy.c $(SRCROOT)/rtl837x_pins.c $(SRCROOT)/timer.c $(SRCROOT)/machine/pcb/UGREEN_CM754_15812_A2.c $(SRCROOT)/rtl837x_phy.h $(SRCROOT)/machine.h hw_mock.h | $(BUILDDIR)
+$(BUILDDIR)/test_rtl8224: CFLAGS += -I$(SRCROOT)/machine -DFRIENDLY_NAME='"UGREEN CM754-15812 A2"'
+$(BUILDDIR)/test_rtl8224: test_rtl8224.c hw_mock.c $(SRCROOT)/rtl837x_init.c $(SRCROOT)/rtl837x_phy.c $(SRCROOT)/rtl837x_pins.c $(SRCROOT)/timer.c $(SRCROOT)/machine/pcb/CM754_15812_A2.c $(SRCROOT)/rtl837x_phy.h $(SRCROOT)/machine.h hw_mock.h | $(BUILDDIR)
 	$(CC) $(CFLAGS) -ffunction-sections -fdata-sections $(filter %.c,$^) -o $@ $(LDFLAGS) -Wl,--gc-sections
 
-$(BUILDDIR)/test_rtl8224_a1: CFLAGS += -I$(SRCROOT)/machine -DRTLP_CM754_A1 -DFRIENDLY_NAME='"CM754-35049 A1"'
-$(BUILDDIR)/test_rtl8224_a1: test_rtl8224.c hw_mock.c $(SRCROOT)/rtl837x_init.c $(SRCROOT)/rtl837x_phy.c $(SRCROOT)/rtl837x_pins.c $(SRCROOT)/timer.c $(SRCROOT)/machine/pcb/UGREEN_CM754_35049_A1.c $(SRCROOT)/rtl837x_phy.h $(SRCROOT)/machine.h hw_mock.h | $(BUILDDIR)
+$(BUILDDIR)/test_rtl8224_a1: CFLAGS += -I$(SRCROOT)/machine -DRTLP_CM754_A1 -DFRIENDLY_NAME='"UGREEN CM754-35049 A1"'
+$(BUILDDIR)/test_rtl8224_a1: test_rtl8224.c hw_mock.c $(SRCROOT)/rtl837x_init.c $(SRCROOT)/rtl837x_phy.c $(SRCROOT)/rtl837x_pins.c $(SRCROOT)/timer.c $(SRCROOT)/machine/pcb/CM754_35049_A1.c $(SRCROOT)/rtl837x_phy.h $(SRCROOT)/machine.h hw_mock.h | $(BUILDDIR)
 	$(CC) $(CFLAGS) -ffunction-sections -fdata-sections $(filter %.c,$^) -o $@ $(LDFLAGS) -Wl,--gc-sections
 
 # Exercise the same SerDes code and board definitions linked into firmware.
 $(BUILDDIR)/test_serdes_se106: CFLAGS += -DRTLP_TEST_SE106=1 -DFRIENDLY_NAME='"Mercury SE106"'
 $(BUILDDIR)/test_serdes_se106: $(SRCROOT)/machine/pcb/2088500474.c
 $(BUILDDIR)/test_serdes_dx1006n: CFLAGS += -DRTLP_TEST_SE106=0 -DFRIENDLY_NAME='"DOTX DX-1006N"'
-$(BUILDDIR)/test_serdes_dx1006n: $(SRCROOT)/machine/pcb/DOTX_DX_1006N.c
+$(BUILDDIR)/test_serdes_dx1006n: $(SRCROOT)/machine/pcb/DX_1006N.c
 $(BUILDDIR)/test_serdes_se106 $(BUILDDIR)/test_serdes_dx1006n: CFLAGS += -I$(SRCROOT)/machine
 $(BUILDDIR)/test_serdes_se106 $(BUILDDIR)/test_serdes_dx1006n: test_serdes.c hw_mock.c $(SRCROOT)/rtl837x_phy.c $(SRCROOT)/rtl837x_serdes.c $(SRCROOT)/sfp.c $(SRCROOT)/timer.c $(SRCROOT)/machine.h $(SRCROOT)/machine/machine_defs.h $(SRCROOT)/rtl837x_serdes.h $(SRCROOT)/sfp.h hw_mock.h | $(BUILDDIR)
 	$(CC) $(CFLAGS) -ffunction-sections -fdata-sections $(filter %.c,$^) -o $@ $(LDFLAGS) -Wl,--gc-sections

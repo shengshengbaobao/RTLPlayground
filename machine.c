@@ -3,6 +3,8 @@
 #include "machine.h"
 
 extern __code const struct machine machine;
+__code const char machine_pcb[] = MACHINE_PCB_INFO;
+__xdata char hostname[24] = DEFAULT_HOSTNAME;
 
 /* Looks-up the physical port.
  * The index into machine.log_to_phys_port = {0, 0, 0, 5, 1, 2, 3, 4, 6}, is equal the logical port.

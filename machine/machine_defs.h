@@ -2,12 +2,8 @@
 #define _MACHINE_DEFS_H_
 
 /*
- * Shared prelude for the per-machine board definitions in this directory.
- *
- * Each .c file in this directory defines exactly one board's
- * `__code const struct machine machine`, and is named after the MACHINE_* symbol
- * it belongs to. The Makefile picks the file matching $(MACHINE), so no #if/#elif
- * selection happens here.
+ * The registry maps a product name to a PCB definition in machine/pcb/.
+ * Several products may use the same wiring with different display names.
  */
 
 #include "machine.h"
@@ -44,6 +40,10 @@
 #ifndef FRIENDLY_NAME
 	#error FRIENDLY_NAME missing
 #endif
+
+// Leave room for the terminator read by the Web, CLI and LLDP code.
+_Static_assert(sizeof(FRIENDLY_NAME) <= sizeof(((struct machine *)0)->machine_name),
+               "FRIENDLY_NAME exceeds machine_name");
 
 #define MACHINE_COMMON_SETTING \
 	.machine_name = FRIENDLY_NAME, \

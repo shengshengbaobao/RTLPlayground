@@ -277,6 +277,8 @@ static void t_dhcp_snoop_status(void)
 	dhcp_snoop_on = 1;
 	dhcp_snoop_trust = (1 << 0) | (1 << 3);
 	send_basic_info();
+	CHECK(has("\"hw_ver\":\"HOSTTEST\"") && has("\"pcb_ver\":\"TEST_BOARD\"") &&
+	      has("\"hostname\":\"hosttest\""), "product, PCB and hostname are distinct");
 	CHECK(has("\"dhcp_snoop\":true,\"dhcp_trusted_ports\":[1,4]"), "trusted logical ports become front-panel numbers");
 	CHECK(balanced(), "valid JSON");
 

@@ -161,7 +161,6 @@ __xdata uint8_t tx_seq;
 __xdata bool stp_enabled;
 __xdata uint8_t igmpEnabled;
 __xdata bool lldp_enabled;
-__xdata char hostname[24] = DEFAULT_HOSTNAME;
 __xdata uint8_t lacpEnabled;
 
 __code const uint16_t bit_mask[16] = {

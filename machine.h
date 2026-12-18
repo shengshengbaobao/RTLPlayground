@@ -12,6 +12,7 @@
 #define MACHINE_PCB_NAME unknown
 #endif
 #define MACHINE_PCB_INFO MACHINE_STR(MACHINE_PCB_NAME)
+extern __code const char machine_pcb[];
 
 // MDI pair polarity of the four internal PHYs, one argument per PHY (port 1
 // first). An invalid argument is caught at compile time the same way I2CBUS()
@@ -170,7 +171,7 @@ struct gpio_exp
 };
 
 struct machine {
-	char machine_name[30];
+	char machine_name[32];
 	uint8_t isRTL8373;
 	uint8_t log_to_phys_port[9];
 	// sds_settings[0] is directly linked to MAC 3 / SDS0 (MAC_SDS0)

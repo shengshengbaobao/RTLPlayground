@@ -6,7 +6,7 @@
  * 10G SFP+ cage. The hardware profile is the DX-1006N one, including the SDS0
  * RTL8221B initialization and the SDS1 module detection. Only LED set 0 differs,
  * so this board keeps its own board definition instead of linking to
- * DOTX_DX_1006N.c.
+ * DX_1006N.c.
  */
 __code const struct machine machine = {
 	MACHINE_COMMON_SETTING,
