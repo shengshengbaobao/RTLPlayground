@@ -42,7 +42,9 @@ import os
 import re
 import sys
 
-ALLOWED_EXT_SUFFIXES = {'POE', 'VLANSW', 'UNMANAGED', '1S1C', '2C', '1C'}
+from machine_catalog import MODEL_MAX_LEN, machine_name, pcb_name
+
+ALLOWED_EXT_SUFFIXES = {'POE', 'VLANSW', 'UNMANAGED', '1S1C', '2C', '1C', 'LOS51'}
 # MACHINE_CHIPSET is compared with the numeric RTL837x macros of machine.h, so
 # the header takes the bare symbol.
 CHIPSETS = {'RTL8372', 'RTL8373'}
@@ -54,7 +56,6 @@ DOC_CHIPSETS = {'8370', '8372', '8373', '8372N', '8373N'}
 SWITCH_SOC_RE = re.compile(r'\b(?:RTL)?(8[0-9]7[0-9])(N?)\b')
 # The CPU variants the docs must record; the N suffix may be written or implied.
 DOC_CPU_RE = re.compile(r'837[23]')
-MODEL_MAX_LEN = 29
 PHOTO_EXTENSIONS = {'.jpg', '.jpeg'}
 PHOTO_MAX_BYTES = 4 * 1024 * 1024
 # A doc that describes a mains powered device has to carry the safety warning
@@ -93,10 +94,9 @@ RULES = {
     'machine-pcb-chipset': (
         ERROR, 'the PCB source defines MACHINE_CHIPSET as RTL8372 or RTL8373'),
     'machine-model-length': (
-        WARNING, 'MACHINE_MODEL is at most 29 characters'),
+        ERROR, f'friendly_name fits in {MODEL_MAX_LEN} bytes plus the terminator'),
     'machine-model-name': (
-        WARNING, 'MACHINE_MODEL in capitals, optionally followed by the PCB '
-                 'name, gives the machine target name'),
+        ERROR, 'the normalized friendly_name gives the machine target name'),
     'machine-doc-missing': (
         WARNING, 'every machine PCB is documented in doc/devices/'),
     'pcb-orphan': (
@@ -104,6 +104,8 @@ RULES = {
     # device documentation
     'supported-link-missing': (
         ERROR, 'every link in doc/supported_devices.md resolves'),
+    'supported-target': (
+        ERROR, 'each machine has one hardware table row with matching product and PCB'),
     'supported-doc-unlisted': (
         ERROR, 'every doc/devices/<PCB_DOC_NAME>.md is listed in supported_devices.md'),
     'doc-target-missing': (
@@ -138,16 +140,6 @@ RULES = {
 # that --machine can select them. A finding without a scope is about the
 # repository as a whole.
 GLOBAL = ()
-
-
-def pcb_name(doc_name):
-    """<PCB_DOC_NAME> -> <MACHINE_PCB>: punctuation becomes '_'."""
-    return re.sub(r'[^A-Za-z0-9_]', '_', doc_name)
-
-
-def machine_name(model):
-    """<MACHINE_MODEL> -> <MACHINE>: capitals, punctuation becomes '_'."""
-    return re.sub(r'[^A-Z0-9]', '_', model.upper()).strip('_')
 
 
 def squash(text):
@@ -341,19 +333,16 @@ class Checker:
             self.check_machine_doc(rel, pcb, scope)
 
     def check_machine_definition(self, rel, machine, model, pcb, target, scope):
-        if len(model) > MODEL_MAX_LEN:
+        size = len(model.encode('utf-8'))
+        if size > MODEL_MAX_LEN:
             self.add('machine-model-length',
-                     '%s: model is %d characters, the limit is %d'
-                     % (rel, len(model), MODEL_MAX_LEN), scope)
-        # <MACHINE> is <MACHINE_MODEL> in capitals, or that name with this
-        # PCB's name appended when the model string alone identifies more
-        # than one board (e.g. HISOURCE_HI_K0402WS_PCB_K0402W_V2_0).
-        names = [machine_name(model),
-                 machine_name('%s %s' % (model, pcb))]
-        if machine not in names:
+                     '%s: model is %d bytes, the limit is %d'
+                     % (rel, size, MODEL_MAX_LEN), scope)
+        expected = machine_name(model)
+        if machine != expected:
             self.add('machine-model-name',
-                     '%s: model %r gives the target name %s (or %s), not %s'
-                     % (rel, model, names[0], names[1], machine), scope)
+                     '%s: model %r gives the target name %s, not %s'
+                     % (rel, model, expected, machine), scope)
         pcb_rel = 'machine/' + target
         pcb_text = self.read(pcb_rel) if os.path.exists(self.path(pcb_rel)) else ''
         chip = re.search(r'#define\s+MACHINE_CHIPSET\s+(\w+)', pcb_text)
@@ -410,7 +399,7 @@ class Checker:
 
     # -- doc contents -----------------------------------------------------
     def doc_machine_targets(self, text):
-        return re.findall(r'MACHINE=(?:MACHINE_)?([A-Za-z0-9_]+)', text)
+        return re.findall(r"""MACHINE=['"]?(?:MACHINE_)?([A-Za-z0-9_-]+)""", text)
 
     def check_docs(self):
         for doc, rel in self.docs.items():
@@ -560,8 +549,26 @@ class Checker:
     def check_supported_devices(self):
         rel = 'doc/supported_devices.md'
         text = self.read(rel)
+        seen = set()
+        for line in text.splitlines():
+            fields = [field.strip() for field in line.strip('|').split('|')]
+            if len(fields) != 7 or not fields[-1].startswith('`'):
+                continue
+            vendor, model, _, board, _, _, key = fields
+            name = key.strip('`')
+            entry = self.machine_configs.get(name)
+            link = re.search(r'\]\(devices/([^/#]+)\.md(?:#[^)]+)?\)', board)
+            if (not entry or name in seen or not link or
+                    entry['friendly_name'] != f'{vendor} {model}' or
+                    pcb_name(link.group(1)) != entry['pcb'].split('__')[0]):
+                self.add('supported-target', f'{rel}: inconsistent row for {name}',
+                         'machine:' + name)
+            seen.add(name)
+        for name in sorted(self.machine_configs.keys() - seen):
+            self.add('supported-target', f'{rel}: missing row for {name}', 'machine:' + name)
         linked = set()
         for link in re.findall(r'\]\((devices/[^)]+)\)', text):
+            link = link.partition('#')[0]
             linked.add(os.path.basename(link))
             if not os.path.exists(self.path('doc', link)):
                 self.add('supported-link-missing',
