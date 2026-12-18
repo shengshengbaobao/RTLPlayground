@@ -5,7 +5,7 @@ __code const struct machine machine = {
 	MACHINE_COMMON_SETTING,
 	.mac_flash_offset = 0x1ff000,
 	.flash_sio = 1,
-	.mdi_cfg = MDI_CFG_KEEP_RESET,
+	.mdi_cfg = MDI_CFG(MDI_SWAPPED, MDI_SWAPPED, MDI_STRAIGHT, MDI_STRAIGHT),
 	.sds_flags = {SDS_USE_AN_PATCH_B | SDS_RECOVER_LINK,
 		      SDS_USE_AN_PATCH_B | SDS_RECOVER_LINK},
 	// SDS0 serves copper port 5. SDS1 serves the SFP+ cage.
@@ -19,7 +19,7 @@ __code const struct machine machine = {
 	},
 	.sds_settings[1].usage = SDS_SFP,
 	.sds_settings[1].sds_settings_t.sfp.pin_detect = GPIO_EXP(2),
-	.sds_settings[1].sds_settings_t.sfp.pin_los = GPIO_NA,
+	.sds_settings[1].sds_settings_t.sfp.pin_los = GPIO_EXP(0),
 	.sds_settings[1].sds_settings_t.sfp.pin_tx_disable = GPIO_EXP(1),
 	.sds_settings[1].sds_settings_t.sfp.i2c = I2CBUS(GPIO47_I2C_SDA0, GPIO46_I2C_SCL0),
 	.sds_settings[1].sds_settings_t.sfp.tx_disable_until_ready = true,
@@ -52,4 +52,7 @@ MACHINE_CUSTOM_INIT(
 	sfr_mask_data(1, 0xff, 0xff);
 	sfr_mask_data(2, 0x0f, 0x0f);
 	reg_write_m(RTL837X_REG_LED_GLB_IO_EN);
+
+	// Port 5 reverses the RTL8221B 8b/10b RX pair on SDS0.
+	sds_modify(0, 0, 0, 0x0200, 0x0200);
 )
