@@ -232,6 +232,14 @@ Both normal builds and `machine_check` reject gaps and duplicate numbers.
 | `mdi_cfg` | RTL8372 copper pair polarity for physical ports 1–4, set with `MDI_CFG()`. Omit for the default `0xc`. |
 | `gpio_exp` | a PCA9555-style I2C GPIO expander, see below; omit if the board has none |
 
+The port LED switch controls pads 0–27, including SFP indicators. A single
+SYS or PWR lamp stays on during normal operation. If the product has both
+lamps, set `"separate_sys_led": true` on its entry in `machine/machines.json`.
+This selects the hardware slow blink for SYS and leaves PWR on. Check the
+actual panel because products sharing a PCB can have different indicators.
+Omit the field if the wiring is unknown. A direct `PCB=` build uses the
+slow blink only when every registered product on that PCB requests it.
+
 Each `struct sfp_port` entry holds `pin_detect`, `pin_los`, `pin_tx_disable`,
 and `i2c` (built with `I2CBUS(sda, scl)`,
 or `GPIO_NA`-based values where a cage has no such pin).

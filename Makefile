@@ -100,6 +100,14 @@ endif
 ifneq ($(MACHINE_PCB_NAME),)
 	MACHINE_CC_FLAGS += -DMACHINE_PCB_NAME=$(MACHINE_PCB_NAME)
 endif
+# Products sharing a PCB may have different front panels. For a bare PCB,
+# blink SYS only when all registered products have a separate power LED.
+SEPARATE_SYS_LED := $(shell jq -r --arg target "$(MACHINE)" --arg pcb "$(PCB)" \
+	'[.[] | select(if $$pcb == "" then .machine == $$target else .pcb == $$pcb end)] | \
+	length > 0 and all(.separate_sys_led == true)' $(MACHINE_REGISTRY))
+ifeq ($(SEPARATE_SYS_LED),true)
+	MACHINE_CC_FLAGS += -DSEPARATE_SYS_LED
+endif
 # PCB hooks are shared by aliases and by direct PCB builds.
 MACHINE_BOARD_HEADER := $(wildcard machine/pcb/$(basename $(notdir $(realpath $(MACHINE_SRC)))).h)
 ifneq ($(MACHINE_BOARD_HEADER),)

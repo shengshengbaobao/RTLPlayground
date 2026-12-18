@@ -93,8 +93,7 @@ struct high_leds {
 	// Defines MUX and LED enabling for pins 27-29
 	uint8_t mux : 3;
 	uint8_t enable : 3;
-	uint8_t sys_blink : 1;
-	uint8_t reserved : 1;
+	uint8_t reserved : 2;
 };
 
 // Port/Mac not used/connected,

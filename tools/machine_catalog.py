@@ -56,6 +56,8 @@ def target_index(entries):
     for entry in sorted(entries, key=lambda item: item['machine']):
         name, model, pcb = (entry[key] for key in ('machine', 'friendly_name', 'pcb'))
         validate_name(model, pcb)
+        if not isinstance(entry.get('separate_sys_led', False), bool):
+            raise ValueError(f'{name}: separate_sys_led must be a boolean')
         if name != machine_name(model):
             raise ValueError(f'{model!r} requires MACHINE={machine_name(model)}, got {name}')
         if name in seen:

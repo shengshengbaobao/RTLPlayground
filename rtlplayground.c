@@ -51,6 +51,13 @@
 #include "rtl837x_acl.h"
 #include "rtl837x_dhcp_snoop.h"
 
+// Only blink SYS when an independent power indicator remains lit.
+#ifdef SEPARATE_SYS_LED
+#define SYS_LED_NORMAL SYS_LED_SLOW
+#else
+#define SYS_LED_NORMAL SYS_LED_ON
+#endif
+
 #ifdef MACHINE_PROFILE_HEADER
 #include MACHINE_PROFILE_HEADER
 #endif
@@ -1184,7 +1191,7 @@ void handle_button(void)
 			else
 			{
 				print_string("Short button press detected; no action.\n");
-				set_sys_led_state(machine.high_leds.sys_blink ? SYS_LED_SLOW : SYS_LED_ON);
+				set_sys_led_state(SYS_LED_NORMAL);
 			}
 		}
 		else
@@ -1911,7 +1918,7 @@ void main(void)
 	timer_set(&sfp_poll, SFP_TICK_STEP);
 	idle_ready = 1;
 
-	set_sys_led_state(machine.high_leds.sys_blink ? SYS_LED_SLOW : SYS_LED_ON);
+	set_sys_led_state(SYS_LED_NORMAL);
 
 	cmd_editor_init();
 

@@ -48,12 +48,14 @@
   {
     "machine": "GOALAKE_IG108",
     "friendly_name": "Goalake IG108",
-    "pcb": "PB_2132"
+    "pcb": "PB_2132",
+    "separate_sys_led": true
   },
   {
     "machine": "GOALAKE_IG204",
     "friendly_name": "Goalake IG204",
-    "pcb": "PB_2131"
+    "pcb": "PB_2131",
+    "separate_sys_led": true
   },
   {
     "machine": "GOODTOP_GT_ST018M",
@@ -123,12 +125,14 @@
   {
     "machine": "HORACO_HC_SWTGW218AS_V2_0",
     "friendly_name": "HORACO HC-SWTGW218AS V2.0",
-    "pcb": "PCB_SWTG118AS_V2_0_16029"
+    "pcb": "PCB_SWTG118AS_V2_0_16029",
+    "separate_sys_led": true
   },
   {
     "machine": "HORACO_HC_SWTGW218AS_V2_0_1",
     "friendly_name": "HORACO HC-SWTGW218AS V2.0.1",
-    "pcb": "PCB_SWTG018AS_A_V2_0_1_19649"
+    "pcb": "PCB_SWTG018AS_A_V2_0_1_19649",
+    "separate_sys_led": true
   },
   {
     "machine": "HORACO_ZX310S_4T2XH",
@@ -143,7 +147,8 @@
   {
     "machine": "HORACO_ZX_AFGW_SWTG218ANS_150",
     "friendly_name": "HORACO ZX-AFGW-SWTG218ANS-150",
-    "pcb": "PCB_AFG_SWTG118ANS_V1_2_17459"
+    "pcb": "PCB_AFG_SWTG118ANS_V1_2_17459",
+    "separate_sys_led": true
   },
   {
     "machine": "HORACO_ZX_SG4T2",
@@ -159,12 +164,14 @@
   {
     "machine": "HORACO_ZX_SWTGW218AS",
     "friendly_name": "HORACO ZX-SWTGW218AS",
-    "pcb": "PCB_SWTG118AS_V2_1_17462"
+    "pcb": "PCB_SWTG118AS_V2_1_17462",
+    "separate_sys_led": true
   },
   {
     "machine": "HUOYEE_IG204",
     "friendly_name": "Huoyee IG204",
-    "pcb": "PB_2131"
+    "pcb": "PB_2131",
+    "separate_sys_led": true
   },
   {
     "machine": "HYWS_SGT0108S_V1_01",
@@ -250,12 +257,14 @@
   {
     "machine": "KEEPLINK_KP_9000_9XHPML_X_V1_1",
     "friendly_name": "keepLINK KP-9000-9XHPML-X V1.1",
-    "pcb": "2M_PCB51_ML_V1_1"
+    "pcb": "2M_PCB51_ML_V1_1",
+    "separate_sys_led": true
   },
   {
     "machine": "KEEPLINK_KP_9000_9XHPML_X_V1_2",
     "friendly_name": "keepLINK KP-9000-9XHPML-X V1.2",
-    "pcb": "2M_PCB51_ML_V1_2"
+    "pcb": "2M_PCB51_ML_V1_2",
+    "separate_sys_led": true
   },
   {
     "machine": "KEEPLINK_KP_9000_9XHPML_X_V3_1",
@@ -362,12 +371,14 @@
   {
     "machine": "MOKERLINK_POE_2G080110GS",
     "friendly_name": "MokerLink POE-2G080110GS",
-    "pcb": "2M_PCB51_ML_V1_1__UNMANAGED"
+    "pcb": "2M_PCB51_ML_V1_1__UNMANAGED",
+    "separate_sys_led": true
   },
   {
     "machine": "MOKERLINK_ZX_SWTGW218AS",
     "friendly_name": "MokerLink ZX-SWTGW218AS",
-    "pcb": "PCB_SWTG118AS_V2_0_16029"
+    "pcb": "PCB_SWTG118AS_V2_0_16029",
+    "separate_sys_led": true
   },
   {
     "machine": "NICGIGA_S25_0402_N",
@@ -428,12 +439,14 @@
   {
     "machine": "REALHD_PSW8_25MG",
     "friendly_name": "RealHD PSW8-25MG",
-    "pcb": "PCB_AFGW_SWTG218ANS_V2_0_2_23308"
+    "pcb": "PCB_AFGW_SWTG218ANS_V2_0_2_23308",
+    "separate_sys_led": true
   },
   {
     "machine": "RUIYING_RY_4GT_2SX",
     "friendly_name": "Ruiying RY-4GT-2SX",
-    "pcb": "FG_4GT_2SX_V2_0"
+    "pcb": "FG_4GT_2SX_V2_0",
+    "separate_sys_led": true
   },
   {
     "machine": "RUIYING_RY_5GT_1SX",
@@ -498,7 +511,8 @@
   {
     "machine": "SODOLA_SL_SGT0108S",
     "friendly_name": "SODOLA SL-SGT0108S",
-    "pcb": "25GF_10G_V1_03"
+    "pcb": "25GF_10G_V1_03",
+    "separate_sys_led": true
   },
   {
     "machine": "SODOLA_SL_SWTGW0108P",
@@ -513,7 +527,8 @@
   {
     "machine": "STEAMEMO_IG204_V1",
     "friendly_name": "STEAMEMO IG204-V1",
-    "pcb": "PB_2131"
+    "pcb": "PB_2131",
+    "separate_sys_led": true
   },
   {
     "machine": "TENDA_TEM2005D",
