@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Serve files from the current directory and provide the example device API."""
 
+import json
 import os
 import secrets
 from random import randint
@@ -14,21 +15,50 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from port_map import port_map
+
+MACHINES = Path(__file__).resolve().parents[1] / "machine"
+DEFAULT_MACHINE = "LIANGUO_LG_SG5T1_WEB"
+
 HOST = "0.0.0.0"
 PORT = 8081
 PASSWORD = "1234"
 VERBOSE = False
-PORTS = 6
 N_COUNTERS = 52
 VLAN_MAX_ID = 4094
 L2_MAX_TRANSFER = 5
 
 ROOT = Path.cwd().resolve()
 
-machine_config = {
-    "phys_to_log_port": [ 4, 5, 6, 7, 3, 8 ],
-    "is_sfp": [0, 0, 0, 0, 0, 0, 1]
-}
+
+def machine_profile(selector):
+    """Read product identity, front-panel numbering and SFP slots from the build inputs."""
+    path = Path(selector)
+    if path.suffix in (".c", ".h"):
+        # A PCB can have several retail names. A direct path selects only the board.
+        source = path.with_suffix(".c")
+        if path.parent.resolve() == MACHINES:
+            source = MACHINES / "pcb" / source.name
+        entry = {"friendly_name": "GENERIC_PCB", "pcb": source.stem}
+    else:
+        entries = json.loads((MACHINES / "machines.json").read_text(encoding="utf-8"))
+        matches = [item for item in entries if item["machine"] == selector]
+        if len(matches) != 1:
+            raise ValueError(f"expected one registry entry for {selector!r}")
+        entry = matches[0]
+        source = MACHINES / "pcb" / (entry["pcb"] + ".c")
+
+    text = re.sub(r'/\*.*?\*/|//[^\n]*', '', source.read_text(encoding="utf-8"), flags=re.S)
+    panel = port_map(text)
+    sfp = [False] * (len(panel) + 1)
+    # SDS0 and SDS1 are logical MACs 3 and 8 (machine.h).
+    for slot in re.findall(r'\.sds_settings\[([01])\]\.usage\s*=\s*SDS_SFP\b', text):
+        sfp[panel[(3, 8)[int(slot)]]] = True
+    return {**entry, "phys_to_log_port": sorted(panel, key=panel.get), "is_sfp": sfp}
+
+
+machine_config = machine_profile(DEFAULT_MACHINE)
+PORTS = len(machine_config["phys_to_log_port"])
 l2_entries = [
     { "mac": "00:01:2f:00:00:01", "vlan":"001", "type":'l', "port":7, "idx":0x10 },
     { "mac": "00:06:78:00:00:02", "vlan":"001", "type":'l', "port":7, "idx":0x20 },
@@ -132,7 +162,6 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(body)
 
     def _json(self, value, headers=()):
-        import json
 
         body = json.dumps(value, separators=(",", ":")).encode("utf-8")
         return self._send(
@@ -857,9 +886,9 @@ class Handler(SimpleHTTPRequestHandler):
             "ntp_enabled":True,
             "ntp_address":"0.0.0.0",
             "current_time":None,
-            "hw_ver":"SWGT024-V2.0",
-            "flash_size":"512 KB",
-            "pcb_ver":"PCB_SWTG024AS_A_V2_0_1_19650"
+            "hw_ver":machine_config["friendly_name"],
+            "flash_size":"2 MB",
+            "pcb_ver":machine_config["pcb"]
         }
 
     def _api_debug(self):
@@ -868,72 +897,27 @@ class Handler(SimpleHTTPRequestHandler):
             "state": state
         }
 
-# Parse the provided .c or .h file to attempt to make the simulator act more like that configuration
-def loadMachineConfig(filename):
-    global machine_config, PORTS, phys_to_log_port, tx_g, rx_g, tx_b, rx_b
-    c_file=filename[:-1] +'c'
-    c_content = ""
-    with open(c_file, 'r') as file:
-        c_content = file.read()
-
-    h_file=filename[:-1] + 'h'
-    h_content=""
-    with open(h_file, 'r') as file:
-        h_content = file.read()
-
-    combined_file_content = h_content+"\n"+c_content
-
-    regexForCArrayLiteral=r"\{\s*\d\s*(?:,\s*\d\s*)*\}"
-
-    patterns = [
-        r"\.(isRTL8373)\s*=\s*(\d+)\s*",
-        r"\s(MACHINE_CHIPSET)\s+(\S+)\s*",
-        r"\.(log_to_phys_port)\s*=\s*("+regexForCArrayLiteral+r")\s*",
-        r"\.(phys_to_log_port)\s*=\s*("+regexForCArrayLiteral+r")\s*",
-        r"\.(is_sfp)\s*=\s*("+regexForCArrayLiteral+r")\s*",
-    ]
-
-    machine_config = { "file": c_file, "header": h_file }
-
-    vprint("Parsing File content:\n--------\n")
-    vprint(combined_file_content)
-    vprint("-------")
-
-    for pattern in patterns:    
-        matches = re.search(pattern, combined_file_content)
-        if not matches:
-            continue
-        bits = matches.groups()
-        value = str(bits[1])
-        if value[0] == "{":
-            value = list(map(int, value[1:-1].split(",")))
-        machine_config[bits[0]] = value
-
-    if machine_config["MACHINE_CHIPSET"] == "RTL8372":
-        machine_config["min_port"] = 3
-    else:
-        machine_config["min_port"] = 0
-    if machine_config["MACHINE_CHIPSET"] == "RTL8370":
-        machine_config["max_port"] = 7
-    else:
-        machine_config["max_port"] = 8
-
-    if "max_port" in machine_config and "min_port" in machine_config:
-        PORTS = int(machine_config["max_port"]) - int(machine_config["min_port"])
-
+def loadMachineConfig(selector):
+    global machine_config, PORTS, tx_g, rx_g, tx_b, rx_b
+    machine_config = machine_profile(selector)
+    ports = machine_config["phys_to_log_port"]
+    PORTS = len(ports)
+    state["vlans"][1].update(untagged=sorted(ports), pvid=sorted(ports))
+    # The example aggregate uses ports 5 and 6, absent on smaller switches.
+    pair = [5, 6] if PORTS >= 6 else []
+    state["lags"][1].update(members=pair.copy(), active_members=pair[1:], valid=int(bool(pair)))
+    state["lacp"][1].update(cfg=pair.copy(), members=pair[:1], aggValid=int(bool(pair)))
     tx_g = [0] * PORTS
     rx_g = [0] * PORTS
     tx_b = [0] * PORTS
     rx_b = [0] * PORTS
-
-    vprint("------------")
     vprint(machine_config)
-    vprint("------------")
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
 
-    parser.add_argument("--machine", default=None, help="path to machine.c or .h file to parse (optional)")
+    parser.add_argument("--machine", default=DEFAULT_MACHINE, help="MACHINE target or PCB source/header path")
     parser.add_argument("--port", default=8081, type=int, help="port to bind to (default 8081)")
     parser.add_argument("--bindaddr", default="127.0.0.1", help="address to bind (default 127.0.0.1)")
     parser.add_argument("--verbose", action="store_true", help="enable verbose output")
@@ -943,9 +927,11 @@ if __name__ == "__main__":
     if(args.verbose):
         VERBOSE = True
 
-    if(args.machine is not None):
-        vprint("Loading machine configuration:"+args.machine)
-        loadMachineConfig(args.machine)
+    try:
+        if args.machine != DEFAULT_MACHINE:
+            loadMachineConfig(args.machine)
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
 
     HOST = args.bindaddr
     PORT = args.port

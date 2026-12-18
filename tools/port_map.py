@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 
-def port_range(source, chipset):
+def port_map(source):
     source = re.sub(r'/\*.*?\*/|//[^\n]*', '', source, flags=re.S)
     maps = re.findall(r'\.log_to_phys_port\s*=\s*\{([^{}]+)\}', source)
     if len(maps) != 1:
@@ -17,6 +17,11 @@ def port_range(source, chipset):
     active = [i for i, v in enumerate(cells) if v != 'NOP']
     if not active or sorted(int(cells[i]) for i in active) != list(range(1, len(active) + 1)):
         raise ValueError("panel numbers must be a permutation of 1..N")
+    return {i: int(cells[i]) for i in active}
+
+
+def port_range(source, chipset):
+    active = list(port_map(source))
     first, last = active[0], active[-1]
     if chipset not in ('RTL8372', 'RTL8373') or (chipset == 'RTL8372' and first < 3):
         raise ValueError("invalid MAC range for chipset")
