@@ -10,6 +10,10 @@ __code const struct machine machine = {
 	.sds_settings[0] = EPHY_RTL8224(GPIO36_PWM_OUT),
 	// The QXGMII link to the RTL8224N uses normal RX polarity.
 	.sds_flags[0] = SDS_SKIP_N_POLARITY,
+	// The SFP+ lane uses normal RX polarity too. Verified against a PB-2132
+	// (RTL8373N) running the same firmware: its SDS1 polarity is 0 and a
+	// passive DAC links at 10G; SE109 Pro had 0x2000 and stayed down.
+	.sds_flags[1] = SDS_SKIP_N_POLARITY,
 	.sds_settings[1].usage = SDS_SFP,
 	.sds_settings[1].sds_settings_t.sfp = {
 		.pin_detect = GPIO37,
