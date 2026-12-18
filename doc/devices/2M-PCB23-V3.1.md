@@ -5,6 +5,10 @@
 |---|---|---|---|---|---|
 | keepLINK | KP-9000-9XHML-X | Yes|  2M-PCB23-V3.1 | 2M| 8373N + 8224N |
 
+The [PoE profile](../poe-rtl8238b.md) for the KP-9000-9XHPML-X V3.1
+uses this layout with two RTL8238B controllers. Only that target accepts
+the matching optional PSE image.
+
 ## PCB
 
 <img src="photos/2M-PCB23-V3.1/2M-PCB23-V3.1-top.jpeg" width="300" />
@@ -159,3 +163,10 @@ So higher power SFP-modules should work.
 
 
 [^1]: LEDs are found by just plugin a RJ45 connector and see with cmd `gpio` the status change. But the bit pattern for port 1,2 are diffrent from port 3,4.
+
+### Build targets
+
+| Product | Build command |
+| --- | --- |
+| keepLINK KP-9000-9XHML-X V3.1 | `make MACHINE=KEEPLINK_KP_9000_9XHML_X_V3_1` |
+| keepLINK KP-9000-9XHPML-X V3.1 | `make MACHINE=KEEPLINK_KP_9000_9XHPML_X_V3_1` |

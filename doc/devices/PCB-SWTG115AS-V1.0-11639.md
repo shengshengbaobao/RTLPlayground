@@ -1,7 +1,8 @@
-# ZX-SWTG015AS
+# HORACO ZX-SWTG015AS
 
 The PCB-SWTG115AS-V1.0-11639 has five 2.5 GbE copper ports and one 10 GbE
-SFP+ cage. This target shares the DX-1006N hardware profile, including its
+SFP+ cage. The HORACO target shares the DX-1006N boot settings and uses its own
+PCB definition with the same
 SDS0 RTL8221B initialization and SDS1 module detection. The reporter
 tested the DX-1006N image on this PCB, and the two LED sets in the factory
 dump match the DX-1006N initialization. [Board photos, factory backup and test report](https://github.com/coolsnowwolf/RTLPlayground/issues/11)
@@ -19,11 +20,6 @@ encodings can occur on these copper ports. This register state
 (`0x6548 = 0x00000141`, `0x6544 = 0x0000017c`) was verified on hardware with
 `regset`. The SFP+ LED set is unchanged. #22
 
-| Device | Machine target |
-| --- | --- |
-| ZX-SWTG015AS | `ZX_SWTG015AS` |
-| MokerLink 2G05110GS | `MOKERLINK_2G05110GS` |
-
 The reported ZX-SWTG015AS ships with a 256 KiB ZD25WD20J. Its 512 KiB image
 was tested with a 16 MiB replacement. Confirm the PCB revision and flash
 capacity on the MokerLink unit before installing its image.
@@ -34,3 +30,12 @@ link at a lower speed.
 ## PCB photo
 
 ![PCB top](photos/PCB-SWTG115AS-V1.0-11639/top.jpg)
+
+### Build targets
+
+These profiles select the RTL8372 family.
+
+| Product | Build command |
+| --- | --- |
+| HORACO ZX-SWTG015AS | `make MACHINE=HORACO_ZX_SWTG015AS` |
+| MokerLink 2G05110GS | `make MACHINE=MOKERLINK_2G05110GS` |

@@ -5,14 +5,14 @@ RTL8372-based 4×2.5G PoE + 2×SFP+ switch.
 Build with:
 
 ```
-make MACHINE=S604GTP_2SX_SL
+make MACHINE=POEPLUS_S604GTP_2SX_SL
 ```
 
 ### Brands
 
 | Brand | Type | Managed | PCB | Flash | Chip RTL |
 |-------|------|---------|-----|-------|----------|
-| POEPlus | S604GTP-2SX-SL | Web (stock) | Hasivo RTL-4GT-2S+ V1.04 | 2 MB | RTL8372 |
+| POEPlus | S604GTP-2SX-SL | Web (stock) | RTL-4GT-2S+ V1.04 | 2 MB | RTL8372 |
 
 
 ### What works
@@ -56,4 +56,4 @@ daughterboard fitted over the RJ45 ports
 | RJ45 3               | 3             | Copper 
 | RJ45 4               | 4             | Copper 
 | SFP left             | 5             | SFP+   
-| SFP right            | 6             | SFP+   
+| SFP right            | 6             | SFP+

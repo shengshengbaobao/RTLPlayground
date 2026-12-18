@@ -2,10 +2,10 @@
 ## Brands
 | Brand   | Type             |Managed| PCB              | Flash           | Chip RTL      |
 |---------|------------------|-------|------------------|-----------------|---------------|
-| Ampcom  | PCB-SWTG018AS-A V2.0.1_19649 | No    | PCB-SWTG018AS-A V2.0.1_19649 | 512KB            | 8373N + 8224N |
-| Ampcom  | WAMJHJ-8125MNG | Yes   | PCB-SWTG018AS-A V2.0.1_19649 | 2MB(25Q16JVSIQ) | 8373N + 8224N |
-| Horaco  | HC-SWTGW218AS  | Yes   | PCB-SWTG018AS-A V2.0.1_19649 | 2MB(25Q16JVSIQ) | 8373N + 8224N |
-| Horaco  | HC-SWTG218AS  | Yes   | PCB-SWTG018AS-A V2.0.1_19649 | 2MB  | 8373N + 8224N |
+| AMPCOM  | WAM902-SWTG018AS | No    | PCB-SWTG018AS-A V2.0.1_19649 | 512KB            | 8373N + 8224N |
+| AMPCOM  | WAMJHJ-8125MNG | Yes   | PCB-SWTG018AS-A V2.0.1_19649 | 2MB(25Q16JVSIQ) | 8373N + 8224N |
+| HORACO  | HC-SWTGW218AS  | Yes   | PCB-SWTG018AS-A V2.0.1_19649 | 2MB(25Q16JVSIQ) | 8373N + 8224N |
+| HORACO  | HC-SWTG218AS  | Yes   | PCB-SWTG018AS-A V2.0.1_19649 | 2MB  | 8373N + 8224N |
 | GoodTop | GT-ST018M        | Yes   | PCB-SWTG018AS-A V2.0.1_19649 | 2MB             | 8373N + 8224N |
 | MokerLink | 2G08110GSN     | No    | PCB-SWTG018AS-A V2.0.1_19649 | 512KB(25Q40)    | 8373N + 8224N |
 | YuLinca | 2G09110GSMN     | Yes   | PCB-SWTG018AS-A V2.0.1_19649 | 2MB(25Q16JV)    | 8373N + 8224N |
@@ -13,7 +13,7 @@
 
 The following is a documentation for the board marked as `PCB-SWTG018AS-A V2.0.1_19649`.
 The board supports both managed and unmanaged switches.
-It is sold under several brands, such as Ampcom and MokerLink (unmanaged) or Horaco and GoodTop (managed), see the table above.
+It is sold under several brands, such as AMPCOM and MokerLink (unmanaged) or HORACO and GoodTop (managed), see the table above.
 
 The original software runs the UART at a baud rate depending on the switch type:
 - **Unmanaged switch**: 9600 baud
@@ -77,3 +77,16 @@ R52 and R53 resistors (33 Ohm) are typically populated for managed switch. They 
 ## Power supply
 
 Input power is delivered via barell plug, `12V 1A` adapter was provided.
+
+### Build targets
+
+| Product | Build command |
+| --- | --- |
+| AMPCOM WAM902-SWTG018AS | `make MACHINE=AMPCOM_WAM902_SWTG018AS` |
+| AMPCOM WAMJHJ-8125MNG | `make MACHINE=AMPCOM_WAMJHJ_8125MNG` |
+| GoodTop GT-ST018M | `make MACHINE=GOODTOP_GT_ST018M` |
+| HORACO HC-SWTG218AS | `make MACHINE=HORACO_HC_SWTG218AS` |
+| HORACO HC-SWTGW218AS V2.0.1 | `make MACHINE=HORACO_HC_SWTGW218AS_V2_0_1` |
+| MokerLink 2G08110GSN | `make MACHINE=MOKERLINK_2G08110GSN` |
+| OEM SWTG018AS-A V2.0.1 | `make MACHINE=OEM_SWTG018AS_A_V2_0_1` |
+| YuLinca 2G09110GSMN | `make MACHINE=YULINCA_2G09110GSMN` |

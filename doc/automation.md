@@ -14,6 +14,11 @@ firmware image and waits for the device to return. The switch needs at least
 python3 tools/fwupdate.py "$SWITCH_IP" "$FIRMWARE_FILE_PATH"
 ```
 
+The updater compares the running `pcb_ver` with the embedded board identifier.
+After a PCB rename, an older installation can reject the new name or show
+a mismatch warning. Check the physical board, variant and [target list](machine_targets.md)
+before proceeding. Distinct variants can share the same printed PCB marking.
+
 A connection failure during upload leaves the result unconfirmed. Check the
 running version and device status before attempting another update. The updater
 also supports a read-only status query when no image is supplied.

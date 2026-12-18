@@ -1,5 +1,7 @@
 ### 2M-PCB23-V3.2
 
+The build selects the RTL8373 family.
+
 ## Brands
 |Brand|Type|Managed|PCB|Flash|Chip RTL|
 |---|---|---|---|---|---|

@@ -1,7 +1,7 @@
 # PCB-AFG-SWTG118ANS-V1.2-17459
 
 RTL8373-based 8×2.5G PoE + 1×10G SFP+ web-managed switch, sold as the
-**Horaco ZX-AFGW-SWTG218ANS-150**. This is the older revision of the board documented in
+**HORACO ZX-AFGW-SWTG218ANS-150**. This is the older revision of the board documented in
 [PCB-AFGW SWTG218ANS V2.0.2](PCB-AFGW-SWTG218ANS_V2.0.2_23308.md); units with
 this PCB ship with OEM firmware V100.x. It needs its own target because the LED
 wiring differs from V2.0.2.
@@ -18,7 +18,7 @@ wiring differs from V2.0.2.
 
 ### Label specifications
 
-- **Brand**: Horaco
+- **Brand**: HORACO
 - **Model**: ZX-AFGW-SWTG218ANS-150
 - **PCB marking**: `PCB-AFG-SWTG118ANS-V1.2-17459`, silkscreened between the two heatsinks
   (upside down when the ports face away), dated 2024-02-02. The title

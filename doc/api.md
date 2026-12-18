@@ -153,7 +153,7 @@ Array of ports EEE configuration and status
     "hostname":"RTLPlayground",
     "sw_ver":"20261105-r1-af3957e",
     "build_date":"2026-11-05 13:29:46",
-    "hw_ver":"Hi-Source HI-k0801WS",
+    "hw_ver":"Hisource Hi-K0801WS",
     "pcb_ver": "PCB_K0801W_V2_0",
     "chip_temp":"47.3 C",
     "flash_size":"2 MB",
@@ -172,8 +172,8 @@ Array of ports EEE configuration and status
 | `hostname` | Configured hostname
 | `sw_ver` | Firmware build version
 | `build_date` | Firmware build date
-| `hw_ver` | Hardware description
-| `pcb_ver` | The PCB configuration used to build the firmware
+| `hw_ver` | Product display name from `friendly_name`
+| `pcb_ver` | PCB definition and optional wiring suffix selected by the build
 | `chip_temp` | Temperature of the chipset
 | `flash_size` | Size of the firmware flash
 | `sfp_slot_0` | Descriptor of the module in the first SFP slot

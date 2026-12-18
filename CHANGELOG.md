@@ -5,13 +5,13 @@
 ## Added
 
 - Devices
-  - Support the POE Plus S604GTP-2SX-SL (PCB marking `Hasivo RTL-4GT-2S+ V1.04`), an
+  - Support the POEPlus S604GTP-2SX-SL (PCB marking `Hasivo RTL-4GT-2S+ V1.04`), an
     RTL8372 based 4x2.5G PoE + 2xSFP+ switch. The power LED (SYS LED, pad 28) is
     active-high on this board and is flipped in the board's init hook. PoE works
     standalone but is not configurable, the per-port PoE LEDs and the reset
-    button do not work. New machine target `MACHINE_S604GTP_2SX_SL`, see
+    button do not work. New machine target `MACHINE=POEPLUS_S604GTP_2SX_SL`, see
     `doc/devices/RTL-4GT-2S+_V1.04.md`.
-  - Support the hongyavision HYWS-SGT0204S (PCB marking `2G5F4_10G2_V1.01`), an
+  - Support the HYWS SGT0204S (PCB marking `2G5F4_10G2_V1.01`), an
     RTL8372 based 4x2.5G + 2xSFP+ unmanaged switch with a 512 KB Bright Moon
     `T25S40` flash. It is a sibling of the KP-9000-6XH-X2 (2M-PCB43-V1.1) with
     the two SFP+ cages wired the other way round (physical 5 is on SDS1,
@@ -19,7 +19,7 @@
     serial header, `LED_GLB_IO_EN` bit 6 has to be set for the port LEDs to
     work, and the fitted T25S40 cannot be read in DIO mode on this board, so the
     target selects single-IO flash reads (`flash_sio`). New machine target
-    `MACHINE_2G5F4_10G2_V1_01`, see `doc/devices/2G5F4_10G2_V1.01.md`.
+    `MACHINE=HYWS_SGT0204S`, see `doc/devices/2G5F4_10G2_V1.01.md`.
 
 - Web UI
   - Compress the embedded assets (minify + gzip) and switch to a single-page layout. #315

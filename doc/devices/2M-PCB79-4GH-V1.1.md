@@ -1,4 +1,4 @@
-# KeepLink KP-9000-4GHML
+# keepLINK KP-9000-4GHML
 
 The 2M-PCB79-4GH-V1.1 has four 2.5 GbE RJ45 ports and 2 MiB of SPI flash.
 The profile assigns panel ports 1–4 to RTL8372 MACs 7–4, matching the port

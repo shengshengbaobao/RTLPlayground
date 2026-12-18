@@ -50,3 +50,5 @@ Bottom
 ## Power supply
 
 Input power is delivered via barell plug, `12V 1A` adapter was provided.
+
+The build selects the RTL8372 family. Build Ruiying RY-4GT-2SX with `make MACHINE=RUIYING_RY_4GT_2SX`.

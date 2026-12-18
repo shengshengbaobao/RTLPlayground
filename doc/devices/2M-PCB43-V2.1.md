@@ -1,9 +1,11 @@
-# Keeplink KP-9000-6XH-X2 / KP-9000-6XHML-X2
+# keepLINK KP-9000-6XH-X2 / KP-9000-6XHML-X2
+
+The build selects the RTL8372 family.
 
 Following is documentation for switches marked as `KP-9000-6XH-X2` or
 `KP-9000-6XHML-X2`.
 
-Managed units (`KP-9000-6XHML-X2`, Mokerlink 2G040210GSM) can be installed from
+Managed units (`KP-9000-6XHML-X2`, MokerLink 2G040210GSM) can be installed from
 the stock web interface, see
 [installation through the Web interface](../flashing.md#stock-web-interface).
 Unmanaged units need the SPI clamp, see
@@ -24,16 +26,14 @@ the PCB silkscreen, not by the label on the case. The `6XH` / `6XHML`
 distinction appears to be a stock firmware, SKU or label difference, not a
 reliable indicator of PCB wiring. The PCB revision defines the hardware layout.
 
-| PCB silkscreen | Known labels / devices | Recommended machine target | Equivalent target | Legacy target |
-| --- | --- | --- | --- | --- |
-| `2M-PCB43-V1.1` | Mokerlink 2G040210GSM web-managed 4+2 switch | `MOKERLINK_2G040210GSM` | `KEEPLINK_KP_9000_6XH_V1_1` | `KEEPLINK_KP_9000_6XHML_X2` |
-| `2M-PCB43-V1.2` | `KP-9000-6XHML-X2` | `KEEPLINK_KP_9000_6XHML_V1_2` | `KEEPLINK_KP_9000_6XH_V1_2` | `KEEPLINK_KP_9000_6XHML_X2` |
-| `2M-PCB43-V2.1` | `KP-9000-6XH-X2`, `KP-9000-6XHML-X2` | `KEEPLINK_KP_9000_6XH_X2_V2_1` or `KEEPLINK_KP_9000_6XHML_V2_1` | same V2.1 layout | `KEEPLINK_KP_9000_6XH_X2` |
+| PCB | KP-9000-6XH-X2 | KP-9000-6XHML-X2 |
+| --- | --- | --- |
+| [2M-PCB43-V1.1](2M-PCB43-V1.1.md) | `KEEPLINK_KP_9000_6XH_X2_V1_1` | `KEEPLINK_KP_9000_6XHML_X2_V1_1` |
+| [2M-PCB43-V1.2](2M-PCB43-V1.2.md) | `KEEPLINK_KP_9000_6XH_X2_V1_2` | `KEEPLINK_KP_9000_6XHML_X2_V1_2` |
+| 2M-PCB43-V2.1 | `MACHINE=KEEPLINK_KP_9000_6XH_X2_V2_1` | `MACHINE=KEEPLINK_KP_9000_6XHML_X2_V2_1` |
 
-The V1.1 and V1.2 boards currently use the same V1.x GPIO, SFP, port and LED
-layout. The V2.1 board uses a different V2.1 layout with custom LED muxing.
-Legacy targets are preserved for compatibility with already-tested devices, but
-new builds should prefer the explicit PCB-revision targets.
+V1.1 and V1.2 share a GPIO, SFP, port and LED layout. V2.1 has custom
+LED muxing. The MokerLink unit on V1.1 has its own `MOKERLINK_2G040210GSM` target.
 
 ### What works
 
@@ -74,7 +74,7 @@ Bottom
 
 ### Hardware overview: 2M-PCB43-V1.1 / V1.2
 
-The V1.1 board has been reported in the Mokerlink 2G040210GSM web-managed 4+2
+The V1.1 board has been reported in the MokerLink 2G040210GSM web-managed 4+2
 switch. The V1.2 board has been seen in managed `KP-9000-6XHML-X2` devices.
 Both use the same V1.x layout.
 

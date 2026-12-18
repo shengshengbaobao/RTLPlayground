@@ -1,14 +1,14 @@
 # MokerLink POE-2G080110GS
 
-The `POE-2G080110GS` is an unmanaged 8x2.5G RJ45 and 1xSFP+ PoE switch sold by Mokerlink. There is also a `POE-2G080110GSM` managed version of the switch which may be similar but this has not been verified on actual hardware.
-The`KP-9000-9XHP-X` is the KeepLink rebrand for same product.
+The `POE-2G080110GS` is an unmanaged 8x2.5G RJ45 and 1xSFP+ PoE switch sold by MokerLink. There is also a `POE-2G080110GSM` managed version of the switch which may be similar but this has not been verified on actual hardware.
+The keepLINK `KP-9000-9XHP-X` is a rebrand of the same product.
 
 ## Brands
 | Brand  | Type             |Managed| PCB              | Flash           | Chip RTL      |
 |--------|------------------|-------|------------------|-----------------|---------------|
-| Mokerlink | POE-2G080110GS | No | 2M-PCB51-ML-V1.1 | 4MB (W25Q32JV) | 8373N + 8224N |
-| KeepLink  | KP-9000-9XHP-X | No | 2M-PCB51-ML-V1.1 | 4MB (W25Q32JV) | 8373N + 8224N |
-| KeepLink  | KP-9000-9XHPML-X-AC | Yes | 2M-PCB51-ML-V1.1 | 2MB (W25Q16) | 8373N + 8224N |
+| MokerLink | POE-2G080110GS | No | 2M-PCB51-ML-V1.1 | 4MB (W25Q32JV) | 8373N + 8224N |
+| keepLINK  | KP-9000-9XHP-X | No | 2M-PCB51-ML-V1.1 | 4MB (W25Q32JV) | 8373N + 8224N |
+| keepLINK  | KP-9000-9XHPML-X-AC | Yes | 2M-PCB51-ML-V1.1 | 2MB (W25Q16) | 8373N + 8224N |
 
 ## Hardware overview
 Front
@@ -65,8 +65,8 @@ Tested on two units:
 | Device | Machine target |
 |---|---|
 | MokerLink POE-2G080110GS | `MOKERLINK_POE_2G080110GS` |
-| keepLiNK KP-9000-9XHP-X | `MOKERLINK_POE_2G080110GS` |
-| keepLiNK KP-9000-9XHPML-X-AC | `KEEPLINK_KP_9000_9XHPML_X_V1_1` |
+| keepLINK KP-9000-9XHP-X | `MOKERLINK_POE_2G080110GS` |
+| keepLINK KP-9000-9XHPML-X-AC | `KEEPLINK_KP_9000_9XHPML_X_V1_1` |
 
 	make MACHINE=MOKERLINK_POE_2G080110GS
 	make MACHINE=KEEPLINK_KP_9000_9XHPML_X_V1_1

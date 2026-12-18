@@ -1,4 +1,4 @@
-# PCB-K0402WS-V1.0
+# PCB-K0402W-V1.0
 
 This is the first revision of the PCB-K0402WS series of boards; it's very similar to 2.0 in terms of layout/wiring.
 
@@ -70,3 +70,5 @@ Standard 0.1" / 2.54mm pin headers will not fit, so wires or clips may be used i
 The image below shows some oversized clips clumsily attached.
 
 <a href="photos/PCB-K0402W-V1.0/uart.jpg"><img src="photos/PCB-K0402W-V1.0/uart.jpg" width="300" /></a>
+
+The build selects the RTL8372 family. Build YuanLey YS25-0402 with `make MACHINE=YUANLEY_YS25_0402`.

@@ -1,6 +1,6 @@
-# SEEKER RTL-4GT-2S+ V1.03 (experimental)
+# XikeStor SKS1200-4GPY2XF (RTL-4GT-2S+ V1.03)
 
-Owner-reported model: SEEKER SKS1200-4GPY2XF; PCB `RTL-4GT-2S+ V1.03`;
+The owner reported this unit as SEEKER SKS1200-4GPY2XF. The board has
 four 2.5G RJ45 ports and two 10G SFP+ slots. Flash marking: `25q16cs16`;
 the programmer backup is 2 MiB. Verify the PCB silkscreen before selecting
 the build target.
@@ -8,7 +8,7 @@ the build target.
 ## Build and startup
 
 ```sh
-make CI=1 MACHINE=SEEKER_RTL_4GT_2S_PLUS_V1_03
+make CI=1 MACHINE=XIKESTOR_SKS1200_4GPY2XF
 ```
 
 The target runs the management CPU at 125 MHz and uses nominal 9600 8N1

@@ -78,3 +78,4 @@ A complete working serial header should look like following on this PCB:
 
 Input power is delivered via barell plug, `12V 1A` adapter was provided.
 
+Build Ruiying RY-8GT-1SX with `make MACHINE=RUIYING_RY_8GT_1SX`.

@@ -12,3 +12,5 @@ Keep a full factory dump before [initial SPI installation](../flashing.md#progra
 
 ![PCB top](photos/PCB-K0501W-V1.0/pcb-top.jpg)
 ![PCB bottom](photos/PCB-K0501W-V1.0/pcb-bottom.jpg)
+
+The build selects the RTL8372 family. Build Hisource Hi-K0501WS V1.0 with `make MACHINE=HISOURCE_HI_K0501WS_V1_0`.

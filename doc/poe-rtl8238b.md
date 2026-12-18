@@ -1,6 +1,6 @@
 # KP-9000-9XHPML-X V3.1 PoE
 
-The PoE variant of the keepLiNK KP-9000-9XHPML-X V3.1 has two Realtek RTL8238B
+The PoE variant of the keepLINK KP-9000-9XHPML-X V3.1 has two Realtek RTL8238B
 controllers on I²C bus 0 at addresses `0x20` and `0x21`. The firmware image for
 the controllers is volatile and loads at switch boot. Confirm the controller
 type and the board revision before using the PoE build.

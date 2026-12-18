@@ -22,3 +22,5 @@ The board is marked `PCB-K0501W-V2.0 DIP-K0501WS-V2.0`.
 <img src="photos/PCB-K0501W-V2.0/pcb-top.jpg" width="300" />
 
 <img src="photos/PCB-K0501W-V2.0/pcb-bottom.jpg" width="300" />
+
+Build Davuaz Da-K6501W with `make MACHINE=DAVUAZ_DA_K6501W`.

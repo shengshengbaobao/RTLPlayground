@@ -1,6 +1,6 @@
-# PCB-K0402WS-V3.0
+# PCB-K0402W-V3.0
 
-Following is documentation for a variety of unmanaged switch internally marked as `PCB-K0402WS-V3.0`. They are sold under many brands.
+Following is documentation for a variety of unmanaged switch internally marked as `PCB-K0402W-V3.0`. They are sold under many brands.
 
 Original software is running UART on 9600 baud rate.
 
@@ -20,11 +20,11 @@ of the device just above the big label, might be covered by a QC sticker.
 
   <img src="photos/PCB-K0402W-V3.0/FOXNEO_FNS-1200_flash.jpg" width="400" />
 
-* Hisource Hi-K0402WS
+* Hisource Hi-K0402WS V3.0
 
 <img src="photos/PCB-K0402W-V3.0/HiSource_HI-K0402WS.jpg" width="300" />
 
-* MIMC D4S2TX(P), with the reported `PCB-K0402W-V3.0` board. Its owner
+* MiMC D4S2TX(P), with the reported `PCB-K0402W-V3.0` board. Its owner
   reported normal operation without specifying the firmware version or tests.
 
 * Ztyuav Z-QWYT0402
@@ -67,11 +67,11 @@ image for a compatible RTLPlayground Web update.
 ### OEM-derived LED settings
 
 This shared PCB definition uses LED masks and pad control recovered from the
-supplied MIMC OEM backup. Its startup sets `0x6548 = 0x01740141`,
+supplied MiMC OEM backup. Its startup sets `0x6548 = 0x01740141`,
 `0x6540 = 0x01450140`, and the SFP extended speed field `0x6528[19:16] = 0xf`.
 The same settings apply to the other models using this PCB. An earlier report
 for this PCB observed 1G amber and 2.5G green with `0x6548 = 0x01410174`.
-The owner reported that the MIMC device worked normally, without specifying
+The owner reported that the MiMC device worked normally, without specifying
 the firmware version or individual tests. LED colors and traffic indication
 have not been independently verified for this unit.
 
@@ -125,3 +125,12 @@ Photo of the mod
 
 <img src="photos/PCB-K0402W-V3.0/Reset_mod.jpg" width="300" />
 
+### Build targets
+
+These profiles select the RTL8372 family.
+
+| Product | Build command |
+| --- | --- |
+| FOXNEO FNS-1200 | `make MACHINE=FOXNEO_FNS_1200` |
+| Hisource Hi-K0402WS V3.0 | `make MACHINE=HISOURCE_HI_K0402WS_V3_0` |
+| MiMC D4S2TX(P) | `make MACHINE=MIMC_D4S2TX_P` |

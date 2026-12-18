@@ -1,13 +1,13 @@
-# keepLink KP-9000-9XHPML V1.2
+# keepLINK KP-9000-9XHPML-X V1.2
 
-The `KP-9000-9XHPML-X` is a managed 8x2.5G RJ45 PoE switch with one SFP+ cage, sold by keepLiNK. The web UI of the stock firmware calls it `KP-9000-9XHPML-X-AC`, hardware version V1.2. The board is the managed sibling of the unmanaged [2M-PCB51-ML-V1.1](2M-PCB51-ML-V1.1.md) (MokerLink POE-2G080110GS, keepLiNK KP-9000-9XHP-X): same ports, SFP+ wiring and LEDs, but 2 MiB of flash, the label MAC in its own flash sector and a populated reset button.
+The `KP-9000-9XHPML-X` is a managed 8x2.5G RJ45 PoE switch with one SFP+ cage, sold by keepLINK. The web UI of the stock firmware calls it `KP-9000-9XHPML-X-AC`, hardware version V1.2. The board is the managed sibling of the unmanaged [2M-PCB51-ML-V1.1](2M-PCB51-ML-V1.1.md) (MokerLink POE-2G080110GS, keepLINK KP-9000-9XHP-X): same ports, SFP+ wiring and LEDs, but 2 MiB of flash, the label MAC in its own flash sector and a populated reset button.
 
-Not to be confused with the KP-9000-9XHPML-X V3.1 (two RTL8238B, discussed in #265): keepLiNK sells both hardware lines under the same name. Check the silkscreen.
+Not to be confused with the KP-9000-9XHPML-X V3.1 (two RTL8238B, discussed in #265): keepLINK sells both hardware lines under the same name. Check the silkscreen.
 
 ## Brands
 | Brand    | Type             | Managed | PCB              | Flash           | Chip RTL      |
 |----------|------------------|---------|------------------|-----------------|---------------|
-| keepLiNK | KP-9000-9XHPML-X | Yes     | 2M-PCB51-ML-V1.2 | 2MB (W25Q16JV)  | 8373N + 8224N |
+| keepLINK | KP-9000-9XHPML-X | Yes     | 2M-PCB51-ML-V1.2 | 2MB (W25Q16JV)  | 8373N + 8224N |
 
 `regget 4` reads `0x83737000` (RTL8373N).
 
@@ -57,11 +57,11 @@ The stock firmware keeps the label MAC in its own flash sector at `0x1FC000`, th
 
 ## Stock firmware
 
-V100.9.25 of Jan 20 2026. keepLiNK publishes no update for this model, but the file for the KP-9000-9XHML-X on its [download page](https://en.keeplink.com.cn/down.html) (`https://en.keeplink.com.cn/upload/20260817143041171242.bin`, sha256 `c26e7394362c788114012ecd374547940dcbb97dc91c9250a53026127c4b0913`) is byte for byte the firmware in the flash of this device: one firmware serves both boards. It carries both PoE controller images (21164 bytes and 8028 bytes; this board's RTL8238C takes the 8028-byte one), so the PSE image can be taken from that download without opening the switch.
+V100.9.25 of Jan 20 2026. keepLINK publishes no update for this model, but the file for the KP-9000-9XHML-X on its [download page](https://en.keeplink.com.cn/down.html) (`https://en.keeplink.com.cn/upload/20260817143041171242.bin`, sha256 `c26e7394362c788114012ecd374547940dcbb97dc91c9250a53026127c4b0913`) is byte for byte the firmware in the flash of this device: one firmware serves both boards. It carries both PoE controller images (21164 bytes and 8028 bytes; this board's RTL8238C takes the 8028-byte one), so the PSE image can be taken from that download without opening the switch.
 
 ## Installing
 
-Installed from the stock web UI with the OEM installer (`installer/`, built for `KEEPLINK_KP_9000_9XHPML_V1_2`), then updated through RTLPlayground's web UI. Both worked on this device.
+Installed from the stock web UI with the OEM installer (`installer/`), then updated through RTLPlayground's web UI. Both worked on this device.
 
 ## Status
 
@@ -79,4 +79,4 @@ Not tested:
 
 ### Machine target
 
-	make MACHINE=KEEPLINK_KP_9000_9XHPML_X
+	make MACHINE=KEEPLINK_KP_9000_9XHPML_X_V1_2
