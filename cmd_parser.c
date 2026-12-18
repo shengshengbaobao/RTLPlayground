@@ -939,17 +939,15 @@ err:
 static void parse_led(void)
 {
 	if (cmd_words_len == 1) {
-		print_string(leds_disabled & LED_CONTROL_PANEL ? "panel off\n" : "panel on\n");
-		print_string(leds_disabled & LED_CONTROL_PORTS ? "ports off\n" : "ports on\n");
+		print_string(port_leds_enabled() ? "ports on\n" : "ports off\n");
 		return;
 	}
-	if (cmd_words_len == 3 && (cmd_compare(1, "panel") || cmd_compare(1, "ports"))
+	if (cmd_words_len == 3 && cmd_compare(1, "ports")
 	    && (cmd_compare(2, "on") || cmd_compare(2, "off"))) {
-		leds_control(cmd_compare(1, "panel") ? LED_CONTROL_PANEL : LED_CONTROL_PORTS,
-			     cmd_compare(2, "on"));
+		port_leds_set(cmd_compare(2, "on"));
 		return;
 	}
-	cmd_error("led [panel|ports on|off]\n");
+	cmd_error("led [ports on|off]\n");
 }
 
 

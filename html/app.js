@@ -17,7 +17,6 @@ var LANG = {
         snmp_invalid_community: "Use 1–32 printable ASCII characters without spaces.",
         sy_ip2: "Secondary IPv4 address",
         sy_mask2: "Secondary netmask",
-        sy_led_panel: "Panel LEDs",
         sy_led_ports: "Port LEDs",
         sy_network_reboot: "The switch will reboot after saving the network settings.",
         sy_mac_error: "Enter a unicast MAC address or leave blank to use the factory address.",
@@ -543,7 +542,6 @@ var LANG = {
         snmp_invalid_community: "请输入 1 至 32 个不含空格的可打印 ASCII 字符。",
         sy_ip2: "第二管理 IPv4 地址",
         sy_mask2: "第二管理子网掩码",
-        sy_led_panel: "面板指示灯",
         sy_led_ports: "端口指示灯",
         sy_network_reboot: "保存网络设置后交换机将重启。",
         sy_mac_error: "请输入单播 MAC 地址，留空时恢复出厂地址。",
@@ -1308,7 +1306,7 @@ function getText(p) {
 var CONF_CMDS = [
     /^ip2\s+(off|(\d{1,3}\.){3}\d{1,3}\s+(\d{1,3}\.){3}\d{1,3})$/,
     /^mac\s+[0-9a-f]{2}(:[0-9a-f]{2}){5}$/i,
-    /^led\s+(panel|ports)\s+(on|off)$/,
+    /^led\s+ports\s+(on|off)$/,
     /^snmp\s+(on|off|changed|manager\s+\S+|community\s+[!-~]{1,32})$/,
     /^dot1x\s+(on|off|guest\s+\d{1,4}|server\s+\S+(\s+\d{1,5})?|secret\s+[!-~]{1,32})$/,
     /^port\s+\d{1,2}\s+dot1x\s+(off|auto|force-auth|force-unauth|action\s+(drop|guest)|mab\s+(on|off))$/,
@@ -5026,29 +5024,24 @@ $("sy-snmp-apply").addEventListener("click", async function() {
     }
 });
 
-async function updateLeds(command) {
-    var panel = $("led-panel"), ports = $("led-ports");
-    panel.disabled = ports.disabled = true;
+async function updatePortLeds(command) {
+    var ports = $("led-ports");
+    ports.disabled = true;
     try {
         if (command) await postCmd(command, true);
         var response = await postCmd("led", true);
-        var status = /panel (on|off)\s+ports (on|off)/.exec(response.body);
-        if (!status && !command) return;
+        var status = /^ports (on|off)$/m.exec(response.body);
         if (!status) throw new Error(t("feature_load_error"));
-        panel.checked = status[1] === "on";
-        ports.checked = panel.checked && status[2] === "on";
-        panel.disabled = false;
-        ports.disabled = !panel.checked;
+        ports.checked = status[1] === "on";
+        ports.disabled = false;
     } catch (error) {
         toast(error.message, "err");
-        if (command) await updateLeds();
+        if (command) await updatePortLeds();
     }
 }
 
-["panel", "ports"].forEach(function(name) {
-    $("led-" + name).addEventListener("change", function() {
-        updateLeds("led " + name + (this.checked ? " on" : " off"));
-    });
+$("led-ports").addEventListener("change", function() {
+    updatePortLeds(this.checked ? "led ports on" : "led ports off");
 });
 
 tabHooks.system = {
@@ -5057,7 +5050,7 @@ tabHooks.system = {
         syslogLoad();
         ntpLoad();
         loadRebootSchedule();
-        updateLeds();
+        updatePortLeds();
         startClock();
     },
     leave: function() {
@@ -5067,7 +5060,7 @@ tabHooks.system = {
 
 var CONF_OVERWRITE = [
     /^dhcpd\s+pool\b/, /^dhcpd\s+settings\b/,
-    /^ip2\b/, /^mac\b/, /^led\s+(panel|ports)\b/,
+    /^ip2\b/, /^mac\b/, /^led\s+ports\b/,
     /^snmp\s+(manager|community)\b/, /^dot1x\s+(guest|server|secret)\b/,
     /^port\s+\d{1,2}\s+dot1x\s+(action|mab)\b/,
     /^ip\b/, /^gw\b/, /^netmask\b/, /^hostname\b/,

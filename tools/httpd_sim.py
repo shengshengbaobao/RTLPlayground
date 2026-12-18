@@ -75,6 +75,7 @@ l2_entries = [
 ]
 
 state = {
+    "port_leds": True,
     "lldp_enabled": False,
     "vlans": {
         1: {"active": True, "name": "", "untagged":[3,4,5,6,7,8], "tagged":[], "pvid":[3,4,5,6,7,8]},
@@ -290,7 +291,8 @@ class Handler(SimpleHTTPRequestHandler):
 
         if path == "/cmd":
             command = self._read_raw()
-            state["cmd_history"].append(command)
+            if command.strip() != "led":
+                state["cmd_history"].append(command)
             vprint(f"Received command: '{command}'")
             response, missing = self.parse_cmd(command.strip())
 
@@ -396,6 +398,7 @@ class Handler(SimpleHTTPRequestHandler):
         return {
             "vlan": self._parse_vlan,
             "lldp": self._parse_lldp,
+            "led": self._parse_led,
             "pvid": self._parse_pvid,
             "dns": self._parse_dns,
             "ntp": self._parse_ntp,
@@ -578,6 +581,14 @@ class Handler(SimpleHTTPRequestHandler):
     def _parse_ntp(self, pieces):
         global state
         return b"NTP on, server ntp.aliyun.com, address 0.0.0.0, interval 60 min, timezone +08:00, dst off\nTime not synchronised"
+
+    def _parse_led(self, pieces):
+        if pieces == ["led"]:
+            return b"ports on" if state["port_leds"] else b"ports off"
+        if len(pieces) == 3 and pieces[1] == "ports" and pieces[2] in ("on", "off"):
+            state["port_leds"] = pieces[2] == "on"
+            return b"OK"
+        return b"Usage: led [ports on|off]"
 
     def _parse_reboot(self, pieces):
         if pieces == ["reboot", "schedule"]:
