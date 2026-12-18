@@ -276,6 +276,13 @@ void phy_config_8224(void) __banked
 	print_byte(SFR_DATA_U16);
 	write_char('\n');
 
+	if (machine_detected.isN) {
+		// RTL8224: Serdes 0 RX PN swap for 64B/66B
+		// We assume that RTL8373N always paired with RTL8224N.
+		// This sds register value is 0x0000 at reset, so only write to it.
+		RTL8224_SDS_WRITE(0, 6, 2, 0x2000);
+	}
+
 	// p001e.7b20:0bff R02f8-00000bff R02f4-00000bed P000001.1e007b20:0bed
 	phy_read(RTL8224_PHY_ID, PHY_MMD30, 0x7b20);
 	pval = SFR_DATA_U16;

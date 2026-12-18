@@ -55,22 +55,6 @@ void static sds_init(void)
 
 			// Serdes: RX PN swap for 64B/66B
 			sds_modify(sds, 6, 2, 0x0000, 0x2000);
-
-			enum sds_type usage = machine.sds_settings[sds].usage;
-			if (usage == SDS_EPHY) {
-				switch (machine.sds_settings[sds].sds_settings_t.ephy.type) {
-					case RTL8224:
-						// RTL8224: Serdes 0 RX PN swap for 64B/66B
-						// We assume that RTL8373N always paired with RTL8224N.
-						// This sds register value is 0x0000 at reset.
-						// So only write to it.
-						RTL8224_SDS_WRITE(0, 6, 2, 0x2000);
-						break;
-					default:
-						break;
-
-				}
-			}
 		}
 	}
 
