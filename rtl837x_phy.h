@@ -55,7 +55,6 @@ void phy_set_speed(void) __banked;
 void phy_set_duplex(void) __banked;
 void phy_show(uint8_t port) __banked;
 void phy_reset(uint8_t port) __banked;
-bool rtl8224_sds_write(uint16_t sds_cmd, __xdata uint16_t val) __banked;
 void phy_config_8261(uint8_t phy) __banked;
 uint8_t get_phy_max_speed(enum phy_type phytype) __banked;
 void hardware_reset_external_phys(void) __banked;

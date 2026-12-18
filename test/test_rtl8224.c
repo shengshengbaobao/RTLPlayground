@@ -19,7 +19,7 @@ struct timer rtl8224_release;
 struct machine_runtime machine_detected;
 const uint16_t bit_mask[16] = { 1 };
 static unsigned qxgmii, sds1, eee, phy_mask, mmd_reads;
-static bool pulse_low, busy, fail_enable, sds0_off;
+static bool pulse_low, fail_config, fail_enable, sds0_off;
 
 void print_string(const char *s) {}
 void print_byte(uint8_t b) {}
@@ -49,8 +49,9 @@ void phy_write_mask(uint16_t m, uint8_t d, uint16_t r, uint16_t v)
 void phy_modify(uint8_t p, uint8_t d, uint16_t r, uint16_t m, uint16_t v) {}
 void sds_modify(uint8_t s, uint8_t p, uint8_t r, uint16_t m, uint16_t v)
 {
-	/* The host mock stores byte and word SFRs separately. */
-	SFR_DATA_8 = busy ? 0x80 : 0;
+	/* Fail the next SMI access after the switch has configured its lanes. */
+	if (fail_config)
+		SFR_EXEC_STATUS = 1;
 }
 void sds_pcs_config(uint8_t s, enum sds_modes mode, bool inband)
 {
@@ -66,13 +67,13 @@ void sds_pcs_config(uint8_t s, enum sds_modes mode, bool inband)
 }
 void port_eee_enable(uint8_t port, uint8_t speed) { eee |= 1u << port; }
 
-static void start(bool is_n, uint16_t id, bool stuck, bool smi_stuck)
+static void start(bool is_n, uint16_t id, bool config_stuck, bool smi_stuck)
 {
 	hw_reset();
 	ticks = 0;
 	pulse_low = false;
 	sds0_off = false;
-	busy = stuck;
+	fail_config = config_stuck;
 	qxgmii = sds1 = eee = phy_mask = mmd_reads = 0;
 	machine_detected.isRTL8373 = true;
 	machine_detected.isN = is_n;
@@ -129,6 +130,12 @@ int main(void)
 	      "CM754 uses the generated MAC and a separate GPIO48 reset button");
 #endif
 	CHECK(RTL8224_SDS_CMD(0, 6, 2) == 0xc10c, "N-series PCS polarity command");
+	/* Switch register writes reuse the data SFRs. Inject a busy PCS at PHY entry. */
+	machine_detected.isN = true;
+	SFR_DATA_8 = 0x80;
+	CHECK(!phy_config_8224() && SFR_SMI_REG_U16 == RTL837X_SDS_INDACS_CMD,
+	      "a busy N-series PCS stops configuration before the mode write");
+	SFR_DATA_8 = 0;
 	start(true, 0xffff, false, false);
 	CHECK(!mmd_reads, "no global PHY setup before a valid chip ID");
 	check_fallback();
@@ -138,6 +145,7 @@ int main(void)
 	check_fallback();
 	start(true, 0x8224, true, false);
 	CHECK(mmd_reads == 2, "a valid chip ID allows initial PHY configuration");
+	CHECK(SFR_SMI_REG_U16 == RTL837X_SDS_INDACS_CMD, "check the PCS before setting QXGMII mode");
 	check_fallback();
 	fail_enable = true;
 	start(true, 0x8224, false, false);

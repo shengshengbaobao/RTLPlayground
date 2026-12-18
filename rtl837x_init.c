@@ -72,10 +72,6 @@ static bool sds_init(void)
 			// RX P/N swap for 8B/10B and 64B/66B respectively.
 			sds_modify(sds, 0, 0, 0, 0x0200);
 			sds_modify(sds, 6, 2, 0, 0x2000);
-			if (sds == 0 && has_8224 && ready) {
-				// Apply the same 64B/66B polarity to the RTL8224 PCS at reset.
-				ready = rtl8224_sds_write(RTL8224_SDS_CMD(0, 6, 2), 0x2000);
-			}
 		}
 	}
 

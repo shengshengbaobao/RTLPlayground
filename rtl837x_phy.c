@@ -32,10 +32,6 @@ __xdata struct phy_settings phy_settings;
 // SDS-settings for RTL8224 first SerDes which is connected to the RTL837x-SOC.
 // Array contrains register-value, and SDS-CMD, which already encodes (sds_index, page, reg).
 // This array is used in phy_config_8224().
-//
-// Note: Adding `Swapping the RX for N-devices`-setting on the end of the array, didn't work.
-// Setting will apply but still no packets flow.
-// Settings are `0x2000, 0xc10c`,
 __code const uint16_t rtl8224_sds0_setttings[42] = {
 	// SDS_DATA, SDS_CMD
 	0x4480, 0xc842,
@@ -129,7 +125,7 @@ static bool rtl8224_sds_idle(void)
 	return false;
 }
 
-bool rtl8224_sds_write(uint16_t sds_cmd, __xdata uint16_t value) __banked
+static bool rtl8224_sds_write(uint16_t sds_cmd, __xdata uint16_t value)
 {
 	return rtl8224_sds_idle() &&
 	       rtl8224_write_reg_u16(RTL837X_SDS_INDACS_WRITE_DATA, value) &&
@@ -344,6 +340,12 @@ bool rtl8224_wait_ready(void) __banked
 bool phy_config_8224(void) __banked
 {
 	uint16_t pval;
+
+	// Match SDS0 RX polarity before programming the RTL8224 QXGMII mode.
+	if (machine_detected.isN && !(machine.sds_flags[0] & SDS_SKIP_N_POLARITY)) {
+		if (!rtl8224_sds_write(RTL8224_SDS_CMD(0, 6, 2), 0x2000))
+			return false;
+	}
 
 	// p001e.7b20:0bff R02f8-00000bff R02f4-00000bed P000001.1e007b20:0bed
 	if (!rtl8224_read_reg_u16(RTL837X_REG_SDS_MODES))
