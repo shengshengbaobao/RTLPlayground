@@ -14,9 +14,8 @@
 #define MACHINE_PCB_INFO MACHINE_STR(MACHINE_PCB_NAME)
 extern __code const char machine_pcb[];
 
-// MDI pair polarity of the four internal PHYs, one argument per PHY (port 1
-// first). An invalid argument is caught at compile time the same way I2CBUS()
-// does it.
+// MDI pair polarity of a group of four PHYs, lowest PHY index first.
+// Like I2CBUS(), MDI_CFG() checks its arguments at compile time.
 //
 // Zero selects the legacy firmware setting. MDI_CFG_KEEP_RESET preserves
 // the switch's own power-on setting for boards that rely on it.
@@ -120,6 +119,7 @@ enum sds_flags {
 	SDS_SKIP_SGMII_REG04 = 1 << 1, // Leave PCS REG04 bit 2 unchanged in (Hi)SGMII.
 	SDS_USE_AN_PATCH_B = 1 << 2,   // Use revision-B analog tuning on non-N silicon.
 	SDS_RECOVER_LINK = 1 << 3,    // Poll for loss of SerDes sync or link.
+	SDS_SKIP_N_POLARITY = 1 << 4,  // Skip the N-series RX P/N swap on this lane.
 };
 
 
@@ -200,9 +200,11 @@ struct machine {
 	// random resets. Costs management-plane speed only, the ASIC keeps
 	// forwarding in hardware.
 	uint8_t flash_sio;
-	// Copper PHY MDI polarity. Use MDI_CFG(), MDI_CFG_KEEP_RESET, or zero
+	// Internal PHY MDI polarity. Use MDI_CFG(), MDI_CFG_KEEP_RESET, or zero
 	// for the legacy setting.
 	uint8_t mdi_cfg;
+	// External RTL8224 pair polarity. Use MDI_CFG() or zero for MDI_DEFAULT.
+	uint8_t rtl8224_mdi_cfg;
 	uint8_t sds_flags[2];
 	struct gpio_exp gpio_exp;
 };

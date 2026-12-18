@@ -67,6 +67,8 @@ static bool sds_init(void)
 	if (machine_detected.isN) {
 		print_string("  N-settings");
 		for (uint8_t sds = 0; sds < 2; sds++) {
+			if (machine.sds_flags[sds] & SDS_SKIP_N_POLARITY)
+				continue;
 			// RX P/N swap for 8B/10B and 64B/66B respectively.
 			sds_modify(sds, 0, 0, 0, 0x0200);
 			sds_modify(sds, 6, 2, 0, 0x2000);

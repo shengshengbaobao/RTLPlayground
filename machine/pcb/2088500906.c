@@ -5,8 +5,11 @@ __code const struct machine machine = {
 	MACHINE_COMMON_SETTING,
 	.mac_flash_offset = 0x1fc000,
 	.mdi_cfg = MDI_CFG_KEEP_RESET,
+	.rtl8224_mdi_cfg = MDI_CFG(MDI_SWAPPED, MDI_SWAPPED, MDI_STRAIGHT, MDI_STRAIGHT),
 	.log_to_phys_port = {1, 2, 3, 4, 5, 6, 7, 8, 9},
 	.sds_settings[0] = EPHY_RTL8224(GPIO36_PWM_OUT),
+	// The QXGMII link to the RTL8224N uses normal RX polarity.
+	.sds_flags[0] = SDS_SKIP_N_POLARITY,
 	.sds_settings[1].usage = SDS_SFP,
 	.sds_settings[1].sds_settings_t.sfp = {
 		.pin_detect = GPIO37,
