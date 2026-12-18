@@ -150,7 +150,7 @@ bool rtl8224_phy_enable(void) __banked
 	// PHY Initialization:
 	REG_WRITE(0x2f8, 0, 0, pval >> 8, pval);
 	pval &= 0xfff0;
-	pval |= 0x0c;
+	pval |= machine.rtl8224_mdi ? machine.rtl8224_mdi : 0x0c;
 	REG_WRITE(0x2f4, 0, 0, pval >> 8, pval);
 
 	if (!rtl8224_write_reg_u16(RTL837X_CFG_PHY_MDI_REVERSE, pval))

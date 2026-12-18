@@ -119,6 +119,7 @@ enum sds_flags {
 	SDS_SKIP_SGMII_REG04 = 1 << 1, // Leave PCS REG04 bit 2 unchanged in (Hi)SGMII.
 	SDS_USE_AN_PATCH_B = 1 << 2,   // Use revision-B analog tuning on non-N silicon.
 	SDS_RECOVER_LINK = 1 << 3,    // Poll for loss of SerDes sync or link.
+	SDS_SKIP_N_POLARITY = 1 << 4,  // Skip the N-series RX P/N swap on this lane.
 };
 
 
@@ -202,6 +203,9 @@ struct machine {
 	// Copper PHY MDI polarity. Use MDI_CFG(), MDI_CFG_KEEP_RESET, or zero
 	// for the legacy setting.
 	uint8_t mdi_cfg;
+	// RTL8224 MDI pair polarity nibble (MMD30.0xA90 low 4 bits). Zero selects
+	// the legacy 0x0c; set per board when the RJ45 pair order differs.
+	uint8_t rtl8224_mdi;
 	uint8_t sds_flags[2];
 	struct gpio_exp gpio_exp;
 };

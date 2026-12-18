@@ -3,10 +3,18 @@
 
 __code const struct machine machine = {
 	MACHINE_COMMON_SETTING,
+	.flash_sio = 1,
 	.mac_flash_offset = 0x1fc000,
 	.mdi_cfg = MDI_CFG_KEEP_RESET,
+	// Stock firmware uses 0xf3 here; this board's RJ45 pair order needs the
+	// low nibble 0x03 (verified on hardware: 0x0c leaves all four ports down).
+	.rtl8224_mdi = 0x03,
 	.log_to_phys_port = {1, 2, 3, 4, 5, 6, 7, 8, 9},
 	.sds_settings[0] = EPHY_RTL8224(GPIO36_PWM_OUT),
+	// This board's RTL8224 does not need the N-series RX P/N swap; applying it
+	// leaves the QXGMII link down (verified on hardware: clearing the 64B/66B
+	// polarity bit makes the SerDes LINK_OK sticky high).
+	.sds_flags[0] = SDS_SKIP_N_POLARITY,
 	.sds_settings[1].usage = SDS_SFP,
 	.sds_settings[1].sds_settings_t.sfp = {
 		.pin_detect = GPIO37,
