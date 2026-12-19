@@ -30,6 +30,8 @@ extern __xdata uint8_t sfr_data[4];
 extern __xdata struct dhcp_state dhcp_state;
 
 __xdata struct ntp_state ntp_state;
+__xdata struct reboot_schedule reboot_schedule;
+static __xdata uint32_t reboot_last_utc;
 __xdata uip_ipaddr_t ntp_ip;
 __xdata uint32_t ntp_now;
 __xdata uint32_t ntp_t;
@@ -212,6 +214,7 @@ void ntp_init(void) __banked
 	ntp_state.phase = NTP_IDLE;
 	ntp_state.synced = 0;
 	ntp_state.conn = 0;
+	scheduled_reboot_set(0, 0);
 }
 
 
@@ -241,6 +244,7 @@ void ntp_set_time(uint32_t utc) __banked __reentrant
 	ntp_state.at = ntp_uptime();
 	ntp_state.stratum = 0;
 	ntp_state.synced = 1;
+	reboot_last_utc = 0;
 }
 
 
@@ -268,6 +272,41 @@ uint32_t ntp_local_time(int16_t *offset) __banked __reentrant
 	if (offset)
 		*offset = local_offset;
 	return utc + (int32_t)local_offset * 60;
+}
+
+void scheduled_reboot_set(uint8_t days, uint16_t minute) __banked __reentrant
+{
+	reboot_schedule.days = days;
+	reboot_schedule.minute = minute;
+	reboot_last_utc = 0;
+}
+
+bool scheduled_reboot_due(void) __banked __reentrant
+{
+	if (!reboot_schedule.days || !ntp_state.synced)
+		return false;
+
+	uint32_t utc = ntp_state.utc + (ntp_uptime() - ntp_state.at);
+	uint32_t previous = reboot_last_utc;
+	reboot_last_utc = utc;
+	/* Require a normal tick before acting on a newly set or corrected clock. */
+	if (!previous || utc - previous != 1)
+		return false;
+
+	ntp_t = utc;
+	if (ntp_divmod(60))
+		return false;
+	uint32_t utc_minute = ntp_t;
+	int16_t offset = ntp_local_offset(utc);
+	int32_t local_minute = (int32_t)utc_minute + offset;
+	if (local_minute < 0 || (uint32_t)local_minute % 1440 != reboot_schedule.minute)
+		return false;
+
+	/* Jan 1, 1970 was Thursday. Skip the repeated hour when DST ends. */
+	uint8_t weekday = ((uint32_t)local_minute / 1440 + 3) % 7;
+	return (reboot_schedule.days & (1u << weekday)) &&
+		(ntp_state.dst == NTP_DST_OFF || utc < 3600 ||
+		 offset >= ntp_local_offset(utc - 3600));
 }
 
 

@@ -6,7 +6,8 @@ const fieldLabels = {
         oui: "Vendor OUI", vendor: "Vendor", model: "Part number", revision: "Revision",
         serial: "Serial number", date: "Date code",
         reading: "Reading SFP modules…", unreadable: "Module information could not be read.",
-        passive: "Passive copper cable", active: "Active copper cable", optical: "Optical fiber"
+        passive: "Passive copper cable", active: "Active copper cable", optical: "Optical fiber",
+        twistedPair: "Copper twisted pair", inapplicable: "Not applicable"
     },
     zh: {
         field: "项目", presence: "模块状态", inserted: "已插入", empty: "未插入",
@@ -15,7 +16,8 @@ const fieldLabels = {
         oui: "供应商 OUI", vendor: "供应商名称", model: "模块型号", revision: "模块修订",
         serial: "序列号", date: "日期代码",
         reading: "正在读取 SFP 模块…", unreadable: "无法读取模块信息。",
-        passive: "无源铜缆", active: "有源铜缆", optical: "光纤"
+        passive: "无源铜缆", active: "有源铜缆", optical: "光纤",
+        twistedPair: "铜双绞线", inapplicable: "不适用"
     }
 };
 
@@ -39,17 +41,19 @@ function moduleFields(hex, label) {
     const compliance = ethernetCodes
         .filter(([offset, bit]) => data[offset] & bit).map(([, , standard]) => standard);
     if ((data[3] & 1) && data[36]) compliance.push("0x" + hex.slice(72, 74).toUpperCase());
-    const connector = data[2] && (connectorTypes[data[2]] || "0x" + hex.slice(4, 6).toUpperCase());
+    const connectorCode = data[2];
+    const connector = connectorCode && (connectorTypes[connectorCode] || "0x" + hex.slice(4, 6).toUpperCase());
     const copper = data[8] & 0x0c;
     const wavelength = data[60] * 256 + data[61];
     const rate = data[12] === 255 ? data[66] * 250 : data[12] * 100;
     const oui = data.slice(37, 40).some(Boolean) && hex.slice(74, 80).match(/../g).join(":").toUpperCase();
-    const medium = copper & 4 ? label.passive : copper & 8 ? label.active :
-        wavelength && wavelength !== 65535 && ![33, 34, 35].includes(data[2]) ? label.optical : "";
+    const medium = connectorCode === 34 ? label.twistedPair : copper & 4 ? label.passive : copper & 8 ? label.active :
+        wavelength && wavelength !== 65535 && ![33, 35].includes(connectorCode) ? label.optical : "";
+    const wave = connectorCode === 34 ? label.inapplicable : medium === label.optical && wavelength + " nm";
     return [
         [label.type, "SFP/SFP+/SFP28"], [label.connector, connector],
         [label.compliance, compliance.join(", ")], [label.medium, medium],
-        [label.wavelength, medium === label.optical && wavelength + " nm"],
+        [label.wavelength, wave],
         [label.rate, rate && rate + " Mbps"], [label.oui, oui],
         [label.vendor, ascii(20, 16)], [label.model, ascii(40, 16)],
         [label.revision, ascii(56, 4)], [label.serial, ascii(68, 16)], [label.date, ascii(84, 8)]

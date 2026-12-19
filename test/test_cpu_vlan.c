@@ -13,11 +13,13 @@ int main(void) {
  hw_reg_set(RTL837x_PVID_BASE_REG+16,0x5a123456);
  vlan_setup();
  uint32_t untouched=(1u<<(MACHINE_MIN_PORT*2))-1;
+ for (unsigned i=MACHINE_MAX_PORT+1; i<CPU_LOGICAL_PORT; i++)
+  untouched |= 3ul << (2*i);
  CHECK(hw_reg_get(RTL837X_VLAN_PORT_EGR_TAG)==(0xa5000000|untouched),"CPU egress set, unrelated bits preserved");
- CHECK(hw_reg_get(RTL837x_PVID_BASE_REG+16)==0x5a001001,"CPU PVID initialized explicitly");
+ CHECK(hw_reg_get(RTL837x_PVID_BASE_REG+16)==(MACHINE_MAX_PORT==8?0x5a001001:0x5a001456),"CPU PVID initialized explicitly");
  uint16_t active=((1u<<(MACHINE_MAX_PORT+1))-1)&~((1u<<MACHINE_MIN_PORT)-1);
  CHECK(hw_reg_get(RTL837X_VLAN_PORT_IGR_FLTR)==active,"external ports check ingress membership, CPU can inject tagged frames");
- CHECK(hw_vlan_word(1)==(machine_detected.isRTL8373?0x0207ffff:0x0207e3f8),"existing family VLAN membership preserved");
+ CHECK(hw_vlan_word(1)==(0x02000000ul | ((uint32_t)active<<10) | active | PMASK_CPU),"only panel ports and CPU join VLAN 1");
  CHECK(hw_vlan_word(2)==0,"no unrelated VLAN changed");
  printf("CPU VLAN min=%u max=%u RTL8373=%u: %d checks, %d failed\n",MACHINE_MIN_PORT,MACHINE_MAX_PORT,machine_detected.isRTL8373,tests_run,tests_failed);
  return tests_failed?1:0;

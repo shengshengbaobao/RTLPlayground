@@ -23,12 +23,15 @@ static int verbose = 0;
 void print_string(const char *s) { if (verbose) fputs(s, stdout); }
 void print_byte(uint8_t b) { if (verbose) printf("%02x", b); }
 void print_short(uint16_t v) { if (verbose) printf("%04x", v); }
+void itoa_short(uint16_t v) { if (verbose) printf("%u", v); }
 void write_char(char c) { if (verbose) putchar(c); }
+void print_phys_port(uint8_t p) { if (verbose) printf("%u", machine.log_to_phys_port[p]); }
 void print_sfr_data(void) { }
 
 static int tbl_writes;
 static uint32_t lm_act, ipv6_lm_act, protocol_actions;
 static uint8_t mld_engine;
+static uint32_t router_register;
 static struct {
 	uint32_t a, key;
 	uint16_t ports;
@@ -37,11 +40,20 @@ static uint32_t lut_a, lut_b, lut_c, lut_result;
 
 void reg_read_m(uint16_t reg)
 {
-	uint32_t value = reg == RTL837x_TBL_DATA_0 ? lut_result : 0;
+	uint32_t value = 0;
+	if (reg == RTL837x_TBL_DATA_0)
+		value = lut_result;
+	if (reg == RTL837X_IGMP_ROUTER_PORT)
+		value = router_register;
 	for (int i = 3; i >= 0; i--, value >>= 8)
 		sfr_data[i] = value;
 }
-void reg_write_m(uint16_t reg) { (void)reg; }
+void reg_write_m(uint16_t reg)
+{
+	if (reg == RTL837X_IGMP_ROUTER_PORT)
+		router_register = ((uint32_t)sfr_data[0] << 24) | ((uint32_t)sfr_data[1] << 16) |
+				  ((uint32_t)sfr_data[2] << 8) | sfr_data[3];
+}
 
 void reg_write(uint16_t reg)
 {
@@ -437,17 +449,53 @@ int main(int argc, char **argv)
 	igmp_vlan_changed(1);
 	build(2, grp, IGMP_V2_REPORT, grp);
 	CHECK(handle() == 1 && !group_ports(1, grp), "VLAN reconfiguration flushes router state");
+
+	CHECK(igmp_static_router_set(30, PORT_BIT(5) | PORT_BIT(2)), "set static router ports");
+	build_tagged(4, 30, grp, IGMP_V2_REPORT, grp);
+	CHECK(handle() == 1 && out_ports() == PORT_BIT(5), "report reaches only eligible static router");
+	CHECK(group_ports(30, grp) == (PORT_BIT(4) | PORT_BIT(5)), "LUT excludes nonmember static router");
+	build(2, grp, IGMP_V2_REPORT, grp);
+	CHECK(handle() == 1 && !group_ports(1, grp), "static router applies only to its VLAN");
+	link_up &= ~PORT_BIT(5);
+	igmp_tick();
+	CHECK(!group_ports(30, grp), "static port link down withdraws group entry");
+	link_up |= PORT_BIT(5);
+	igmp_tick();
+	CHECK(group_ports(30, grp) == (PORT_BIT(4) | PORT_BIT(5)), "static port link recovery restores entry");
+	build_tagged(8, 30, all_hosts, IGMP_QUERY, none);
+	CHECK(handle() == 1 && group_ports(30, grp) == (PORT_BIT(4) | PORT_BIT(5) | PORT_BIT(8)),
+	      "static and learned routers share the group");
+	CHECK(igmp_static_router_set(30, 0) && group_ports(30, grp) == (PORT_BIT(4) | PORT_BIT(8)),
+	      "deleting static router keeps the learned router");
+	for (uint16_t vid = 100; vid < 116; vid++)
+		CHECK(igmp_static_router_set(vid, PORT_BIT(1)), "fill static router table");
+	CHECK(!igmp_static_router_set(116, PORT_BIT(1)), "reject overflow without evicting static entries");
+	CHECK(igmp_static_router_set(104, 0) && igmp_static_router_set(116, PORT_BIT(1)),
+	      "reuse a deleted slot");
+	CHECK(!igmp_static_router_set(0, PORT_BIT(1)) && !igmp_static_router_set(4095, PORT_BIT(1)),
+	      "reject reserved VLAN IDs");
+
 	igmp_setup();
 	CHECK(protocol_actions == (IGMP_FLOOD | MLD_V1_FLOOD | MLD_V2_FLOOD) && lut == 0, "default flood modes");
+	mld_router_set(PORT_BIT(8));
+	CHECK(!router_register, "static MLD configuration is dormant while snooping is off");
 	mld_set(1);
 	CHECK(protocol_actions == (IGMP_FLOOD | MLD_V2_FLOOD) && mld_engine && lut == 1 &&
 	      lm_act == LOOKUP_MISS_FLOOD && ipv6_lm_act == LOOKUP_MISS_FLOOD, "standalone MLD enables v1 ASIC and IP lookup");
+	CHECK(router_register == ((uint32_t)PMASK_9 << 16 | PORT_BIT(8)),
+	      "MLD configures static ports and retains dynamic learning");
 	igmp_enable();
 	CHECK(protocol_actions == (IGMP_TRAP | MLD_V2_FLOOD) && mld_engine && lut == 0,
 	      "both enabled retain MLDv1 processing and use VLAN-aware IPv4 lookup");
 	mld_set(0);
 	CHECK(protocol_actions == (IGMP_TRAP | MLD_V1_FLOOD | MLD_V2_FLOOD) && !mld_engine && lut == 0,
 	      "disabling MLD preserves IPv4 snooping");
+	CHECK(router_register == (uint32_t)PMASK_9 << 16, "turning off MLD clears only the static hardware bits");
+	mld_set(1);
+	CHECK((uint16_t)router_register == PORT_BIT(8), "re-enabling restores the configured MLD mask");
+	mld_router_set(0);
+	CHECK(router_register == (uint32_t)PMASK_9 << 16, "clearing MLD routers preserves learning");
+	mld_set(0);
 	igmp_setup();
 	CHECK(!group_ports(1, grp) && !group_ports(20, grp), "disabling IGMP clears its entries");
 

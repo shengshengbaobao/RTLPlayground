@@ -802,6 +802,7 @@ export function setupAcl() {
         global: null,
         counters: [],
         loaded: false,
+        ready: false,
         busy: false,
     };
     function aclSelect(id, options) {
@@ -850,14 +851,14 @@ export function setupAcl() {
     }
     function aclAddRow(action, entry) {
         var specs = action ? ACL_ACTIONS : ACL_MATCHES,
-            row = h("div", { class: "acl-line" }),
+            row = h("div", { class: "actions" }),
             sel = aclSelect(
                 "",
                 Object.keys(specs).map(function (k) {
                     return [k, t(specs[k][0])];
                 })
             ),
-            values = h("span", { class: "acl-line", style: "margin:0" });
+            values = h("span", { class: "actions" });
         sel.setAttribute(
             "aria-label",
             t(action ? "acl_actions" : "acl_matches")
@@ -982,7 +983,7 @@ export function setupAcl() {
         $("acl-action-section")
             .querySelectorAll("input,select,button")
             .forEach(function (el) {
-                el.disabled = joined;
+                el.disabled = joined || S.acl.busy || !S.acl.ready;
             });
         aclPreview();
     }
@@ -1017,7 +1018,7 @@ export function setupAcl() {
             n: Math.min(n, 64),
             mode: "normal",
             matches: [],
-            actions: [{ key: "permit", value: "" }],
+            actions: [],
             ports: [],
         });
     }
@@ -1064,8 +1065,7 @@ export function setupAcl() {
             ].forEach(function (v) {
                 row.appendChild(h("td", { class: "acl-expression", text: v }));
             });
-            row.appendChild(
-                h("td", null, [
+            var controls = h("span", { class: "actions" }, [
                     h("button", {
                         class: "ctl",
                         text: t("c_load"),
@@ -1090,40 +1090,36 @@ export function setupAcl() {
                             );
                         },
                     }),
-                ])
-            );
+            ]);
+            row.appendChild(h("td", { class: "row-actions" }, [controls]));
             body.appendChild(row);
         });
     }
     function aclBusy(b) {
         S.acl.busy = b;
-        document.querySelectorAll("#tab-acl button").forEach(function (el) {
-            el.disabled = b;
+        document.querySelectorAll("#tab-acl :is(input,select,button)").forEach(function (el) {
+            el.disabled = b || !S.acl.ready;
         });
+        $("acl-refresh").disabled = b;
         if (!b) aclMode();
     }
-    function aclRun(cmd, after) {
-        if (S.acl.busy) return Promise.resolve();
+    function aclReport(error) {
+        var el = $("acl-error");
+        el.textContent = el.textContent ? el.textContent + " " + error.message : error.message;
+    }
+    async function aclRun(cmd, after = aclRulesLoad) {
+        if (S.acl.busy || !S.acl.ready) return;
         aclBusy(true);
         $("acl-error").textContent = "";
-        var list = Array.isArray(cmd) ? cmd : [cmd];
-        var run = Promise.resolve();
-        list.forEach(function (c) {
-            run = run.then(function () {
-                return postCmd(c, true);
-            });
-        });
-        return run
-            .then(function () {
-                toast(t("t_cmds", { n: list.length }), "ok");
-                return after ? after() : aclRulesLoad();
-            })
-            .catch(function (e) {
-                $("acl-error").textContent = e.message;
-            })
-            .then(function () {
-                aclBusy(false);
-            });
+        try {
+            if (cmd) await postCmds(Array.isArray(cmd) ? cmd : [cmd], aclReport).catch(function () {});
+            await after();
+        } catch (error) {
+            S.acl.ready = false;
+            aclReport(error);
+        } finally {
+            aclBusy(false);
+        }
     }
     function aclPaged(path, key, start) {
         var rows = [];
@@ -1172,18 +1168,17 @@ export function setupAcl() {
             $("acl-field-id").dispatchEvent(new Event("change"));
         });
     }
-    function aclGlobalLoad() {
+    function aclGlobalLoad(render) {
         return getJSON("/acl.json").then(function (data) {
             S.acl.global = data;
-            aclRenderGlobals();
+            render();
+            aclRenderStatus();
             if (S.acl.counters.length === 32) aclRenderCounters();
         });
     }
-    function aclCounterSettingsLoad() {
-        return Promise.all([aclGlobalLoad(), aclCounterLoad()]);
-    }
     function aclLoad() {
         if (S.acl.busy) return Promise.resolve();
+        S.acl.ready = false;
         aclBusy(true);
         $("acl-state").textContent = t("l2_loading");
         $("acl-error").textContent = "";
@@ -1208,7 +1203,10 @@ export function setupAcl() {
                 S.acl.fields = r[4];
                 S.acl.counters = r[5];
                 aclRenderRules();
-                aclRenderGlobals();
+                aclRenderPolicy();
+                aclRenderGpio();
+                aclCounterFields();
+                aclRenderStatus();
                 aclRenderCounters();
                 $("acl-meter-id").dispatchEvent(new Event("change"));
                 $("acl-field-id").dispatchEvent(new Event("change"));
@@ -1216,6 +1214,7 @@ export function setupAcl() {
                     aclNew();
                     S.acl.loaded = true;
                 }
+                S.acl.ready = true;
                 $("acl-state").textContent = t("acl_rule_count", {
                     n: S.acl.rules.length,
                 });
@@ -1228,21 +1227,22 @@ export function setupAcl() {
                 aclBusy(false);
             });
     }
-    function aclRenderGlobals() {
+    function aclRenderPolicy() {
         var g = S.acl.global,
             drop = [];
         S.ports.forEach(function (p) {
-            if (g.drop & (1 << S.acl.global.portMap.indexOf(p.port)))
+            if (g.drop & (1 << g.portMap.indexOf(p.port)))
                 drop.push(p.port);
         });
         $("acl-default").value = drop.length ? "drop" : "permit";
         aclPicks($("acl-default-ports"), drop);
         aclDefaultMode();
-        $("acl-pair-id").dispatchEvent(new Event("change"));
+    }
+    function aclRenderGpio() {
+        var g = S.acl.global;
         for (var i = 0; i < 4; i++)
             $("acl-gpio-" + i).checked = !!(g.gpio & (1 << i));
         $("acl-polarity").value = g.polarity ? "high" : "low";
-        aclRenderStatus();
     }
     function aclRenderStatus() {
         var g = S.acl.global;
@@ -1278,10 +1278,10 @@ export function setupAcl() {
                 wide ? i + "–" + (i + 1) : String(i),
                 t(bytes ? "acl_bytes" : "acl_packets"),
                 wide ? "64" : "32",
-                value.toString(),
+                bytes ? value.toString() : formatPacketCount(value),
             ].forEach(function (v, j) {
                 row.appendChild(
-                    h("td", { class: j === 3 ? "num mono" : "", text: v })
+                    h("td", j === 3 ? { class: "mono", text: v, title: value.toString() } : { text: v })
                 );
             });
             body.appendChild(row);
@@ -1289,15 +1289,23 @@ export function setupAcl() {
         }
     }
     function aclCounterLoad() {
-        return getJSON("/aclcounter.json").then(function (data) {
-            S.acl.counters = data;
+        return Promise.all([getJSON("/acl.json"), getJSON("/aclcounter.json")]).then(function ([global, counters]) {
+            S.acl.global = global;
+            S.acl.counters = counters;
+            aclCounterFields();
+            aclRenderStatus();
             aclRenderCounters();
         });
     }
+    function aclCounterFields() {
+        var bit = 1 << (+$("acl-pair-id").value >>> 1), g = S.acl.global;
+        $("acl-counter-mode").value = g.counterMode & bit ? "bytes" : "packets";
+        $("acl-counter-width").value = g.counterWidth & bit ? "64" : "32";
+    }
     var aclPoller = new Poller(function () {
-        if (!S.acl.loaded || S.acl.busy) return;
+        if (!S.acl.ready || S.acl.busy) return;
         return Promise.all([getJSON("/acl.json"), getJSON("/aclcounter.json")]).then(function ([global, counters]) {
-            if (curTab !== "acl" || S.acl.busy) return;
+            if (curTab !== "acl" || !S.acl.ready || S.acl.busy) return;
             var previous = S.acl.global;
             S.acl.global = global;
             aclRenderStatus();
@@ -1313,16 +1321,16 @@ export function setupAcl() {
         aclPicks($("acl-default-ports"));
         var meter = $("acl-meter-form"),
             field = $("acl-field-form"),
-            counter = $("acl-counter-form"),
+            counterOptions = $("acl-counter-options"),
             gpio = $("acl-gpio-form");
         function label(parent, key, control) {
+            var above = parent.classList.contains("options");
             parent.appendChild(
-                h("label", { class: "row" }, [
-                    h("span", { class: "lb", text: t(key) }),
+                h("label", above ? null : { class: "row" }, [
+                    h("span", { class: above ? "small mut" : "lb", text: t(key) }),
                     control,
                 ])
             );
-            return control;
         }
         label(meter, "acl_meter", aclSelect("acl-meter-id", aclNumbers(64)));
         label(
@@ -1460,7 +1468,7 @@ export function setupAcl() {
             $("acl-offset").value = f.offset;
         });
         label(
-            counter,
+            counterOptions,
             "acl_pair",
             aclSelect(
                 "acl-pair-id",
@@ -1470,7 +1478,7 @@ export function setupAcl() {
             )
         );
         label(
-            counter,
+            counterOptions,
             "acl_counter_mode",
             aclSelect("acl-counter-mode", [
                 ["packets", t("acl_packets")],
@@ -1478,43 +1486,31 @@ export function setupAcl() {
             ])
         );
         label(
-            counter,
+            counterOptions,
             "acl_width",
             aclSelect("acl-counter-width", [
                 ["32", "32"],
                 ["64", "64"],
             ])
         );
-        counter.appendChild(
+        counterOptions.appendChild(
             h("button", {
+                id: "acl-counter-apply",
                 class: "ctl pri",
                 text: t("c_apply"),
                 onclick: function () {
-                    var n = $("acl-pair-id").value;
-                    aclRun(
-                        [
-                            "acl counter " +
-                                n +
-                                " mode " +
-                                $("acl-counter-mode").value,
-                            "acl counter " +
-                                n +
-                                " width " +
-                                $("acl-counter-width").value,
-                        ],
-                        aclCounterSettingsLoad
-                    );
+                    var n = $("acl-pair-id").value, bit = 1 << (+n >>> 1),
+                        g = S.acl.global, mode = $("acl-counter-mode").value,
+                        width = $("acl-counter-width").value, cmds = [];
+                    if ((mode === "bytes") !== !!(g.counterMode & bit))
+                        cmds.push("acl counter " + n + " mode " + mode);
+                    if ((width === "64") !== !!(g.counterWidth & bit))
+                        cmds.push("acl counter " + n + " width " + width);
+                    if (cmds.length) aclRun(cmds, aclCounterLoad);
                 },
             })
         );
-        $("acl-pair-id").addEventListener("change", function () {
-            var g = S.acl.global;
-            if (!g) return;
-            var bit = 1 << (+this.value >>> 1);
-            $("acl-counter-mode").value =
-                g.counterMode & bit ? "bytes" : "packets";
-            $("acl-counter-width").value = g.counterWidth & bit ? "64" : "32";
-        });
+        $("acl-pair-id").addEventListener("change", aclCounterFields);
         [52, 53, 54, 30].forEach(function (pin, i) {
             label(
                 gpio,
@@ -1556,7 +1552,7 @@ export function setupAcl() {
                             cmds.push(
                                 "acl gpio polarity " + $("acl-polarity").value
                             );
-                            aclRun(cmds, aclGlobalLoad);
+                            aclRun(cmds, function () { return aclGlobalLoad(aclRenderGpio); });
                         }
                     );
                 },
@@ -1578,6 +1574,7 @@ export function setupAcl() {
     });
     $("acl-editor").addEventListener("submit", function (e) {
         e.preventDefault();
+        if (S.acl.busy || !S.acl.ready) return;
         $("acl-form-error").textContent = "";
         try {
             var model = aclFormModel(),
@@ -1619,7 +1616,7 @@ export function setupAcl() {
                 t("acl_default_q"),
                 t("acl_default_note"),
                 function () {
-                    aclRun(cmd, aclGlobalLoad);
+                    aclRun(cmd, function () { return aclGlobalLoad(aclRenderPolicy); });
                 }
             );
         } catch (e) {
@@ -1627,9 +1624,7 @@ export function setupAcl() {
         }
     });
     $("acl-counter-refresh").addEventListener("click", function () {
-        aclCounterLoad().catch(function (e) {
-            $("acl-error").textContent = e.message;
-        });
+        aclRun(null, aclCounterLoad);
     });
     $("acl-counter-reset").addEventListener("click", function () {
         confirmModal(t("acl_reset_q"), "", function () {

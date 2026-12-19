@@ -7,7 +7,7 @@ silkscreened `PCB-SWTG024AS-V1.0-16584`, with `2023-09-13` below it.
 
 | Brand | Type | Managed | PCB | Flash | Chip RTL |
 |-------|------|---------|-----|-------|----------|
-| ZX | ZX-SWTG024AS | No | PCB-SWTG024AS-V1.0-16584 | 4 Mbit / 512 KB stock | 8372 |
+| OEM | ZX-SWTG024AS | No | PCB-SWTG024AS-V1.0-16584 | 4 Mbit / 512 KB stock | 8372 |
 
 ### What works
 
@@ -25,7 +25,7 @@ silkscreened `PCB-SWTG024AS-V1.0-16584`, with `2023-09-13` below it.
 ### Build target
 
 ```
-make MACHINE=ZX-SWTG024AS
+make MACHINE=OEM_ZX_SWTG024AS
 ```
 
 ### Ports

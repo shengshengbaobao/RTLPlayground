@@ -7,7 +7,7 @@ __code const struct machine machine = {
 	.sds_settings[0] = EPHY_RTL8224(GPIO_NA),
 	// Front-panel port 9
 	.sds_settings[1].usage = SDS_SFP,
-	// GPIO38 is low with the module inserted on the Lianguo board in issue #5.
+	// GPIO38 is low with the module inserted on the HYWS SGT0108S board in issue #5.
 	.sds_settings[1].sds_settings_t.sfp.pin_detect = GPIO38,
 	.sds_settings[1].sds_settings_t.sfp.pin_los = GPIO_NA,
 	.sds_settings[1].sds_settings_t.sfp.pin_tx_disable = GPIO_NA,

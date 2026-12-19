@@ -4,7 +4,8 @@ Following is documentation for unmanaged switch marked as `FG-8GT-1SX`.
 
 Original software is running UART on 9600 baud rate.
 
-Using SPI clamp in-board is the only method for initial installation.
+Installation requires the SPI clamp, see
+[flashing the ROM directly](../flashing.md#programmer).
 
 ### Brands
 
@@ -77,3 +78,4 @@ A complete working serial header should look like following on this PCB:
 
 Input power is delivered via barell plug, `12V 1A` adapter was provided.
 
+Build Ruiying RY-8GT-1SX with `make MACHINE=RUIYING_RY_8GT_1SX`.

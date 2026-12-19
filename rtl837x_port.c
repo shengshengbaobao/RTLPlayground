@@ -90,7 +90,7 @@ void port_mirror_del(void) __banked
 
 bool port_ingress_filter(__xdata uint8_t port, __xdata vlan_ingress_mode_t type) __banked
 {
-	if (port > CPU_LOGICAL_PORT || type >= VLAN_INVALID) {
+	if ((!MACHINE_PORT_VALID(port) && port != CPU_LOGICAL_PORT) || type >= VLAN_INVALID) {
 		print_string("Invalid port or ingress filter type\n");
 		return false;
 	}
@@ -110,10 +110,9 @@ bool port_ingress_filter(__xdata uint8_t port, __xdata vlan_ingress_mode_t type)
 
 vlan_ingress_mode_t port_ingress_filter_get(__xdata uint8_t port) __banked
 {
+	if (!MACHINE_PORT_VALID(port) && port != CPU_LOGICAL_PORT)
+		return VLAN_INVALID;
 	reg_read_m(RTL837x_REG_INGRESS);
-    if (port > 9) {
-        return VLAN_INVALID;
-    }
 
 	// Each port is represented by 2 bits in the ingress register, starting from bit 0 for port 0
 	const uint8_t sfr_index = 3 - (port / 4);
@@ -404,7 +403,7 @@ void vlan_create(void) __banked
 	else
 		vlan_settings.members &= ~PMASK_CPU;
 
-	effective = vlan_settings.members;
+	effective = vlan_settings.members & (MACHINE_PORT_MASK | PMASK_CPU);
 	vlan_remember_members(vlan_settings.vlan, effective);
 	if (vlan_settings.vlan != guest_vid)
 		effective &= ~guest_ports;
@@ -444,15 +443,19 @@ void vlan_setup(void) __banked
 	vlan_ptr = 0;
 	vlan_names[0] = 0;
 
-	// Initialize VLAN table for VLAN 1, by disabling that entry
-	REG_SET(RTL837x_TBL_DATA_IN_A, machine_detected.isRTL8373? 0x0007ffff : 0x0007e3f8);
+	// Untag wired panel ports. The CPU is a separate, tagged member.
+	const uint32_t vlan1 = ((uint32_t)MACHINE_PORT_MASK << 10) | MACHINE_PORT_MASK | PMASK_CPU;
+	REG_SET(RTL837x_TBL_DATA_IN_A, vlan1);
 
 	REG_SET(RTL837X_TBL_CTRL, 0x00010303);
 
 	wait_table_ready();
 
-	// Set PVID 1 for every port. TODO: Skip unused ports!
-	for (uint8_t i = MACHINE_MIN_PORT; i <= CPU_LOGICAL_PORT; i++) { // CPU MAC is independent of the last user port
+	for (uint8_t i = MACHINE_MIN_PORT; i <= CPU_LOGICAL_PORT; i++) {
+#if MACHINE_MAX_PORT + 1 < CPU_LOGICAL_PORT
+		if (i > MACHINE_MAX_PORT && i != CPU_LOGICAL_PORT)
+			continue;
+#endif
 		uint16_t reg = RTL837x_PVID_BASE_REG + ((i >> 1) << 2);
 #ifdef DEBUG
 		print_byte(i); write_char(':'); write_char(' '); print_short(reg); write_char('=');
@@ -488,8 +491,8 @@ void vlan_setup(void) __banked
 	REG_SET(RTL837X_VLAN_L2_LRN_DIS_1, 0);
 
 	// Enable VLAN 1: user ports untagged, CPU MAC9 tagged (untag bit 19 clear)
-	vlan_remember_members(1, machine_detected.isRTL8373 ? 0x1ff : 0x1f8);
-	REG_SET(RTL837x_TBL_DATA_IN_A, machine_detected.isRTL8373? 0x0207ffff : 0x0207e3f8);	// 02: Entry valid, 7...: membership
+	vlan_remember_members(1, MACHINE_PORT_MASK);
+	REG_SET(RTL837x_TBL_DATA_IN_A, (0x02000000UL | vlan1));	// 02: Entry valid, 7...: membership
 
 	REG_SET(RTL837X_TBL_CTRL, 0x00010303);	// Write VLAN 1
 
@@ -533,9 +536,7 @@ uint8_t port_l2_forget(void) __banked
 	REG_SET(RTL837x_L2_TBL_FLUSH_CNF, 0x0);
 
 	// Flush L2 table for all ports by setting the ports and the flush-exec bit (bit 16)
-	uint16_t mask = PMASK_6;
-	if (machine_detected.isRTL8373)
-		mask = PMASK_9;
+	uint16_t mask = MACHINE_PORT_MASK;
 	REG_SET(RTL837x_L2_TBL_FLUSH_CTRL, L2_TBL_FLUSH_EXEC | mask);
 
 	// Wait for flush completed
@@ -701,9 +702,7 @@ void port_l2_setup(void) __banked
 		REG_SET(RTL837X_L2_LRN_PORT_CONSTRAINT + idx, 0x00001040);
 
 		// All ports may communicate with each other and CPU-Port
-		uint16_t mask = PMASK_CPU | PMASK_6;
-		if (machine_detected.isRTL8373)
-			mask = PMASK_CPU | PMASK_9;
+		uint16_t mask = PMASK_CPU | MACHINE_PORT_MASK;
 		REG_SET(RTL837X_PORT_ISOLATION_BASE + idx, mask);
 	}
 	// When maximim entries learned, then simply flood the packet
@@ -781,10 +780,12 @@ void port_stats_print(void) __banked
 		}
 		else
 		{
-			if (i < 8)
-				reg_read_m(RTL837X_REG_LINKS);
-			else
+#if MACHINE_MAX_PORT >= 8
+			if (i >= 8)
 				reg_read_m(RTL837X_REG_LINKS_89);
+			else
+#endif
+				reg_read_m(RTL837X_REG_LINKS);
 
 			b = sfr_data[3 - ((i & 7) >> 1)];	
 			b = (i & 1) ? b >> 4 : b & 0xf;
@@ -837,14 +838,14 @@ void port_stats_print(void) __banked
 
 void port_isolate(uint8_t port, __xdata uint16_t pmask) __banked
 {
-	if (port <= MACHINE_MAX_PORT)
+	if (MACHINE_PORT_VALID(port))
 		REG_SET(RTL837X_PORT_ISOLATION_BASE + (port << 2), pmask);
 }
 
 
 uint16_t port_isolation_get(uint8_t port) __banked
 {
-	if (port > MACHINE_MAX_PORT)
+	if (!MACHINE_PORT_VALID(port))
 		return 0;
 
 	reg_read_m(RTL837X_PORT_ISOLATION_BASE + (port << 2));
@@ -854,6 +855,8 @@ uint16_t port_isolation_get(uint8_t port) __banked
 
 void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 {
+	if (!MACHINE_PORT_VALID(port) || PHY_FAILED(port))
+		return;
 	if (port_to_sds_usage(port) == SDS_SFP) {
 		print_string("EEE can't be enabled for SFP port "); print_phys_port(port); print_string("\n");
 		return;
@@ -917,7 +920,7 @@ void port_eee_enable(__xdata uint8_t port,__xdata uint8_t speed) __banked
 
 void port_eee_disable(uint8_t port) __banked
 {
-	if (port_to_sds_usage(port) == SDS_SFP)
+	if (!MACHINE_PORT_VALID(port) || PHY_FAILED(port) || port_to_sds_usage(port) == SDS_SFP)
 		return;
 
 	print_string("EEE off for "); print_phys_port(port); write_char('\n');

@@ -87,6 +87,10 @@
 #include "uip_arch.h"
 #include "stddef.h"
 
+#ifdef TELNET_CONSOLE
+#include "telnetd.h"
+#endif
+
 #pragma codeseg BANK1
 #pragma constseg BANK1
 
@@ -417,45 +421,18 @@ uip_init(void) __banked
 __xdata struct uip_conn *
 uip_connect(__xdata uip_ipaddr_t *ripaddr, __xdata u16_t rport) __banked
 {
-  __xdata struct uip_conn *conn, *cconn;
-  
-  /* Find an unused local port. */
- again:
+  __xdata struct uip_conn *conn = &uip_conns[0];
+  /* The regular slot owns active opens. Telnet accepts passive opens only. */
+  if(conn->tcpstateflags != UIP_CLOSED && conn->tcpstateflags != UIP_TIME_WAIT) {
+    return 0;
+  }
+
   ++lastport;
 
   if(lastport >= 32000) {
     lastport = 4096;
   }
 
-  /* Check if this port is already in use, and if so try to find
-     another one. */
-  for(uint8_t c = 0; c < UIP_CONNS; ++c) {
-    conn = &uip_conns[c];
-    if(conn->tcpstateflags != UIP_CLOSED &&
-       conn->lport == htons(lastport)) {
-      goto again;
-    }
-  }
-
-  conn = 0;
-  for(uint8_t c = 0; c < UIP_CONNS; ++c) {
-    cconn = &uip_conns[c];
-    if(cconn->tcpstateflags == UIP_CLOSED) {
-      conn = cconn;
-      break;
-    }
-    if(cconn->tcpstateflags == UIP_TIME_WAIT) {
-      if(conn == 0 ||
-	 cconn->timer > conn->timer) {
-	conn = cconn;
-      }
-    }
-  }
-
-  if(conn == 0) {
-    return 0;
-  }
-  
   conn->tcpstateflags = UIP_SYN_SENT;
 
   conn->snd_nxt[0] = iss[0];
@@ -838,6 +815,16 @@ uip_process(u8_t flag) __banked
     /* Reset the length variables. */
     uip_len = 0;
     uip_slen = 0;
+#ifdef TELNET_CONSOLE
+    if(uip_connr->tcpstateflags != UIP_CLOSED &&
+       uip_connr->lport == HTONS(TELNET_PORT) && telnet_drop_pending) {
+      uip_connr->tcpstateflags = UIP_CLOSED;
+      uip_flags = UIP_ABORT;
+      UIP_APPCALL();
+      BUF->flags = TCP_RST | TCP_ACK;
+      goto tcp_send_nodata;
+    }
+#endif
     /* Check if the connection is in a state in which we simply wait
        for the connection to time out. If so, we increase the
        connection's timer and remove the connection if it times
@@ -857,6 +844,9 @@ uip_process(u8_t flag) __banked
 	/* The retransmission timer is unused while nothing is in flight,
 	   so idle time is counted in it instead. */
 	if(uip_idle_age &&
+#ifdef TELNET_CONSOLE
+	   uip_connr->lport != HTONS(TELNET_PORT) &&
+#endif
 	   (uip_connr->tcpstateflags & UIP_TS_MASK) == UIP_ESTABLISHED &&
 	   ++(uip_connr->timer) >= UIP_IDLE_TIMEOUT) {
 	  uip_connr->tcpstateflags = UIP_CLOSED;
@@ -922,6 +912,10 @@ uip_process(u8_t flag) __banked
 	    uip_flags = UIP_REXMIT;
             dbg_char('R');
 	    UIP_APPCALL();
+#ifdef TELNET_CONSOLE
+	    if(uip_flags & UIP_ABORT)
+	      goto appsend;
+#endif
 	    goto apprexmit;
 	    
 	  case UIP_FIN_WAIT_1:
@@ -1448,32 +1442,14 @@ uip_process(u8_t flag) __banked
      with a connection in LISTEN. In that case, we should create a new
      connection and send a SYNACK in return. */
  found_listen:
-  /* First we check if there are any connections avaliable. Unused
-     connections are kept in the same table as used connections, but
-     unused ones have the tcpstate set to CLOSED. Also, connections in
-     TIME_WAIT are kept track of and we'll use the oldest one if no
-     CLOSED connections are found. Thanks to Eddie C. Dost for a very
-     nice algorithm for the TIME_WAIT search. */
-  uip_connr = 0;
-  for(c = 0; c < UIP_CONNS; ++c) {
-    if(uip_conns[c].tcpstateflags == UIP_CLOSED) {
-      uip_connr = &uip_conns[c];
-      break;
-    }
-    if(uip_conns[c].tcpstateflags == UIP_TIME_WAIT) {
-      if(uip_connr == 0 ||
-	 uip_conns[c].timer > uip_connr->timer) {
-	uip_connr = &uip_conns[c];
-      }
-    }
-  }
-
-  if(uip_connr == 0) {
-    /* All connections are used already, we drop packet and hope that
-       the remote end will retransmit the packet at a time when we
-       have more spare connections. */
+#ifdef TELNET_CONSOLE
+  uip_connr = &uip_conns[BUF->destport == HTONS(TELNET_PORT) ? UIP_CONF_TELNET_SLOT : 0];
+#else
+  uip_connr = &uip_conns[0];
+#endif
+  if(uip_connr->tcpstateflags != UIP_CLOSED &&
+     uip_connr->tcpstateflags != UIP_TIME_WAIT) {
     UIP_STAT(++uip_stat.tcp.syndrop);
-    UIP_LOG("tcp: found no unused connections.");
     goto drop;
   }
   uip_conn = uip_connr;

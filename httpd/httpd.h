@@ -22,5 +22,6 @@ void httpd_appcall(void);
 #endif /* UIP_APPCALL */
 
 void httpd_init(void) __banked;
+uint8_t httpd_flash_busy(void) __banked;
 
 #endif

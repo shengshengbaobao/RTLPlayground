@@ -108,7 +108,7 @@ static void t_vlanlist(void)
 	name_vlan(10, "lab");
 	name_vlan(4094, "top");
 	management_vlan = 10;
-	send_vlanlist();
+	send_vlanlist(1);
 	CHECK(has("\"mgmt\":10"), "management VLAN");
 	CHECK(has("{\"id\":10,\"name\":\"lab\"}"), "VLAN 10 with its name");
 	CHECK(has("{\"id\":20,\"name\":\"\"}"), "VLAN 20 without a name");
@@ -116,8 +116,24 @@ static void t_vlanlist(void)
 	CHECK(count("\"id\":") == 3, "and nothing else");
 	CHECK(balanced(), "valid JSON");
 	vlan_delete(20);
-	send_vlanlist();
+	send_vlanlist(1);
 	CHECK(count("\"id\":") == 2 && !has("\"id\":20"), "a deleted VLAN drops out");
+	/* A full response continues at the first valid VID that did not fit. */
+	hw_reset(); vlan_names[0] = 0;
+	for (uint16_t vid = 1; vid <= 4094; vid++)
+		make_vlan(vid, 1, 0);
+	uint16_t start = 1;
+	while (start <= 4094) {
+		send_vlanlist(start);
+		CHECK(slen < TCP_OUTBUF_SIZE && balanced(), "complete VLAN page");
+		int n = count("\"id\":");
+		CHECK(n > 0, "nonempty VLAN page");
+		if (!n) break;
+		const char *next = strstr(body(), "\"next\":");
+		start += n;
+		CHECK(start == 4095 ? !next : next && atoi(next + 7) == start, "next VLAN cursor");
+	}
+	CHECK(start == 4095, "all 4094 VLANs covered");
 	management_vlan = 1;
 }
 
@@ -261,6 +277,8 @@ static void t_dhcp_snoop_status(void)
 	dhcp_snoop_on = 1;
 	dhcp_snoop_trust = (1 << 0) | (1 << 3);
 	send_basic_info();
+	CHECK(has("\"hw_ver\":\"HOSTTEST\"") && has("\"pcb_ver\":\"TEST_BOARD\"") &&
+	      has("\"hostname\":\"hosttest\""), "product, PCB and hostname are distinct");
 	CHECK(has("\"dhcp_snoop\":true,\"dhcp_trusted_ports\":[1,4]"), "trusted logical ports become front-panel numbers");
 	CHECK(balanced(), "valid JSON");
 

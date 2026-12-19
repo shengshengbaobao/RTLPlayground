@@ -1,6 +1,6 @@
-# PCB-K0402WS-V3.0
+# PCB-K0402W-V3.0
 
-Following is documentation for a variety of unmanaged switch internally marked as `PCB-K0402WS-V3.0`. They are sold under many brands.
+Following is documentation for a variety of unmanaged switch internally marked as `PCB-K0402W-V3.0`. They are sold under many brands.
 
 Original software is running UART on 9600 baud rate.
 
@@ -9,9 +9,23 @@ of the device just above the big label, might be covered by a QC sticker.
 
 ### Brands
 
-* Hisource Hi-K0402WS
+* FOXNEO FNS-1200 (non-PoE; different PCB from the FNS-1200P)
+
+  On the tested FNS-1200, the front-panel selector in the **VLAN** position
+  boots RTLPlayground when it is installed on that side. In the other position,
+  the switch continued forwarding traffic and the RTLPlayground web UI was
+  unavailable.
+
+  <img src="photos/PCB-K0402W-V3.0/FOXNEO_FNS-1200_label.jpg" width="400" />
+
+  <img src="photos/PCB-K0402W-V3.0/FOXNEO_FNS-1200_flash.jpg" width="400" />
+
+* Hisource Hi-K0402WS V3.0
 
 <img src="photos/PCB-K0402W-V3.0/HiSource_HI-K0402WS.jpg" width="300" />
+
+* MiMC D4S2TX(P), with the reported `PCB-K0402W-V3.0` board. Its owner
+  reported normal operation without specifying the firmware version or tests.
 
 * Ztyuav Z-QWYT0402
 
@@ -29,21 +43,37 @@ of the device just above the big label, might be covered by a QC sticker.
 
 ### Programming
 
-Using SPI clamp in-board is the only method for initial installation.
+Installation requires the SPI clamp, see
+[flashing the ROM directly](../flashing.md#programmer).
 
-The board has two flash chips `BY25Q16BS` with 16M-bit size. The front switch, switches between the two flash chips.
+The documented dual-flash board has two `BY25Q16BS` chips of 16 Mbit each. Its front switch selects between the two chips.
 These can be programed independently by using said switch - so it is e.g. possible to run the original and new firmware in parallel.
 The switch actually controls the HOLD line of each flash chip, and toggling the switch results in a reboot.
 
 If the programming clip keeps HOLD not connected, the flashing will commence on whatever the switch selected, regardless on which chip was clipped.
 
-For the initial flash (at least with flashrom), the bin file produced by the build is much smaller than the flash chip, it is suggested to pad the file to keep flashrom happy: `truncate -s 2097152 rtlplayground-*-HISOURCE_HI_K0402WS_PCB_K0402WS_V3_0.bin`. Note: do not then proceed to use this resulting padded file for the web flashing (as it bricks the device), use the original unpadded .bin.
+The standard image covers the first 512 KiB of Flash. Preserve the remaining
+contents, including device-specific data, when programming a larger chip.
+If the programmer erases the whole chip, construct its output from a complete
+backup and replace the intended firmware region. Keep the original 512 KiB
+image for a compatible RTLPlayground Web update.
 
 ### What works (expected from label + similar devices)
 
 - All four 2.5GBASE-T RJ45 ports at 10/100/1000/2500 Mbps  
 - Both SFP ports supporting 1G, 2.5G and 10G modules 
 - LEDs
+
+### OEM-derived LED settings
+
+This shared PCB definition uses LED masks and pad control recovered from the
+supplied MiMC OEM backup. Its startup sets `0x6548 = 0x01740141`,
+`0x6540 = 0x01450140`, and the SFP extended speed field `0x6528[19:16] = 0xf`.
+The same settings apply to the other models using this PCB. An earlier report
+for this PCB observed 1G amber and 2.5G green with `0x6548 = 0x01410174`.
+The owner reported that the MiMC device worked normally, without specifying
+the firmware version or individual tests. LED colors and traffic indication
+have not been independently verified for this unit.
 
 ### PCB overview
 
@@ -88,9 +118,19 @@ Voltage is created by chip marked as `Techcode TD1720`.
 
 A reset button can be easily added by soldering a push button from TP131 (near the Spi ROM) to ground via a 1KOhm resistor.
 
-**PS:** `The reset button GPIO must be defined in the machine.c file before building the image, it must be selected the GPIO30_ACL_BIT3_EN instead of GPIO_NA under the PCB-K0402W-V3.0 configuration.`
+The shared PCB definition currently assigns `GPIO30_ACL_BIT3_EN` to the reset
+input. Confirm the connection and button behavior on the individual board.
 
 Photo of the mod
 
 <img src="photos/PCB-K0402W-V3.0/Reset_mod.jpg" width="300" />
 
+### Build targets
+
+These profiles select the RTL8372 family.
+
+| Product | Build command |
+| --- | --- |
+| FOXNEO FNS-1200 | `make MACHINE=FOXNEO_FNS_1200` |
+| Hisource Hi-K0402WS V3.0 | `make MACHINE=HISOURCE_HI_K0402WS_V3_0` |
+| MiMC D4S2TX(P) | `make MACHINE=MIMC_D4S2TX_P` |

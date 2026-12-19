@@ -242,8 +242,11 @@ void init_smi(void) __banked
 
 	// Program the PHY addresses for MAC 6-8.
 	uint8_t phy_addr_mac8 = 0x1f;
-	if (machine.sds_settings[1].usage == (uint8_t)SDS_EPHY)
-		phy_addr_mac8 = machine.sds_settings[1].sds_settings_t.ephy.phy_addr;
+	for (uint8_t sds = 0; sds < 2; sds++) {
+		uint8_t mac = sds ? MAC_SDS1 : MAC_SDS0;
+		if (machine.sds_settings[sds].usage == SDS_EPHY && SMI_PORT(mac) == MAC_SDS1)
+			phy_addr_mac8 = machine.sds_settings[sds].sds_settings_t.ephy.phy_addr;
+	}
 	// Set address of external PHY connected MAC 8 / SDS 1
 	//  [ 100 00 ] | 00 111 | 0 0110, port 8 = 0b10000 = 0x10
 	REG_WRITE(RTL837X_REG_SMI_PORT6_9_ADDR, 0x00, 0x00, phy_addr_mac8 << 2, 0xe6);

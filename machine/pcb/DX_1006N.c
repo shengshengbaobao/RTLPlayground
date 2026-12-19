@@ -7,6 +7,7 @@ __code const struct machine machine = {
 	// SDS0 serves the fifth copper port, SDS1 the SFP+ cage.
 	.log_to_phys_port = {NOP, NOP, NOP, 5, 1, 2, 3, 4, 6},
 	.sds_settings[0] = EPHY_RTL8221B(PHY_ADDR_RTL8221B_DEFAULT, GPIO_NA),
+	.sds_flags[0] = SDS_SKIP_SGMII_REG04,
 	.sds_settings[1].usage = SDS_SFP,
 	.sds_settings[1].sds_settings_t.sfp.pin_detect = GPIO30_ACL_BIT3_EN,
 	.sds_settings[1].sds_settings_t.sfp.pin_los = GPIO37,

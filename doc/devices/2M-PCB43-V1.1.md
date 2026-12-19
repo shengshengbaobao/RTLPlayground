@@ -1,7 +1,7 @@
 # 2G040210GSM
 
 The following is a documentation for the managed switch marked as `2G040210GSM`
-and sold by Mokerlink.
+and sold by MokerLink.
 
 ### Label specifications
 
@@ -53,3 +53,12 @@ Bottom
 ## Power supply
 
 Input power is delivered via barell plug, `12V 1A` adapter was provided.
+
+### Additional build targets
+
+These profiles select the RTL8372 family.
+
+| Product | Build command |
+| --- | --- |
+| keepLINK KP-9000-6XHML-X2 V1.1 | `make MACHINE=KEEPLINK_KP_9000_6XHML_X2_V1_1` |
+| keepLINK KP-9000-6XH-X2 V1.1 | `make MACHINE=KEEPLINK_KP_9000_6XH_X2_V1_1` |

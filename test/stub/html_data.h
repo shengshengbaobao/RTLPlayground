@@ -8,4 +8,5 @@ typedef enum mime_type_e { mime_HTML = 0, mime_SVG, mime_ICO, mime_PNG, mime_JS,
 struct f_data { __code const char *file; uint32_t start; uint16_t len; mime_type_t mime; uint8_t gzip; };
 #define FDATA_START_login_html		0x00040000UL
 #define FDATA_START_favicon_ico		0x00041000UL
+#define FDATA_START_index_html		0x00041800UL
 #endif

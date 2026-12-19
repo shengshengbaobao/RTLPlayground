@@ -21,6 +21,12 @@
 __xdata uint16_t session_timeout = SESSION_TIMEOUT_DEFAULT;
 
 #define CMARK_S 6
+#define LOGIN_REDIRECT "HTTP/1.1 302 Found\r\nConnection: close\r\n" \
+		       "Content-Length: 0\r\nCache-Control: no-store\r\nLocation: "
+
+#ifdef TELNET_CONSOLE
+#include "telnetd.h"
+#endif
 
 #pragma codeseg BANK1
 #pragma constseg BANK1
@@ -71,11 +77,12 @@ __xdata uint16_t short_parsed;
 
 #define POSTBODY_CMD	1
 #define POSTBODY_LOGIN	2
-#define POSTBODY_TIMEOUT (5 * SYS_TICK_HZ)
+#define FIRST_BYTE_TIMEOUT SYS_TICK_HZ
+#define REQUEST_TIMEOUT (5 * SYS_TICK_HZ)
 /* uIP has exactly one connection slot: reclaim it from a peer that connects and then says nothing */
 #define CONN_IDLE_POLLS 100
 __xdata uint8_t postbody_endpoint;
-static __xdata struct timer postbody_timer;
+static __xdata struct timer request_timer;
 
 enum reset_action { RESET_REBOOT = 1, RESET_FACTORY };
 
@@ -94,6 +101,15 @@ __xdata uint8_t conn_idle_polls;
 #define TSTATE_POSTBODY		6
 #define TSTATE_HEADER		7
 
+uint8_t httpd_flash_busy(void) __banked
+{
+	/* HTTP owns slot 0. The optional Telnet console has its own slot. */
+	__xdata struct httpd_state *s = &uip_conns[0].appstate;
+	return uip_conn_active(0) &&
+		(s->tstate == TSTATE_MULTIPART || s->tstate == TSTATE_POST ||
+		 (s->tstate == TSTATE_TX && s->reset_pending));
+}
+
 extern __xdata uint16_t crc_value;
 __xdata uint16_t crc_final;
 void crc16_bank1(__xdata uint8_t *v) __naked;
@@ -110,6 +126,9 @@ void httpd_init(void) __banked
 	config_upload = 0; // xdata is not zeroed by the startup code
 	// Start listening to port 80
 	uip_listen(HTONS(80));
+#ifdef TELNET_CONSOLE
+	telnetd_init();
+#endif
 	// Not through uip_conn: it only points at a connection while uIP is
 	// handling one, and nothing has set it yet at init time.
 	for (uint8_t i = 0; i < UIP_CONNS; i++)
@@ -174,47 +193,39 @@ __xdata uint8_t *header_value(__xdata uint8_t *p, __code const uint8_t *name)
 }
 
 
-bool is_url_word_x(__xdata uint8_t *uri_str_p, __xdata uint8_t *src_str_p)
+static bool password_matches(__xdata const uint8_t *value)
 {
-	uint8_t u, s;
-
-	while(1) {
-		u = *uri_str_p++;
-		s = *src_str_p++;
-
-		if (s == NUL) {
-			if (u != NUL && u != ' ' && u != '\t' && u != ':' && u != '?' && u != '=' && u != '\n' && u != '\r')
-				return false;
-			return true;
-		}
-
-		if (u == '%') {
-			bool again = true;
-			u = 0;
-
-			while(1) {
-				// Swap instruction is fine for rotation
-				u = (u << 4) | (u >> 4);
-
-				uint8_t p = *uri_str_p++;
-				// | 0x20 folds 'A'-'F' onto 'a'-'f'; both cases are valid
-				u |= p - '0' < 10 ? (p - '0') : ((p | 0x20) - 'a' + 10);
-
-				// force `jbc`-instruction.
-				if (again) {
-					again = false;
-				} else {
-					break;
-				}
-			}
-		} else if (u == '+') {
-			u = ' ';
-		}
-
-		if (s != u) {
+	if (content_length > 4 + 3 * (sizeof(passwd) - 1))
+		return false;
+	uint8_t left = content_length - 4;
+	for (uint8_t i = 0; passwd[i]; i++) {
+		if (!left--)
 			return false;
+		uint8_t c = *value++;
+		if (c == '%') {
+			if (left < 2)
+				return false;
+			left -= 2;
+			c = 0;
+			for (uint8_t digit = 0; digit < 2; digit++) {
+				uint8_t nibble = *value++;
+				if (nibble >= '0' && nibble <= '9')
+					nibble -= '0';
+				else {
+					nibble |= 0x20;
+					if (nibble < 'a' || nibble > 'f')
+						return false;
+					nibble -= 'a' - 10;
+				}
+				c = (c << 4) | nibble;
+			}
+		} else if (c == '+') {
+			c = ' ';
 		}
+		if (c != (uint8_t)passwd[i])
+			return false;
 	}
+	return left == 0;
 }
 
 
@@ -237,10 +248,10 @@ uint8_t parse_short(__xdata uint8_t *p)
 }
 
 
-/* ACL pages use bounded, complete decimal parameters. Do not let an absent
- * query read past the request path or a large number wrap into a valid index. */
-static bool acl_query(__xdata uint8_t *p, __code const char * __xdata prefix,
-		      __xdata uint8_t min, __xdata uint8_t max)
+/* Parse one complete decimal parameter. All upper bounds are at most
+ * 4094, so the next multiply by ten fits in short_parsed. */
+static bool index_query(__xdata uint8_t *p, __code const char * __xdata prefix,
+		      __xdata uint8_t min, __xdata uint16_t max)
 {
 	uint8_t digit;
 
@@ -274,8 +285,7 @@ void send_bad_request(void)
 
 void send_to_login(void)
 {
-	slen = strtox(outbuf, "HTTP/1.1 302 Found\r\nConnection: close\r\n" \
-			      "Location: login.html\r\n\r\n");
+	slen = strtox(outbuf, LOGIN_REDIRECT "/login.html\r\n\r\n");
 }
 
 
@@ -761,16 +771,16 @@ static void run_cmd_body(__xdata uint8_t *body)
 
 static void run_login_body(__xdata uint8_t *body)
 {
-	if (strstart(body, "pwd=") && is_url_word_x(body + 4, passwd)) {
+	if (content_length >= 4 && strstart(body, "pwd=") && password_matches(body + 4)) {
 		dbg_string("Password accepted!\n");
 		read_reg_timer(&now);
-		slen = strtox(outbuf, "HTTP/1.1 302 Found\r\nConnection: close\r\nLocation: index.html\r\n" \
+		slen = strtox(outbuf, LOGIN_REDIRECT "/index.html\r\n"
 				      "Set-Cookie: session=");
 		session_new();
-		slen += strtox(outbuf + slen, "; SameSite=Strict\r\n\r\n");
+		slen += strtox(outbuf + slen, "; Path=/; SameSite=Strict; HttpOnly\r\n\r\n");
 	} else {
 		dbg_string("Password invalid!\n");
-		slen = strtox(outbuf, "HTTP/1.1 302 Found\r\nConnection: close\r\nLocation: login.html\r\n\r\n");
+		slen = strtox(outbuf, LOGIN_REDIRECT "/login.html?error=1\r\n\r\n");
 	}
 }
 
@@ -794,7 +804,7 @@ static uint8_t post_body_take(__xdata uint8_t *p)
 	}
 	memcpy(config_buf, p, have);
 	pre_acc = have;
-	timer_set(&postbody_timer, POSTBODY_TIMEOUT);
+	timer_set(&request_timer, REQUEST_TIMEOUT);
 	uip_conn->appstate.tstate = TSTATE_POSTBODY;
 	return 0;
 }
@@ -811,7 +821,7 @@ static void post_body_continue(void)
 	memcpy(config_buf + pre_acc, uip_appdata, take);
 	pre_acc += take;
 	if (pre_acc < content_length) {
-		timer_set(&postbody_timer, POSTBODY_TIMEOUT);
+		timer_set(&request_timer, REQUEST_TIMEOUT);
 		return;
 	}
 	config_buf[pre_acc] = NUL;
@@ -853,7 +863,7 @@ static uint16_t request_header_take(void)
 		}
 	}
 
-	timer_set(&postbody_timer, POSTBODY_TIMEOUT);
+	timer_set(&request_timer, REQUEST_TIMEOUT);
 	uip_conn->appstate.tstate = TSTATE_HEADER;
 	return 0;
 }
@@ -946,6 +956,13 @@ void handle_post(uint16_t body_off)
 				slen = strtox(outbuf, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
 				s->reset_pending = RESET_FACTORY;
 			}
+			return;
+		}
+		if (!strcmp(request_path, "logout")) {
+			if (content_length || body_off != uip_len)
+				send_bad_request();
+			else
+				session_logout();
 			return;
 		}
 		if (!content_type) {
@@ -1085,6 +1102,12 @@ static void complete_reset(__xdata struct httpd_state *s)
 
 void httpd_appcall(void)
 {
+#ifdef TELNET_CONSOLE
+	if (uip_conn->lport == HTONS(TELNET_PORT)) {
+		telnetd_appcall();
+		return;
+	}
+#endif
 	__xdata struct httpd_state * __xdata s = &(uip_conn->appstate);
 
 	dbg_char('P');
@@ -1101,6 +1124,9 @@ void httpd_appcall(void)
 		conn_idle_polls = 0;
 		if (uip_newdata())
 			goto newdata;
+		/* A browser may preconnect without sending a request. Release
+		 * the only HTTP slot before another navigation times out. */
+		timer_set(&request_timer, FIRST_BYTE_TIMEOUT);
 	} else if (uip_closed()) {
 		dbg_string("Connection closed\n");
 		s->tstate = TSTATE_CLOSED;
@@ -1116,8 +1142,8 @@ void httpd_appcall(void)
 			dbg_string("Closing because everything has been transmitted\n");
 			uip_close();
 			s->tstate = TSTATE_CLOSED;
-		} else if ((s->tstate == TSTATE_POSTBODY || s->tstate == TSTATE_HEADER)
-			   && timer_expired(&postbody_timer)) {
+		} else if ((s->tstate == TSTATE_NONE || s->tstate == TSTATE_HEADER ||
+			    s->tstate == TSTATE_POSTBODY) && timer_expired(&request_timer)) {
 			dbg_string("HTTP request never completed\n");
 			uip_abort();
 			s->tstate = TSTATE_CLOSED;
@@ -1246,11 +1272,16 @@ newdata:
 				send_sfp_modules();
 			} else if (!strcmp(q, "/traffic.json")) {
 				send_traffic(!query_args || !is_word(query_args, "errors=0"));
+			} else if (!strcmp(q, "/multicast.json")) {
+				send_multicast();
 			} else if (!strcmp(q, "/information.json")) {
 				send_basic_info();
+#ifdef POE_RTL8238B
+			} else if (!strcmp(q, "/poe.json")) {
+				send_poe();
+#endif
 			} else if (!strcmp(q, "/vlan.json")) {
-				if (!query_args || !strstart(query_args, "vid=") ||
-				    parse_short(query_args + sizeof("vid=") - 1) || send_vlan(short_parsed))
+				if (!index_query(query_args, "vid=", 1, 4094) || send_vlan(short_parsed))
 					send_bad_request();
 			} else if (is_word(q, "/counters.json")) {
 				uint8_t cport = q[20] - '0';
@@ -1273,15 +1304,15 @@ newdata:
 			} else if (!strcmp(q, "/acl.json")) {
 				send_acl();
 			} else if (is_word(q, "/aclrule.json")) {
-				if (acl_query(query_args, "idx=", 1, 64))
+				if (index_query(query_args, "idx=", 1, 64))
 					send_acl_rules(short_parsed);
 				else send_bad_request();
 			} else if (is_word(q, "/aclrange.json")) {
-				if (acl_query(query_args, "kind=", 0, 2))
+				if (index_query(query_args, "kind=", 0, 2))
 					send_acl_ranges(short_parsed);
 				else send_bad_request();
 			} else if (is_word(q, "/aclmeter.json")) {
-				if (acl_query(query_args, "idx=", 0, 63))
+				if (index_query(query_args, "idx=", 0, 63))
 					send_acl_meters(short_parsed);
 				else send_bad_request();
 			} else if (!strcmp(q, "/aclfield.json")) {
@@ -1307,7 +1338,9 @@ newdata:
 			} else if (is_word(q, "/stpcnt.json")) {
 				send_stp_counters();
 			} else if (is_word(q, "/vlanlist.json")) {
-				send_vlanlist();
+				if (!query_args || index_query(query_args, "from=", 1, 4094))
+					send_vlanlist(query_args ? short_parsed : 1);
+				else send_bad_request();
 			} else if (is_word(q, "/snmp_config")) {
 				snmp_export_config();
 			} else if (is_word(q, "/theme.css")) {
@@ -1329,6 +1362,12 @@ newdata:
 			}
 		} else {
 			dbg_string("Have entry, authenticated: "); dbg_byte(authenticated); dbg_char('\n');
+			/* Serve login at both dashboard URLs in the first connection. */
+			if (!authenticated && f_data[entry].start == FDATA_START_index_html) {
+				entry = 0;
+				while (f_data[entry].start != FDATA_START_login_html)
+					entry++;
+			}
 			if (!authenticated && !(f_data[entry].start == FDATA_START_login_html
 						|| f_data[entry].start == FDATA_START_favicon_ico)) {
 				send_to_login();
@@ -1345,9 +1384,15 @@ newdata:
 			slen += strtox(outbuf + slen, "; charset=UTF-8\r\n");
 			if (f_data[entry].gzip)
 				slen += strtox(outbuf + slen, "Content-Encoding: gzip\r\n");
-			slen += strtox(outbuf + slen, "Cache-Control: max-age=60, must-revalidate\r\nConnection: close\r\nAccess-Control-Allow-Origin: *\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self'\r\n\r\n");
-
 			len_left = f_data[entry].len;
+			str_code_to_html("Content-Length: ");
+			itoa16_html(len_left);
+			if (f_data[entry].mime == mime_HTML)
+				str_code_to_html("\r\nCache-Control: no-store");
+			else
+				str_code_to_html("\r\nCache-Control: max-age=60, must-revalidate");
+			str_code_to_html("\r\nConnection: close\r\nAccess-Control-Allow-Origin: *\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self'\r\n\r\n");
+
 			if (len_left > (TCP_OUTBUF_SIZE - slen)) {
 				cont_len = len_left - (TCP_OUTBUF_SIZE - slen);
 				len_left = TCP_OUTBUF_SIZE - slen;

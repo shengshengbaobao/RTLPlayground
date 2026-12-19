@@ -8,14 +8,29 @@ L2-MC packets. The main usage in home networks is IPTV.
 
 The Web interface has independent IGMP and MLD settings in the Multicast menu.
 The console accepts `igmp on|off|status` and `mld on|off|status`. Both default
-to off and can be saved to Flash. `igmp show` displays the ASIC port settings.
+to off and can be saved to Flash.
+
+## Static router ports
+
+In the Multicast menu, select a VLAN and its static IGMP router ports.
+`igmp router <vid> <port>...` sets the same ports from the console.
+The switch combines them with learned router ports for reports, leaves
+and learned multicast groups. Link state, VLAN membership and STP apply.
+Up to 16 VLANs can have static ports. `igmp router` lists the settings.
+Use `igmp router <vid> delete` or clear the VLAN's selections to remove them.
+Deleting a VLAN also removes its static router ports.
+
+`mld router <port>...` sets the static ports for the switch-wide MLDv1
+hardware path. `mld router` shows them. Use `mld router off` or clear all
+selections to remove the mask. Both protocols retain their static settings
+when snooping is disabled. Use **Save to flash** to restore them at boot.
 
 ## IPv4 forwarding
 
 The CPU receives IGMP control frames and learns listeners and query sources
 in their ingress VLAN. It programs the ASIC's independent VLAN lookup
 table with the multicast MAC and VID. For a learned group in a VLAN with
-a querier, the entry includes its listener and router ports. The ASIC
+a querier or static router port, the entry includes its listener and router ports. The ASIC
 forwards the data frames. Unknown groups and link-local groups use VLAN
 flooding. A query in one VLAN leaves other VLANs' forwarding unchanged.
 
@@ -39,6 +54,23 @@ port learning. MLDv2 reports and IPv6 lookup misses are flooded within
 their VLAN. With both protocols enabled, the shared IP multicast lookup
 uses VLAN-aware MAC lookup for IPv4. MLD by itself uses the ASIC's IP
 multicast lookup mode.
+
+## Multicast status
+
+On the Multicast page, the IGMP snooping card lists the VLAN and multicast
+MAC of each learned IPv4 group. It shows listener ports and the forwarding
+mask selected for the ASIC entry, using physical port numbers. An empty
+forwarding list means the group is learned and uses VLAN flooding until a
+router port is active.
+IPv4 groups mapped to the same MAC share the row. `igmp show` displays
+the same memberships with the ASIC port settings. When snooping is off,
+the command returns immediately.
+
+The MLD snooping card shows broadcast and multicast RX/TX rates for every
+physical port, even when both snooping protocols are disabled. While the
+Multicast page is visible and active, it samples ASIC counters and calculates
+packets per second using the elapsed time between samples. The first sample
+and any counter that decreased are shown without a rate.
 
 ## Checking forwarding
 

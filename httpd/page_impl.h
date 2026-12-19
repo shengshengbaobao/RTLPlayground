@@ -22,6 +22,7 @@ void itoa16_html(uint16_t v);
 bool send_counters(uint8_t phys_port);
 void send_ports(void);
 void send_traffic(bool include_errors);
+void send_multicast(void);
 bool send_vlan(uint16_t vlan);
 void send_basic_info(void);
 void send_bandwidth(void);
@@ -29,14 +30,17 @@ void send_storm(void);
 void send_eee(void);
 void send_l2(uint16_t idx);
 void send_ping(void) __reentrant;
-void send_cabletest(void);
+void send_cabletest(void) __banked;
 void send_sfp_modules(void);
 void send_dhcp_bindings(void);
 void l2_delete(uint16_t idx);
 void send_mirror(void);
 void send_isolation(void);
-void send_config(void);
-void send_cmd_log(void);
+void send_config(void) __banked;
+#ifdef POE_RTL8238B
+void send_poe(void) __banked;
+#endif
+void send_cmd_log(void) __banked;
 void send_lag(void);
 void send_stp(void) __banked;
 void send_lldp(void);
@@ -48,7 +52,7 @@ void send_acl_meters(uint8_t idx) __banked;
 void send_acl_fields(void) __banked;
 void send_acl_counters(void) __banked;
 void send_dot1x(void);
-void send_vlanlist(void);
+void send_vlanlist(uint16_t start);
 
 /*  Convert only the lower nibble to ascii HEX char.
     For convenience the upper nibble is masked out.

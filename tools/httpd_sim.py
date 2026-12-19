@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Serve files from the current directory and provide the example device API."""
 
+import json
 import os
 import secrets
 from random import randint
@@ -14,21 +15,50 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from port_map import port_map
+
+MACHINES = Path(__file__).resolve().parents[1] / "machine"
+DEFAULT_MACHINE = "LIANGUO_LG_SG5T1_WEB"
+
 HOST = "0.0.0.0"
 PORT = 8081
 PASSWORD = "1234"
 VERBOSE = False
-PORTS = 6
 N_COUNTERS = 52
 VLAN_MAX_ID = 4094
 L2_MAX_TRANSFER = 5
 
 ROOT = Path.cwd().resolve()
 
-machine_config = {
-    "phys_to_log_port": [ 4, 5, 6, 7, 3, 8 ],
-    "is_sfp": [0, 0, 0, 0, 0, 0, 1]
-}
+
+def machine_profile(selector):
+    """Read product identity, front-panel numbering and SFP slots from the build inputs."""
+    path = Path(selector)
+    if path.suffix in (".c", ".h"):
+        # A PCB can have several retail names. A direct path selects only the board.
+        source = path.with_suffix(".c")
+        if path.parent.resolve() == MACHINES:
+            source = MACHINES / "pcb" / source.name
+        entry = {"friendly_name": "GENERIC_PCB", "pcb": source.stem}
+    else:
+        entries = json.loads((MACHINES / "machines.json").read_text(encoding="utf-8"))
+        matches = [item for item in entries if item["machine"] == selector]
+        if len(matches) != 1:
+            raise ValueError(f"expected one registry entry for {selector!r}")
+        entry = matches[0]
+        source = MACHINES / "pcb" / (entry["pcb"] + ".c")
+
+    text = re.sub(r'/\*.*?\*/|//[^\n]*', '', source.read_text(encoding="utf-8"), flags=re.S)
+    panel = port_map(text)
+    sfp = [False] * (len(panel) + 1)
+    # SDS0 and SDS1 are logical MACs 3 and 8 (machine.h).
+    for slot in re.findall(r'\.sds_settings\[([01])\]\.usage\s*=\s*SDS_SFP\b', text):
+        sfp[panel[(3, 8)[int(slot)]]] = True
+    return {**entry, "phys_to_log_port": sorted(panel, key=panel.get), "is_sfp": sfp}
+
+
+machine_config = machine_profile(DEFAULT_MACHINE)
+PORTS = len(machine_config["phys_to_log_port"])
 l2_entries = [
     { "mac": "00:01:2f:00:00:01", "vlan":"001", "type":'l', "port":7, "idx":0x10 },
     { "mac": "00:06:78:00:00:02", "vlan":"001", "type":'l', "port":7, "idx":0x20 },
@@ -45,12 +75,14 @@ l2_entries = [
 ]
 
 state = {
+    "port_leds": True,
     "lldp_enabled": False,
     "vlans": {
         1: {"active": True, "name": "", "untagged":[3,4,5,6,7,8], "tagged":[], "pvid":[3,4,5,6,7,8]},
         64: {"active": True, "name": "sixtyFour", "untagged": [1], "tagged": [2], "pvid":[1]}
     },
     "cmd_history": [],
+    "reboot_schedule": (0, 0),
     "mgmt_vlan": 1,
     "lacp_enabled": True,
     "lags": [
@@ -109,6 +141,7 @@ class Handler(SimpleHTTPRequestHandler):
             "/lldp.json": self._api_lldp,
             "/lag.json": self._api_lag,
             "/mirror.json": self._api_mirror,
+            "/multicast.json": self._api_multicast,
             "/ports.json": self._api_ports,
             "/traffic.json": self._api_traffic,
             "/storm.json": self._api_storm,
@@ -130,7 +163,6 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(body)
 
     def _json(self, value, headers=()):
-        import json
 
         body = json.dumps(value, separators=(",", ":")).encode("utf-8")
         return self._send(
@@ -142,12 +174,15 @@ class Handler(SimpleHTTPRequestHandler):
             302, headers=(("Location", location), *headers)
         )
 
-    def _authenticated(self):
+    def _session(self):
         for item in self.headers.get("Cookie", "").split(";"):
             name, _, value = item.strip().partition("=")
             if name == "session" and value in sessions:
-                return True
-        return False
+                return value
+        return None
+
+    def _authenticated(self):
+        return self._session() is not None
 
     def _protected(self):
         if not self._authenticated():
@@ -193,7 +228,9 @@ class Handler(SimpleHTTPRequestHandler):
             return self._send(200, uploaded_config, "text/plain")
 
         if not self._authenticated() and path not in ("/login.html", "/favicon.ico"):
-            return self._redirect("/login.html")
+            if path not in ("/", "/index.html"):
+                return self._redirect("/login.html")
+            path = "/login.html"
 
         # Resolve files under ROOT only; reject path traversal.
         relative = path.lstrip("/") or "index.html"
@@ -212,11 +249,12 @@ class Handler(SimpleHTTPRequestHandler):
         import mimetypes
 
         mime = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
+        cache = "no-store" if mime == "text/html" else "max-age=60, must-revalidate"
         return self._send(
             200,
             data,
             f"{mime}",
-            headers=(("Cache-Control", "max-age=60, must-revalidate"),),
+            headers=(("Cache-Control", cache),),
         )
 
     def do_POST(self):
@@ -236,14 +274,25 @@ class Handler(SimpleHTTPRequestHandler):
                         f"session={token}; Path=/; SameSite=Strict; HttpOnly",
                     ),),
                 )
-            return self._redirect("/login.html")
+            return self._redirect("/login.html?error=1")
+
+        if path == "/logout":
+            if self.headers.get("Content-Length", "0") != "0":
+                return self._send(400)
+            sessions.discard(self._session())
+            return self._send(303, headers=(
+                ("Location", "/login.html"),
+                ("Set-Cookie", "session=; Path=/; Max-Age=0; SameSite=Strict; HttpOnly"),
+                ("Cache-Control", "no-store"),
+            ))
 
         if self._protected():
             return
 
         if path == "/cmd":
             command = self._read_raw()
-            state["cmd_history"].append(command)
+            if command.strip() != "led":
+                state["cmd_history"].append(command)
             vprint(f"Received command: '{command}'")
             response, missing = self.parse_cmd(command.strip())
 
@@ -349,9 +398,11 @@ class Handler(SimpleHTTPRequestHandler):
         return {
             "vlan": self._parse_vlan,
             "lldp": self._parse_lldp,
+            "led": self._parse_led,
             "pvid": self._parse_pvid,
             "dns": self._parse_dns,
             "ntp": self._parse_ntp,
+            "reboot": self._parse_reboot,
             "lag": self._parse_lag,
             "laghash": self._parse_laghash,
         }
@@ -531,6 +582,27 @@ class Handler(SimpleHTTPRequestHandler):
         global state
         return b"NTP on, server ntp.aliyun.com, address 0.0.0.0, interval 60 min, timezone +08:00, dst off\nTime not synchronised"
 
+    def _parse_led(self, pieces):
+        if pieces == ["led"]:
+            return b"ports on" if state["port_leds"] else b"ports off"
+        if len(pieces) == 3 and pieces[1] == "ports" and pieces[2] in ("on", "off"):
+            state["port_leds"] = pieces[2] == "on"
+            return b"OK"
+        return b"Usage: led [ports on|off]"
+
+    def _parse_reboot(self, pieces):
+        if pieces == ["reboot", "schedule"]:
+            return ("%d %d" % state["reboot_schedule"]).encode()
+        if pieces[1:2] == ["schedule"] and len(pieces) == 4:
+            try:
+                days, minute = map(int, pieces[2:])
+                if 0 <= days <= 127 and 0 <= minute <= 1439:
+                    state["reboot_schedule"] = (days, minute)
+                    return b"OK"
+            except ValueError:
+                pass
+        return b"Usage: reboot schedule [<days> <minute>]"
+
     def _parse_dns(self,pieces):
         global state
         return b"DNS servers 0.0.0.0 0.0.0.0, from DHCP 0.0.0.0"
@@ -627,6 +699,14 @@ class Handler(SimpleHTTPRequestHandler):
 
         last_called = now
         return ports
+
+    def _api_multicast(self):
+        now = time.monotonic()
+        activity = []
+        for port in range(1, PORTS + 1):
+            rates = (2, 4, 12, 36) if port % 2 else (0, 0, 0, 0)
+            activity.append([port, *(f"0x{int(now * rate):016x}" for rate in rates)])
+        return {"igmp": False, "groups": [], "activity": activity}
 
     def _api_traffic(self):
         global last_called, machine_config
@@ -817,9 +897,9 @@ class Handler(SimpleHTTPRequestHandler):
             "ntp_enabled":True,
             "ntp_address":"0.0.0.0",
             "current_time":None,
-            "hw_ver":"SWGT024-V2.0",
-            "flash_size":"512 KB",
-            "pcb_ver":"PCB_SWTG024AS_A_V2_0_1_19650"
+            "hw_ver":machine_config["friendly_name"],
+            "flash_size":"2 MB",
+            "pcb_ver":machine_config["pcb"]
         }
 
     def _api_debug(self):
@@ -828,72 +908,27 @@ class Handler(SimpleHTTPRequestHandler):
             "state": state
         }
 
-# Parse the provided .c or .h file to attempt to make the simulator act more like that configuration
-def loadMachineConfig(filename):
-    global machine_config, PORTS, phys_to_log_port, tx_g, rx_g, tx_b, rx_b
-    c_file=filename[:-1] +'c'
-    c_content = ""
-    with open(c_file, 'r') as file:
-        c_content = file.read()
-
-    h_file=filename[:-1] + 'h'
-    h_content=""
-    with open(h_file, 'r') as file:
-        h_content = file.read()
-
-    combined_file_content = h_content+"\n"+c_content
-
-    regexForCArrayLiteral=r"\{\s*\d\s*(?:,\s*\d\s*)*\}"
-
-    patterns = [
-        r"\.(isRTL8373)\s*=\s*(\d+)\s*",
-        r"\s(MACHINE_CHIPSET)\s+(\S+)\s*",
-        r"\.(log_to_phys_port)\s*=\s*("+regexForCArrayLiteral+r")\s*",
-        r"\.(phys_to_log_port)\s*=\s*("+regexForCArrayLiteral+r")\s*",
-        r"\.(is_sfp)\s*=\s*("+regexForCArrayLiteral+r")\s*",
-    ]
-
-    machine_config = { "file": c_file, "header": h_file }
-
-    vprint("Parsing File content:\n--------\n")
-    vprint(combined_file_content)
-    vprint("-------")
-
-    for pattern in patterns:    
-        matches = re.search(pattern, combined_file_content)
-        if not matches:
-            continue
-        bits = matches.groups()
-        value = str(bits[1])
-        if value[0] == "{":
-            value = list(map(int, value[1:-1].split(",")))
-        machine_config[bits[0]] = value
-
-    if machine_config["MACHINE_CHIPSET"] == "RTL8372":
-        machine_config["min_port"] = 3
-    else:
-        machine_config["min_port"] = 0
-    if machine_config["MACHINE_CHIPSET"] == "RTL8370":
-        machine_config["max_port"] = 7
-    else:
-        machine_config["max_port"] = 8
-
-    if "max_port" in machine_config and "min_port" in machine_config:
-        PORTS = int(machine_config["max_port"]) - int(machine_config["min_port"])
-
+def loadMachineConfig(selector):
+    global machine_config, PORTS, tx_g, rx_g, tx_b, rx_b
+    machine_config = machine_profile(selector)
+    ports = machine_config["phys_to_log_port"]
+    PORTS = len(ports)
+    state["vlans"][1].update(untagged=sorted(ports), pvid=sorted(ports))
+    # The example aggregate uses ports 5 and 6, absent on smaller switches.
+    pair = [5, 6] if PORTS >= 6 else []
+    state["lags"][1].update(members=pair.copy(), active_members=pair[1:], valid=int(bool(pair)))
+    state["lacp"][1].update(cfg=pair.copy(), members=pair[:1], aggValid=int(bool(pair)))
     tx_g = [0] * PORTS
     rx_g = [0] * PORTS
     tx_b = [0] * PORTS
     rx_b = [0] * PORTS
-
-    vprint("------------")
     vprint(machine_config)
-    vprint("------------")
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
 
-    parser.add_argument("--machine", default=None, help="path to machine.c or .h file to parse (optional)")
+    parser.add_argument("--machine", default=DEFAULT_MACHINE, help="MACHINE target or PCB source/header path")
     parser.add_argument("--port", default=8081, type=int, help="port to bind to (default 8081)")
     parser.add_argument("--bindaddr", default="127.0.0.1", help="address to bind (default 127.0.0.1)")
     parser.add_argument("--verbose", action="store_true", help="enable verbose output")
@@ -903,9 +938,11 @@ if __name__ == "__main__":
     if(args.verbose):
         VERBOSE = True
 
-    if(args.machine is not None):
-        vprint("Loading machine configuration:"+args.machine)
-        loadMachineConfig(args.machine)
+    try:
+        if args.machine != DEFAULT_MACHINE:
+            loadMachineConfig(args.machine)
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
 
     HOST = args.bindaddr
     PORT = args.port

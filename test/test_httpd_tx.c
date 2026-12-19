@@ -32,11 +32,13 @@
 #include "html_data.h"
 #include "dhcp.h"
 #include "dns.h"
+#include "telnetd.h"
 
 /* Private to uip.c, and the client needs them to build segments. */
 #define TCP_FIN 0x01
 #define TCP_SYN 0x02
 #define TCP_PSH 0x08
+#define TCP_RST 0x04
 #define TCP_ACK 0x10
 
 #define TCPH		((struct uip_tcpip_hdr *)&uip_buf[UIP_LLH_LEN])
@@ -50,7 +52,7 @@
 #define FILE_NAME	"/login.html"
 #define FILE_LEN	6000
 #define PROTECTED_FILE_NAME	"/index.html"
-#define PROTECTED_FILE_START	(FILE_START + FILE_LEN + 64)
+#define PROTECTED_FILE_START	FDATA_START_index_html
 #define PROTECTED_FILE_LEN	64
 #define STREAM_MAX	16384
 
@@ -75,7 +77,6 @@ uint8_t cmd_capture;
 uint8_t err_status;
 const uint8_t * const hex = (const uint8_t *)"0123456789abcdef";
 uint16_t crc_value;
-const uint8_t * const HTTP_RESPONSE_TXT = (const uint8_t *)"HTTP/1.1 200 OK\r\n\r\n";
 uint32_t flash_size = 0x80000;
 uint8_t flash_buf[FLASH_BUF_SIZE];
 uint8_t rx_headers[16];
@@ -96,6 +97,8 @@ const char * const mime_strings[] = { "text/html", "image/svg+xml", "image/x-ico
 const struct f_data f_data[] = {
 	{ FILE_NAME, FILE_START, FILE_LEN, mime_HTML, 0 },
 	{ PROTECTED_FILE_NAME, PROTECTED_FILE_START, PROTECTED_FILE_LEN, mime_HTML, 0 },
+	{ "/", PROTECTED_FILE_START, PROTECTED_FILE_LEN, mime_HTML, 0 },
+	{ "/app.js", PROTECTED_FILE_START + PROTECTED_FILE_LEN, 16, mime_JS, 1 },
 	{ 0, 0, 0, mime_HTML, 0 },
 };
 
@@ -207,7 +210,7 @@ bool strstart_x(const uint8_t *a, const uint8_t *b) { return strstart(a, b); }
 bool send_counters(uint8_t phys_port) { (void)phys_port; return false; }
 void send_ports(void) { }
 void send_traffic(bool include_errors) { (void)include_errors; }
-bool send_vlan(uint16_t vlan) { return vlan >= 4095; }
+void send_multicast(void) { }
 bool vlan_cpu_update(uint16_t vlan, bool join) { (void)join; return vlan == 7 || vlan == 8; }
 void send_basic_info(void) { }
 void send_bandwidth(void) { }
@@ -216,38 +219,39 @@ void send_isolation(void) { }
 void send_eee(void) { }
 void send_l2(uint16_t idx) { (void)idx; }
 void send_ping(void) __reentrant { }
-void send_cabletest(void) { }
+void send_cabletest(void) __banked { }
 void send_sfp_modules(void) { }
 void send_dhcp_bindings(void) { }
 void l2_delete(uint16_t idx) { (void)idx; }
 void send_mirror(void) { }
-void send_config(void) { }
+void send_config(void) __banked { }
 #ifndef TEST_REAL_SNMP
 void snmp_export_config(void) { }
 #endif
-void send_cmd_log(void) { }
+void send_cmd_log(void) __banked { }
 void send_lag(void) { }
 void send_stp(void) { }
 void send_stp_counters(void) { }
-void send_vlanlist(void) { }
 void send_lldp(void) {}
 void send_dot1x(void) {}
 
-static unsigned acl_endpoint, acl_argument;
+static unsigned route_endpoint, route_argument;
 extern uint8_t outbuf[];
 extern uint16_t slen;
-static void acl_stub(unsigned endpoint, unsigned argument)
+static void route_stub(unsigned endpoint, unsigned argument)
 {
-	acl_endpoint = endpoint;
-	acl_argument = argument;
+	route_endpoint = endpoint;
+	route_argument = argument;
 	slen = strtox(outbuf, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{}");
 }
-void send_acl(void) { acl_stub(1, 0); }
-void send_acl_rules(uint8_t idx) { acl_stub(2, idx); }
-void send_acl_ranges(uint8_t kind) { acl_stub(3, kind); }
-void send_acl_meters(uint8_t idx) { acl_stub(4, idx); }
-void send_acl_fields(void) { acl_stub(5, 0); }
-void send_acl_counters(void) { acl_stub(6, 0); }
+void send_vlanlist(uint16_t start) { route_stub(7, start); }
+bool send_vlan(uint16_t vlan) { route_stub(8, vlan); return false; }
+void send_acl(void) { route_stub(1, 0); }
+void send_acl_rules(uint8_t idx) { route_stub(2, idx); }
+void send_acl_ranges(uint8_t kind) { route_stub(3, kind); }
+void send_acl_meters(uint8_t idx) { route_stub(4, idx); }
+void send_acl_fields(void) { route_stub(5, 0); }
+void send_acl_counters(void) { route_stub(6, 0); }
 
 extern uint8_t authenticated;
 extern char session_id[];
@@ -344,7 +348,9 @@ static int harvest(void)
 }
 
 static uint16_t client_subnet = 0x0a00;
+static uint16_t client_port = 40000;
 static uint16_t server_host = 0x0001;
+static uint16_t server_port = 80;
 
 static void client_send(uint8_t flags, const char *payload, int plen)
 {
@@ -366,8 +372,8 @@ static void client_send(uint8_t flags, const char *payload, int plen)
 	TCPH->ipchksum = 0;
 	TCPH->srcipaddr[0] = hton16(client_subnet); TCPH->srcipaddr[1] = hton16((server_host & 0xff00) | 2);
 	TCPH->destipaddr[0] = hton16(client_subnet); TCPH->destipaddr[1] = hton16(server_host);
-	TCPH->srcport = hton16(40000);
-	TCPH->destport = hton16(80);
+	TCPH->srcport = hton16(client_port);
+	TCPH->destport = hton16(server_port);
 	wr32(TCPH->seqno, cli_seq);
 	wr32(TCPH->ackno, cli_rcv_nxt);
 	TCPH->tcpoffset = (uint8_t)((hlen / 4) << 4);
@@ -475,6 +481,53 @@ static int stream_contains(const char *needle)
 			return 1;
 	return 0;
 }
+
+#ifdef TELNET_CONSOLE
+static void scenario_telnet_service(void)
+{
+	unsigned int commands_before = exec_calls;
+	uip_init();
+	httpd_init();
+	strcpy(passwd, "1234");
+	ticks = 0;
+	server_port = TELNET_PORT;
+	cli_seq = 1000;
+	cli_rcv_nxt = 0;
+	cli_window = MSS_FULL;
+	stream_len = 0;
+	client_send(TCP_SYN, NULL, 0);
+	CHECK(TCPH->flags & TCP_RST, "Telnet port is closed after startup");
+
+	telnet_set_enabled(1);
+	client_send(TCP_SYN, NULL, 0);
+	client_ack(MSS_FULL);
+	CHECK(stream_contains("Password: "), "Telnet opens and prompts for a password");
+	client_send(TCP_ACK | TCP_PSH, "wrong\r\n", 7);
+	CHECK(!stream_contains("wrong") && exec_calls == commands_before,
+	      "Telnet keeps password attempts private and gates commands");
+	client_send(TCP_ACK | TCP_PSH, "1234\r\n", 6);
+	CHECK(stream_contains("RTLPlayground console") && !stream_contains("1234"),
+	      "Telnet accepts the administrator password without echoing it");
+	client_send(TCP_ACK | TCP_PSH, "version\r\n", 9);
+	CHECK(exec_calls == commands_before + 1, "authenticated Telnet dispatches a CLI command");
+
+	server_port = 80;
+	cli_seq = 2000;
+	cli_rcv_nxt = 0;
+	stream_len = 0;
+	authenticated = 1;
+	client_send(TCP_SYN, NULL, 0);
+	client_ack(MSS_FULL);
+	request_file(MSS_FULL);
+	CHECK(uip_conn_active(UIP_CONF_TELNET_SLOT) && body_offset() >= 0,
+	      "HTTP serves a request while the Telnet slot is occupied");
+
+	telnet_set_enabled(0);
+	uip_periodic(UIP_CONF_TELNET_SLOT);
+	CHECK(!uip_conn_active(UIP_CONF_TELNET_SLOT) && (TCPH->flags & TCP_RST),
+	      "disabling Telnet drops the live session even with output awaiting ACK");
+}
+#endif
 
 static void login_session_start(void)
 {
@@ -856,6 +909,8 @@ static void scenario_upload_reset_owner(void)
 	      "verified upload records reset intent in its slot");
 
 	uip_conn->appstate.tstate = TSTATE_TX;
+	uip_conn->tcpstateflags = UIP_ESTABLISHED;
+	CHECK(httpd_flash_busy(), "scheduled reboot waits while the upload verdict is pending");
 	uip_conn->mss = MSS_FULL;
 	slen = 10;
 	sent_len = 5;
@@ -868,6 +923,7 @@ static void scenario_upload_reset_owner(void)
 	httpd_appcall();
 	CHECK(reset_calls == 1 && slen == 0,
 	      "final verdict ACK resets after all response bytes are acknowledged");
+	CHECK(!httpd_flash_busy(), "completed upload releases the scheduled reboot guard");
 
 	/* No verdict ACK: a later connection reuses the same slot. */
 	reset_calls = 0;
@@ -1180,7 +1236,7 @@ static void scenario_fragmented_post_header(void)
 	client_send(TCP_ACK | TCP_PSH, second, (int)strlen(second));
 	CHECK(stream_contains("HTTP/1.1 302 Found\r\n"),
 	      "fragmented header: split Content-Length is accepted");
-	CHECK(stream_contains("Location: index.html\r\n"),
+	CHECK(stream_contains("Location: /index.html\r\n"),
 	      "fragmented header: login body is parsed after reassembly");
 }
 
@@ -1205,14 +1261,17 @@ static void scenario_login_percent_case(void)
 	 * escaped byte lacks that bit: '[' (5b), '^' (5e), and any byte whose
 	 * high digit is a letter, like the a9 of 'é'. */
 	login_with("pwd=x%5B%5E%C3%A9");
-	CHECK(stream_contains("Location: index.html\r\n"),
+	CHECK(stream_contains("Location: /index.html\r\n"),
 	      "login: uppercase percent escapes decode");
 	login_with("pwd=x%5b%5e%c3%a9");
-	CHECK(stream_contains("Location: index.html\r\n"),
+	CHECK(stream_contains("Location: /index.html\r\n"),
 	      "login: lowercase percent escapes decode");
 	login_with("pwd=x%5b%5e%c3%aa");
-	CHECK(stream_contains("Location: login.html\r\n"),
+	CHECK(stream_contains("Location: /login.html?error=1\r\n"),
 	      "login: a wrong password is still refused");
+	login_with("pwd=x%5b%5e%c3%a");
+	CHECK(stream_contains("Location: /login.html?error=1\r\n"),
+	      "login: an incomplete percent-encoded character is refused");
 }
 
 static void scenario_split_content_type(void)
@@ -1231,7 +1290,7 @@ static void scenario_split_content_type(void)
 	CHECK(stream_len == 0,
 	      "split Content-Type: incomplete header has no response");
 	client_send(TCP_ACK | TCP_PSH, second, (int)strlen(second));
-	CHECK(stream_contains("Location: index.html\r\n"),
+	CHECK(stream_contains("Location: /index.html\r\n"),
 	      "split Content-Type: field name can span receive events");
 }
 
@@ -1249,7 +1308,7 @@ static void scenario_split_header_terminator(void)
 	CHECK(stream_len == 0,
 	      "split terminator: CRLFCR fragment has no premature response");
 	client_send(TCP_ACK | TCP_PSH, second, (int)strlen(second));
-	CHECK(stream_contains("Location: index.html\r\n"),
+	CHECK(stream_contains("Location: /index.html\r\n"),
 	      "split terminator: CRLFCRLF can span receive events");
 }
 
@@ -1266,7 +1325,7 @@ static void scenario_header_then_body(void)
 	CHECK(stream_len == 0,
 	      "header-only segment: waits for the declared body");
 	client_send(TCP_ACK | TCP_PSH, "pwd=1234", 8);
-	CHECK(stream_contains("Location: index.html\r\n"),
+	CHECK(stream_contains("Location: /index.html\r\n"),
 	      "header-only segment: following body completes login");
 }
 
@@ -1284,7 +1343,7 @@ static void scenario_header_with_partial_body(void)
 	CHECK(stream_len == 0,
 	      "partial body: waits when final header segment has only part of body");
 	client_send(TCP_ACK | TCP_PSH, "1234", 4);
-	CHECK(stream_contains("Location: index.html\r\n"),
+	CHECK(stream_contains("Location: /index.html\r\n"),
 	      "partial body: existing body reassembly takes over correctly");
 }
 
@@ -1390,11 +1449,11 @@ static void scenario_fragmented_get_cookie(void)
 	client_send(TCP_ACK | TCP_PSH, second, (int)strlen(second));
 	CHECK(stream_contains("HTTP/1.1 200 OK\r\n"),
 	      "fragmented GET cookie: protected index is served");
-	CHECK(!stream_contains("Location: login.html\r\n"),
+	CHECK(stream_contains("Content-Length: 64\r\n"),
 	      "fragmented GET cookie: session is not lost on the redirected GET");
 }
 
-static void scenario_acl_routes(void)
+static void scenario_json_routes(void)
 {
 	static const struct {
 		const char *path;
@@ -1405,6 +1464,10 @@ static void scenario_acl_routes(void)
 		{"/aclrange.json?kind=2", 3, 2}, {"/aclmeter.json?idx=0", 4, 0},
 		{"/aclmeter.json?idx=63", 4, 63}, {"/aclfield.json", 5, 0},
 		{"/aclcounter.json", 6, 0},
+		{"/vlanlist.json", 7, 1}, {"/vlanlist.json?from=4094", 7, 4094},
+		{"/vlan.json?vid=1", 8, 1}, {"/vlan.json?vid=256", 8, 256},
+		{"/vlanlist.json?from=0", 0, 0}, {"/vlanlist.json?from=4095", 0, 0},
+		{"/vlan.json?vid=0", 0, 0}, {"/vlan.json?vid=12x", 0, 0},
 		{"/aclrule.json", 0, 0}, {"/aclrule.json?idx=", 0, 0},
 		{"/aclrule.json?idx=0", 0, 0}, {"/aclrule.json?idx=65", 0, 0},
 		{"/aclrule.json?idx=6553601", 0, 0}, {"/aclrule.json?idx=1x", 0, 0},
@@ -1414,20 +1477,21 @@ static void scenario_acl_routes(void)
 	for (unsigned i = 0; i < sizeof(requests) / sizeof(requests[0]); i++) {
 		session_start(MSS_FULL);
 		strcpy(session_id, "0123456789ab");
-		acl_endpoint = acl_argument = 0;
+		route_endpoint = route_argument = 0;
 		snprintf(get, sizeof get, "GET %s HTTP/1.1\r\nHost: sw\r\nCookie: session=0123456789ab\r\n\r\n", requests[i].path);
 		client_send(TCP_ACK | TCP_PSH, get, (int)strlen(get));
-		snprintf(label, sizeof label, "ACL route validates %s", requests[i].path);
-		CHECK(acl_endpoint == requests[i].endpoint && acl_argument == requests[i].argument
+		snprintf(label, sizeof label, "JSON route validates %s", requests[i].path);
+		CHECK(route_endpoint == requests[i].endpoint && route_argument == requests[i].argument
 		      && stream_contains(requests[i].endpoint ? "HTTP/1.1 200 OK" : "HTTP/1.1 400 Bad Request"), label);
 	}
 	/* Each new read endpoint must pass the existing session check. */
-	for (unsigned i = 0; i < 9; i++) {
+	for (unsigned i = 0; i < sizeof(requests) / sizeof(requests[0]); i++) {
+		if (!requests[i].endpoint) continue;
 		session_start(MSS_FULL);
-		acl_endpoint = 0;
+		route_endpoint = 0;
 		snprintf(get, sizeof get, "GET %s HTTP/1.1\r\nHost: sw\r\n\r\n", requests[i].path);
 		client_send(TCP_ACK | TCP_PSH, get, (int)strlen(get));
-		CHECK(!acl_endpoint && stream_contains("HTTP/1.1 401"), "ACL endpoint requires authentication");
+		CHECK(!route_endpoint && stream_contains("HTTP/1.1 401"), "JSON endpoint requires authentication");
 	}
 }
 
@@ -1464,7 +1528,7 @@ static void scenario_cookie_with_longer_name(void)
 	strcpy(session_id, "0123456789ab");
 
 	client_send(TCP_ACK | TCP_PSH, get, (int)strlen(get));
-	CHECK(stream_contains("HTTP/1.1 200 OK\r\n") && !stream_contains("Location: login.html\r\n"),
+	CHECK(stream_contains("HTTP/1.1 200 OK\r\n") && stream_contains("Content-Length: 64\r\n"),
 	      "cookie: another cookie whose name ends in session does not hide ours");
 }
 
@@ -1528,7 +1592,7 @@ static void scenario_login_with_valid_cookie_reuses_its_slot(void)
 	login_session_start();
 	fill_sessions();
 	client_send(TCP_ACK | TCP_PSH, post, (int)strlen(post));
-	CHECK(stream_contains("Location: index.html\r\n"),
+	CHECK(stream_contains("Location: /index.html\r\n"),
 	      "login with a valid cookie: accepted");
 	CHECK(strcmp(slot_id(0), "0123456789ab") != 0,
 	      "login with a valid cookie: its own slot gets the new id");
@@ -1549,12 +1613,30 @@ static void scenario_login_without_cookie_replaces_least_recently_used(void)
 	login_session_start();
 	fill_sessions();
 	client_send(TCP_ACK | TCP_PSH, post, (int)strlen(post));
-	CHECK(stream_contains("Location: index.html\r\n"),
+	CHECK(stream_contains("Location: /index.html\r\n"),
 	      "login without a cookie: accepted");
 	CHECK(strcmp(slot_id(1), "aaaaaaaaaaaa") != 0,
 	      "login without a cookie: the least recently used slot is taken");
 	CHECK(others_kept(0, 2, 3),
 	      "login without a cookie: the other three stay");
+	fake_now = 0;
+}
+
+static void scenario_logout(void)
+{
+	static const char post[] =
+		"POST /logout HTTP/1.1\r\n"
+		"Cookie: session=aaaaaaaaaaaa\r\n"
+		"Content-Length: 0\r\n\r\n";
+
+	login_session_start();
+	fill_sessions();
+	client_send(TCP_ACK | TCP_PSH, post, (int)strlen(post));
+	CHECK(stream_contains("HTTP/1.1 303 See Other\r\n") &&
+	      stream_contains("Location: /login.html\r\n") && stream_contains("Max-Age=0;"),
+	      "logout: redirect to login and expire the browser cookie");
+	CHECK(!*slot_id(1) && others_kept(0, 2, 3),
+	      "logout: invalidate only the session that logged out");
 	fake_now = 0;
 }
 
@@ -1567,7 +1649,7 @@ static int cookie_opens(const char *cookie, const char *stored)
 	strcpy(session_id, stored);
 	last_session_use[0] = fake_now;
 	client_send(TCP_ACK | TCP_PSH, get, (int)strlen(get));
-	return stream_contains("HTTP/1.1 200 OK\r\n") && !stream_contains("Location: login.html\r\n");
+	return stream_contains("HTTP/1.1 200 OK\r\n") && stream_contains("Content-Length: 64\r\n");
 }
 
 /* Only the stored session id opens a protected page, and only while it is
@@ -1607,13 +1689,13 @@ static void scenario_session_cookie_must_match(void)
 	strcpy(session_id, "0123456789ab");
 	last_session_use[0] = 0;
 	client_send(TCP_ACK | TCP_PSH, get, (int)strlen(get));
-	CHECK(stream_contains("Location: login.html\r\n"),
+	CHECK(stream_contains("Content-Length: 6000\r\n"),
 	      "session: an id that has not been used for longer than the timeout is refused");
 	fake_now = 0;
 
 	login_session_start();
 	client_send(TCP_ACK | TCP_PSH, post, (int)strlen(post));
-	CHECK(!stream_contains("Location: index.html\r\n") && !stream_contains("Set-Cookie"),
+	CHECK(stream_contains("Location: /login.html?error=1\r\n") && !stream_contains("Set-Cookie"),
 	      "login: a wrong password gets no session");
 }
 
@@ -1629,10 +1711,80 @@ static void scenario_fragmented_get_without_cookie(void)
 
 	client_send(TCP_ACK | TCP_PSH, first, (int)strlen(first));
 	client_send(TCP_ACK | TCP_PSH, second, (int)strlen(second));
-	CHECK(stream_contains("HTTP/1.1 302 Found\r\n"),
-	      "fragmented GET without cookie: protected file still redirects");
-	CHECK(stream_contains("Location: login.html\r\n"),
-	      "fragmented GET without cookie: authentication is not carried over");
+	drain(MSS_FULL);
+	CHECK(stream_contains("HTTP/1.1 200 OK\r\n") && stream_contains("Content-Length: 6000\r\n"),
+	      "fragmented GET without cookie: the dashboard URL serves login");
+	CHECK(first_body_mismatch() == -1 && stream_len - body_offset() == FILE_LEN,
+	      "fragmented GET without cookie: only the login file body is served");
+}
+
+static void scenario_http_preconnect(void)
+{
+	static const char root[] = "GET / HTTP/1.1\r\nHost: sw\r\n\r\n";
+	static const char rest[] = " / HTTP/1.1\r\nHost: sw\r\n\r\n";
+
+	/* Chrome may leave a speculative connection unused after a cached
+	 * favicon. The next navigation can come from another socket. */
+	ticks = 0xfff0;
+	session_start(MSS_FULL);
+	ticks += SYS_TICK_HZ - 1;
+	run_periodic(1);
+	CHECK(uip_conn_active(0), "preconnect: allow time for the initial request");
+	ticks++;
+	run_periodic(1);
+	CHECK(!uip_conn_active(0) && (TCPH->flags & TCP_RST),
+	      "preconnect: release a silent socket after one second across tick wrap");
+
+	/* A new handshake must work without reinitializing uIP or httpd. */
+	client_port = 40001;
+	cli_seq = 4000;
+	cli_rcv_nxt = 0;
+	client_send(TCP_SYN, NULL, 0);
+	client_ack(MSS_FULL);
+	client_send(TCP_ACK | TCP_PSH, root, sizeof(root) - 1);
+	drain(MSS_FULL);
+	CHECK(body_offset() >= 0 && stream_len - body_offset() == FILE_LEN && first_body_mismatch() == -1,
+	      "preconnect: the next navigation receives the complete login page");
+	client_port = 40000;
+
+	session_start(MSS_FULL);
+	ticks += SYS_TICK_HZ - 1;
+	client_send(TCP_ACK | TCP_PSH, "GET", 3);
+	ticks += 2 * SYS_TICK_HZ;
+	run_periodic(1);
+	CHECK(uip_conn_active(0), "preconnect: the first bytes switch to the header timeout");
+	client_send(TCP_ACK | TCP_PSH, rest, sizeof(rest) - 1);
+	drain(MSS_FULL);
+	CHECK(body_offset() >= 0 && stream_len - body_offset() == FILE_LEN && first_body_mismatch() == -1,
+	      "preconnect: a delayed header still completes");
+}
+
+static void scenario_first_login_navigation(void)
+{
+	static const char root[] = "GET / HTTP/1.1\r\nHost: sw\r\n\r\n";
+	static const char asset[] = "GET /app.js HTTP/1.1\r\nHost: sw\r\n\r\n";
+	static const char auth_asset[] =
+		"GET /app.js HTTP/1.1\r\nHost: sw\r\nCookie: session=0123456789ab\r\n\r\n";
+
+	session_start(MSS_FULL);
+	client_send(TCP_ACK | TCP_PSH, root, (int)strlen(root));
+	drain(MSS_FULL);
+	CHECK(stream_contains("HTTP/1.1 200 OK\r\n") && stream_contains("Cache-Control: no-store\r\n")
+	      && !stream_contains("Location:") && first_body_mismatch() == -1 && stream_len - body_offset() == FILE_LEN,
+	      "first navigation: the root serves the complete login page without a redirect");
+
+	session_start(MSS_FULL);
+	client_send(TCP_ACK | TCP_PSH, asset, (int)strlen(asset));
+	CHECK(stream_contains("HTTP/1.1 302 Found\r\n") && stream_contains("Location: /login.html\r\n")
+	      && stream_contains("Content-Length: 0\r\n"),
+	      "first navigation: JavaScript stays protected behind login");
+
+	session_start(MSS_FULL);
+	strcpy(session_id, "0123456789ab");
+	client_send(TCP_ACK | TCP_PSH, auth_asset, (int)strlen(auth_asset));
+	CHECK(stream_contains("Content-Encoding: gzip\r\n") && stream_contains("Content-Length: 16\r\n")
+	      && stream_len - body_offset() == 16,
+	      "static gzip response: Content-Length counts bytes on the wire");
 }
 
 static void scenario_post_path_without_separator(void)
@@ -1775,7 +1927,7 @@ static void scenario_split_method_names(void)
 		if (stream_len)
 			post_waits = 0;
 		client_send(TCP_ACK | TCP_PSH, post + split, (int)strlen(post) - split);
-		if (!stream_contains("Location: index.html\r\n"))
+		if (!stream_contains("Location: /index.html\r\n"))
 			post_ok = 0;
 	}
 	CHECK(post_waits, "split POST method: incomplete verb waits for the header");
@@ -2112,6 +2264,9 @@ int main(int argc, char **argv)
 		verbose = 1;
 
 	printf("== httpd: accounting for the bytes actually sent ==\n");
+#ifdef TELNET_CONSOLE
+	scenario_telnet_service();
+#endif
 	scenario_secondary_ipv4();
 	scenario_steady_window();
 	scenario_request_with_handshake_ack();
@@ -2138,11 +2293,13 @@ int main(int argc, char **argv)
 	scenario_fragmented_missing_content_length();
 	scenario_reset_after_ack();
 	scenario_fragmented_get_cookie();
-	scenario_acl_routes();
+	scenario_json_routes();
 	scenario_fragmented_get_cookie_value();
 	scenario_cookie_with_longer_name();
 	scenario_split_get_header_terminator();
 	scenario_fragmented_get_without_cookie();
+	scenario_http_preconnect();
+	scenario_first_login_navigation();
 	scenario_post_path_without_separator();
 	scenario_factory_reset();
 	scenario_get_header_timeout();
@@ -2159,6 +2316,7 @@ int main(int argc, char **argv)
 
 	scenario_login_with_valid_cookie_reuses_its_slot();
 	scenario_login_without_cookie_replaces_least_recently_used();
+	scenario_logout();
 	scenario_session_cookie_must_match();
 	scenario_dhcp_server();
 	scenario_dhcp_settings();

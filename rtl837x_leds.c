@@ -24,37 +24,31 @@ extern __code const struct machine machine;
 
 extern __xdata uint8_t sfr_data[4];
 
-__xdata uint8_t leds_disabled;
+// LED_GLB_IO_EN bits 0–27 drive port LEDs, including the SFP cages.
+// Leave SYS, RLDP and global control bits 28–31 untouched.
+#define PORT_LED_MASK 0x0f
 static __xdata uint8_t led_pad_defaults[4];
 
 void leds_control_init(void) __banked
 {
 	reg_read_m(RTL837X_REG_LED_GLB_IO_EN);
-	for (uint8_t i = 0; i < 4; i++)
+	led_pad_defaults[0] = sfr_data[0] & PORT_LED_MASK;
+	for (uint8_t i = 1; i < 4; i++)
 		led_pad_defaults[i] = sfr_data[i];
 }
 
-void leds_control(uint8_t group, bool enabled) __banked __reentrant
+bool port_leds_enabled(void) __banked
 {
-	if (enabled)
-		leds_disabled &= ~group;
-	else
-		leds_disabled |= group;
-
 	reg_read_m(RTL837X_REG_LED_GLB_IO_EN);
-	// Bits 0–29 gate individual pads. Leave the global enable and reserved bits alone.
-	sfr_data[0] &= 0xc0;
-	sfr_data[1] = sfr_data[2] = sfr_data[3] = 0;
-	if (!(leds_disabled & LED_CONTROL_PANEL)) {
-		// Pad 28 is the dedicated system LED. Other pads drive port LEDs.
-		sfr_data[0] |= led_pad_defaults[0] & 0x10;
-		if (!(leds_disabled & LED_CONTROL_PORTS)) {
-			sfr_data[0] |= led_pad_defaults[0] & 0x2f;
-			sfr_data[1] = led_pad_defaults[1];
-			sfr_data[2] = led_pad_defaults[2];
-			sfr_data[3] = led_pad_defaults[3];
-		}
-	}
+	return (sfr_data[0] & PORT_LED_MASK) || sfr_data[1] || sfr_data[2] || sfr_data[3];
+}
+
+void port_leds_set(bool enabled) __banked
+{
+	reg_read_m(RTL837X_REG_LED_GLB_IO_EN);
+	sfr_mask_data(3, PORT_LED_MASK, enabled ? led_pad_defaults[0] : 0);
+	for (uint8_t i = 1; i < 4; i++)
+		sfr_data[i] = enabled ? led_pad_defaults[i] : 0;
 	reg_write_m(RTL837X_REG_LED_GLB_IO_EN);
 }
 
@@ -74,8 +68,9 @@ void leds_setup(void) __banked
 	for (uint8_t i = MACHINE_MIN_PORT; i <= (MACHINE_MAX_PORT > 7 ? 7 : MACHINE_MAX_PORT); i++)
 		sfr_data[3 - (i >> 2)] |= i & 1 ? 0xf0 : 0x0f;
 	reg_write_m(RTL837X_REG_LED_RLDP_2);
-	if (MACHINE_MAX_PORT == 8)
-		REG_SET(RTL837X_REG_LED_RLDP_3, 0x0000000f);	// Port 8
+#if MACHINE_MAX_PORT == 8
+	REG_SET(RTL837X_REG_LED_RLDP_3, 0x0000000f);	// Port 8
+#endif
 
 	// Configure high LEDs 27-29: mux and LED enable
 	if (machine.high_leds.mux & LED_27)

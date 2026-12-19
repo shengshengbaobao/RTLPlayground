@@ -94,6 +94,17 @@ void session_check(void) __banked
 	}
 }
 
+void session_logout(void) __banked
+{
+	if (authenticated) {
+		session_id[ss_hit][0] = NUL;
+		authenticated = 0;
+	}
+	slen = strtox(outbuf, "HTTP/1.1 303 See Other\r\nLocation: /login.html\r\n"
+		"Set-Cookie: session=; Path=/; Max-Age=0; SameSite=Strict; HttpOnly\r\n"
+		"Cache-Control: no-store\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+}
+
 void session_new(void) __banked
 {
 	if (authenticated && session_id[ss_hit][0]) {

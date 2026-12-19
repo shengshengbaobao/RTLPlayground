@@ -3,12 +3,14 @@
 ## Brands
 |Brand|Type|Managed|PCB|Flash|Chip RTL|
 |---|---|---|---|---|---|
-| hongyavision | LG-SG5T1 | No | PCB-SWTG024AS-V2.0_16895 | 25Q40 | 8372 |
+| Lianguo | LG-SG5T1 | No | PCB-SWTG024AS-V2.0_16895 | 25Q40 | 8372 |
+
+The [WEB version](PCB-SWTG024AS-A-V2.0.1_19650.md) has a different PCB.
 
 ### Machine target
 
 ```text
-make MACHINE=SWTG024AS_V2_0 CI=1
+make MACHINE=LIANGUO_LG_SG5T1 CI=1
 ```
 
 This target uses `machine/pcb/PCB_SWTG024AS_V2_0_16895.c`, which contains its

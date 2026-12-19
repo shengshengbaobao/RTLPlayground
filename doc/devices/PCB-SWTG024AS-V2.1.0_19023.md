@@ -3,16 +3,16 @@
 ## Brands
 |Brand|Type|Managed|PCB|Flash|Chip RTL|Ports|
 |---|---|---|---|---|---|---|
-| Xikestor | SKS3200-4E2X     | Yes | PCB-SWTG024AS-V2.1.0_19023 | 25Q16A         | 8372N | 4 + 2 |
-| Sodola   | SL902-SWTG024AS  | Yes | PCB-SWTG024AS-V2.1.0_19023 |                | 8372N | 4 + 2 |
-| Sodola   | SL902-SWTGW215AS | Yes | PCB-SWTG024AS-V2.1.0_19023 | W25Q16JV (2MB) | 8372N | 5 + 1 |
+| XikeStor | SKS3200-4E2X     | Yes | PCB-SWTG024AS-V2.1.0_19023 | 25Q16A         | 8372N | 4 + 2 |
+| SODOLA   | SL902-SWTG024AS  | Yes | PCB-SWTG024AS-V2.1.0_19023 |                | 8372N | 4 + 2 |
+| SODOLA   | SL902-SWTGW215AS | Yes | PCB-SWTG024AS-V2.1.0_19023 | W25Q16JV (2MB) | 8372N | 5 + 1 |
 
 ## Variants
 The PCB is populated in two variants:
 
 | Variant | Ports | Build |
 |---|---|---|
-| 2xSFP | 4 × RJ45 + 2 × SFP+ | `make MACHINE=PCB_SWTG024AS_V2_1_0` |
+| 2xSFP | 4 × RJ45 + 2 × SFP+ | `make MACHINE=OEM_SWTG024AS_V2_1_0` |
 | 1xSFP+1xRJ45 | 5 × RJ45 + 1 × SFP+ | `make MACHINE=SODOLA_SL902_SWTGW215AS` |
 
 ### Label specifications
@@ -25,7 +25,7 @@ The PCB is populated in two variants:
   - 1 × SFP+: 1000/2500/10000 Mbps
 - **Power**: 1A @ 12V DC
 
-#### Xikestore SKS-3200-4E2X label
+#### XikeStor SKS3200-4E2X label
 <img src="photos/PCB-SWTG024AS-V2.1.0_19023/label.jpg" width="300" />
 
 ### What works
@@ -38,7 +38,7 @@ The PCB is populated in two variants:
 **Board markings**
 - Top silkscreen: PCB-SWTG024AS-V2.1.0_19023
 
-On the Sodola SL902-SWTGW215AS (1xSFP+1xRJ45) the reset button is on GPIO48 (active low).
+On the SODOLA SL902-SWTGW215AS (1xSFP+1xRJ45) the reset button is on GPIO48 (active low).
 
 Top side
 
@@ -60,3 +60,9 @@ The four-pin through-hole serial header can be seen to the right of the CPU heat
 | 4   | 3V3    |
 
 Adding a header is a few moments work with a soldering iron. Only pins 1-3 are required for serial port use, and the stock firmware outputs at 57600bps at boot.
+
+### Additional build targets
+
+| Product | Build command |
+| --- | --- |
+| XikeStor SKS3200-4E2X | `make MACHINE=XIKESTOR_SKS3200_4E2X` |

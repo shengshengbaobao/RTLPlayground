@@ -90,11 +90,18 @@ typedef uint16_t u16_t;
 typedef unsigned short uip_stats_t;
 
 /**
- * Maximum number of TCP connections. TODO: Increase this, but also make the socket state/buffer per-connection.
+ * HTTP has one slot. With the optional console, Telnet owns the second slot.
  *
  * \hideinitializer
  */
+#ifdef TELNET_CONSOLE
+#define UIP_CONF_MAX_CONNECTIONS 2
+#define UIP_CONF_MAX_LISTENPORTS 2
+#define UIP_CONF_TELNET_SLOT 1
+#else
 #define UIP_CONF_MAX_CONNECTIONS 1
+#define UIP_CONF_MAX_LISTENPORTS 1
+#endif
 
 /**
  * This httpd closes after every response, so an ESTABLISHED connection
@@ -111,13 +118,6 @@ typedef unsigned short uip_stats_t;
 #define UIP_CONF_IDLE_PERIODS 200
 #define UIP_CONF_IDLE_TIMEOUT 30
 #define UIP_CONF_RTO_PERIODS 10
-
-/**
- * Maximum number of listening TCP ports. TODO: increase this!
- *
- * \hideinitializer
- */
-#define UIP_CONF_MAX_LISTENPORTS 1
 
 /**
  * uIP buffer size.

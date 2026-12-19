@@ -11,6 +11,7 @@
 #include "string.h"
 #include "argp.h"
 #include "stdbool.h"
+#include "stdarg.h"
 #include "stdint.h"
 #include "errno.h"
 #include "zlib.h"
@@ -22,7 +23,7 @@
 char buffer[BUFFER_SIZE];
 // Individual files are read and optionally compressed via this temporary buffer
 char scratch[BUFFER_SIZE];
-FILE *inptr, *dataptr, *ofile;
+FILE *inptr;
 int outptr;
 #define PATH_SIZE 20480
 #define INDEX_SIZE 20480
@@ -30,14 +31,9 @@ int outptr;
 char pathbuffer[PATH_SIZE];
 char ibuf[INDEX_SIZE];
 char dbuf[DEF_SIZE];
-char fbuf[DEF_SIZE];
-char xbuf[DEF_SIZE];
-int defbuf_p;
-int ibuf_p;
-int fbuf_p;
-int xbuf_p;
+size_t defbuf_p;
+size_t ibuf_p;
 bool addsDir = false;
-int callNum = 0;
 struct arguments arguments;
 
 const char *argp_program_version = "fileadder 0.1";
@@ -49,10 +45,11 @@ static struct argp_option options[] = {
     { "limit", 'l', "ADDR", 0, "Upper limit of region added data must fit into"},
     { "output", 'o', "FILE", 0, "Output image file name instead of overwriting input image"},
     { "data", 'd', "FILE", 0, "File or directory to add to image"},
-    { "address", 'a', "SIZE", 0, "Address where data is placed, default is 0x1000000 if option is used, otherwise 0x1fd000"},
+    { "address", 'a', "ADDR", 0, "Address where data is placed (default: 0x1fd000)"},
     { "prefix", 'p', "FILE", 0, "Prefix for header and index file generation"},
     { "bank", 'b', "BANKNAME", 0, "Generate #pragma with given bank-name"},
     { "gzip", 'z', 0, 0, "gzip-compress the added files"},
+    { "no-terminator", 'n', 0, 0, "Insert a single file without a trailing NUL"},
     { 0 }
 };
 
@@ -69,18 +66,30 @@ struct arguments {
 };
 
 
+static int parse_bound(const char *arg, struct argp_state *state)
+{
+	char *end;
+	int base = arg[0] == '0' && (arg[1] == 'x' || arg[1] == 'X') ? 16 : 10;
+	errno = 0;
+	long value = strtol(arg, &end, base);
+	if (end == arg || *end || errno || value < 0 || value > BUFFER_SIZE)
+		argp_error(state, "Invalid image bound: %s", arg);
+	return value;
+}
+
+
 static error_t parse_opt(int key, char *arg, struct argp_state *state)
 {
 	struct arguments *arguments = state->input;
 	switch (key) {
 	case 'a':
-		arguments->address = arg? atoi(arg): 0x100000; // Default address
+		arguments->address = parse_bound(arg, state);
 		break;
 	case 's':
-		arguments->size = arg? atoi(arg): 0x200000; // Default size is 2MB
+		arguments->size = parse_bound(arg, state);
 		break;
 	case 'l':
-		arguments->limit = atoi(arg);
+		arguments->limit = parse_bound(arg, state);
 		break;
 	case 'o':
 		arguments->output_file = arg;
@@ -137,12 +146,16 @@ int addfile(const char *name, char *dst, size_t cap)
 		exit(5);
 	}
 
-	int data_read = read(dataptr, dst, cap);
+	ssize_t data_read = read(dataptr, dst, cap);
 	if (data_read < 0) {
 		perror("Error reading file");
 		exit(5);
 	}
 	close(dataptr);
+	if (data_read != st.st_size) {
+		fprintf(stderr, "%s: size changed while reading\n", name);
+		exit(5);
+	}
 
 	return data_read;
 }
@@ -224,67 +237,57 @@ char *getMime(const char *name)
 }
 
 
-int addidx(const char *name, int addr, int len)
+static void append_index(char *buf, size_t cap, size_t *pos, const char *format, ...)
 {
-	char s[256];
-	int i = 0;
-
-	while (name[i]) {
-		s[i] = name[i] == '.'? '_' : name[i];
-		i++;
+	va_list args;
+	va_start(args, format);
+	int written = vsnprintf(buf + *pos, cap - *pos, format, args);
+	va_end(args);
+	if (written < 0 || (size_t)written >= cap - *pos) {
+		fprintf(stderr, "Asset index exceeds its buffer\n");
+		exit(5);
 	}
-	s[i] = '\0';
-
-	defbuf_p += snprintf(&dbuf[defbuf_p], DEF_SIZE - defbuf_p, "#define FDATA_START_%s 0x%x\n", s, addr);
-	defbuf_p += snprintf(&dbuf[defbuf_p], DEF_SIZE - defbuf_p, "#define FDATA_SIZE_%s %d\n", s, len);
-	ibuf_p += snprintf(&ibuf[ibuf_p], INDEX_SIZE - ibuf_p, "  {\"/%s\", FDATA_START_%s, FDATA_SIZE_%s, %s, %d},\n", name, s, s, getMime(name), arguments.gzip? 1 : 0);
-	if (!strcmp(name, "index.html"))
-		ibuf_p += snprintf(&ibuf[ibuf_p], INDEX_SIZE - ibuf_p, "  {\"/\", FDATA_START_%s, FDATA_SIZE_%s, mime_HTML, %d},\n", s, s, arguments.gzip? 1 : 0);
-	return 0;
+	*pos += written;
 }
 
-/*
- * Replaces calls of the type #{function} in .html files being added
- * It is assumed that the possibly expanded string will fit into the buffer
- * Takes the length of the data and returns its new length
- */
-int replaceCalls(char *buf, int len)
+
+static void addidx(const char *name, int addr, int len)
 {
-	int i = 0;
-	char function_buf[256];
+	char s[256];
+	size_t length = strlen(name);
 
-	while (i < len) {
-		if (buf[i] == '#' && i + 1 < len && buf[i + 1] == '{') {
-			int j = 2;
-			while (i + j < len) {
-				if (buf[i + j] == '}')
-					break;
-				function_buf[j - 2] = buf[i + j];
-				j++;
-				if (j >= 255) {
-					function_buf[255] = '\0';
-					fprintf(stderr, "Function not terminated %s ", function_buf);
-					exit(5);
-				}
-
-			}
-			function_buf[j - 2] = '\0';
-			if (i + j >= len)
-				return len;
-			// Because the buffers overlap we cannot use strcpy
-			memmove(&buf[i + 5], &buf[i + j], len - (i + j));
-			sprintf(&buf[i + 2], "%03d", callNum);
-			buf[i + 5] = '}';
-			len -= j - 5;
-			i += 6;
-			fbuf_p += snprintf(&fbuf[fbuf_p], DEF_SIZE - fbuf_p, "  %s,\n", function_buf);
-			xbuf_p += snprintf(&xbuf[xbuf_p], DEF_SIZE - xbuf_p, "extern uint16_t %s(void);\n", function_buf);
-			callNum++;
-		}
-		i++;
+	if (length >= sizeof(s)) {
+		fprintf(stderr, "Asset name is too long: %s\n", name);
+		exit(5);
 	}
+	for (size_t i = 0; i < length; i++)
+		s[i] = name[i] == '.' ? '_' : name[i];
+	s[length] = '\0';
 
-	return len;
+	append_index(dbuf, sizeof(dbuf), &defbuf_p, "#define FDATA_START_%s 0x%x\n#define FDATA_SIZE_%s %d\n", s, addr, s, len);
+	append_index(ibuf, sizeof(ibuf), &ibuf_p, "  {\"/%s\", FDATA_START_%s, FDATA_SIZE_%s, %s, %d},\n",
+		     name, s, s, getMime(name), arguments.gzip);
+	if (!strcmp(name, "index.html"))
+		append_index(ibuf, sizeof(ibuf), &ibuf_p, "  {\"/\", FDATA_START_%s, FDATA_SIZE_%s, mime_HTML, %d},\n",
+			     s, s, arguments.gzip);
+}
+
+
+static bool write_index(const char *suffix, const char *text)
+{
+	int length = snprintf(pathbuffer, sizeof(pathbuffer), "%s.%s", arguments.prefix, suffix);
+	if (length < 0 || (size_t)length >= sizeof(pathbuffer)) {
+		fprintf(stderr, "Asset index path is too long\n");
+		return false;
+	}
+	FILE *output = fopen(pathbuffer, "w");
+	if (output) {
+		int result = fputs(text, output);
+		if (!fclose(output) && result != EOF)
+			return true;
+	}
+	perror(pathbuffer);
+	return false;
 }
 
 
@@ -306,6 +309,10 @@ int main(int argc, char **argv)
 	argp_parse(&argp, argc, argv, 0, &arg_index, &arguments);
 	if (!arg_index)
 		argp_usage (0);
+	if (!arguments.data_file || arguments.address >= BUFFER_SIZE) {
+		fprintf(stderr, "Invalid data file or image bounds\n");
+		return 5;
+	}
 
 	memset(buffer, 0, BUFFER_SIZE);
 
@@ -317,14 +324,14 @@ int main(int argc, char **argv)
 			return 5;
 		}
 
-		fseek(inptr, 0L, SEEK_END);
-		filesize = ftell(inptr);
+		long input_size = fseek(inptr, 0L, SEEK_END) ? -1 : ftell(inptr);
 		rewind(inptr);
-		printf("Input file size: %ld\n", filesize);
-		if (filesize > BUFFER_SIZE) {
-			printf("File too large.\n");
+		printf("Input file size: %ld\n", input_size);
+		if (input_size <= 0 || input_size > BUFFER_SIZE) {
+			fprintf(stderr, "Input image size is outside the supported range\n");
 			return 5;
 		}
+		filesize = input_size;
 		size_t bytes_read = fread(buffer, 1, sizeof(buffer), inptr);
 
 		printf("Bytes read: %ld\n", bytes_read);
@@ -337,32 +344,27 @@ int main(int argc, char **argv)
 	}
 
 	// Add preambles to index and header file
-	defbuf_p = ibuf_p = xbuf_p = fbuf_p = 0;
-	defbuf_p += snprintf(&dbuf[defbuf_p], DEF_SIZE - defbuf_p, "// This file is automatically generated, do not edit!\n\n");
-	defbuf_p += snprintf(&dbuf[defbuf_p], DEF_SIZE - defbuf_p, "#ifndef FDATA_DEFS_H\n");
-	defbuf_p += snprintf(&dbuf[defbuf_p], DEF_SIZE - defbuf_p, "#define FDATA_DEFS_H\n\n");
-	defbuf_p += snprintf(&dbuf[defbuf_p], DEF_SIZE - defbuf_p, "#include \"stdint.h\"\n\n");
-	defbuf_p += snprintf(&dbuf[defbuf_p], DEF_SIZE - defbuf_p,
+	append_index(dbuf, sizeof(dbuf), &defbuf_p, "// This file is automatically generated, do not edit!\n\n"
+		     "#ifndef FDATA_DEFS_H\n#define FDATA_DEFS_H\n\n#include \"stdint.h\"\n\n");
+	append_index(dbuf, sizeof(dbuf), &defbuf_p,
 			     "typedef enum mime_type_e {\n  mime_HTML = 0,\n  mime_SVG,\n  mime_ICO,\n  mime_PNG,\n  mime_JS,\n  mime_CSS,\n  mime_TXT\n} mime_type_t;\n\n");
-	defbuf_p += snprintf(&dbuf[defbuf_p], DEF_SIZE - defbuf_p, "struct f_data {\n  __code const char *file;\n  uint32_t start;\n  uint16_t len;\n  mime_type_t mime;\n  uint8_t gzip;\n};\n\n");
-	// defbuf_p += snprintf(&dbuf[defbuf_p], DEF_SIZE - defbuf_p, "typedef uint16_t (* fcall_ptr)(void);\n\n");
+	append_index(dbuf, sizeof(dbuf), &defbuf_p, "struct f_data {\n  __code const char *file;\n  uint32_t start;\n  uint16_t len;\n  mime_type_t mime;\n  uint8_t gzip;\n};\n\n");
 
-	ibuf_p += snprintf(&ibuf[ibuf_p], INDEX_SIZE - ibuf_p, "// This file is automatically generated, do not edit!\n\n");
+	append_index(ibuf, sizeof(ibuf), &ibuf_p, "// This file is automatically generated, do not edit!\n\n");
 	if (arguments.prefix)
-		ibuf_p += snprintf(&ibuf[ibuf_p], INDEX_SIZE - ibuf_p, "#include \"%s.h\"\n\n", arguments.prefix);
+		append_index(ibuf, sizeof(ibuf), &ibuf_p, "#include \"%s.h\"\n\n", arguments.prefix);
 	if (arguments.bank)
-		ibuf_p += snprintf(&ibuf[ibuf_p], INDEX_SIZE - ibuf_p, "#pragma codeseg %s\n#pragma constseg %s\n\n", arguments.bank, arguments.bank);
-	ibuf_p += snprintf(&ibuf[ibuf_p], INDEX_SIZE - ibuf_p, " __code const char * __code const mime_strings[] = {\n  \"text/html\",\n  \"image/svg+xml\",\n"
+		append_index(ibuf, sizeof(ibuf), &ibuf_p, "#pragma codeseg %s\n#pragma constseg %s\n\n", arguments.bank, arguments.bank);
+	append_index(ibuf, sizeof(ibuf), &ibuf_p, " __code const char * __code const mime_strings[] = {\n  \"text/html\",\n  \"image/svg+xml\",\n"
 		"  \"image/svg+xml\",\n  \"image/png\",\n  \"text/javascript\",\n  \"text/css\",\n  \"text/plain\"};\n\n");
-	ibuf_p += snprintf(&ibuf[ibuf_p], INDEX_SIZE - ibuf_p, "__code const struct f_data f_data[] = {\n");
-	// fbuf_p += snprintf(&fbuf[fbuf_p], DEF_SIZE - fbuf_p, "\n__code fcall_ptr f_calls[] = {\n");
+	append_index(ibuf, sizeof(ibuf), &ibuf_p, "__code const struct f_data f_data[] = {\n");
 
 	// Now that the beginning of the buffer is filled with out image, optionally resize the image
 	if (filesize)
 		filesize = arguments.size? arguments.size : filesize;
 
 	int end_addr = 0;
-	if (stat(arguments.data_file, &s) == 0 && s.st_mode & S_IFDIR) {
+	if (stat(arguments.data_file, &s) == 0 && S_ISDIR(s.st_mode)) {
 		printf("Adding entries in directory %s\n", arguments.data_file);
 		addsDir = true;
 		struct dirent **entries;
@@ -381,11 +383,10 @@ int main(int argc, char **argv)
 				perror("Stat failed");
 				continue;
 			}
-			if (! (s.st_mode & S_IFREG))
+			if (!S_ISREG(s.st_mode))
 				continue;
 
 			size_t data_read = addfile(pathbuffer, scratch, sizeof(scratch));
-			data_read = replaceCalls(scratch, data_read);
 			if (arguments.gzip) {
 				data_read = gzipBuffer(scratch, data_read, &buffer[addr], sizeof(buffer) - addr);
 			} else {
@@ -429,10 +430,13 @@ int main(int argc, char **argv)
 		fprintf(stderr, "Data ends at 0x%x, over limit 0x%x by %d bytes\n", end_addr, arguments.limit, end_addr - arguments.limit);
 		return 5;
 	}
+	if (filesize && (size_t)end_addr > filesize) {
+		fprintf(stderr, "Data ends at 0x%x beyond the image size %zu\n", end_addr, filesize);
+		return 5;
+	}
 
-	ibuf_p += snprintf(&ibuf[ibuf_p], INDEX_SIZE - ibuf_p, "  {0, 0, 0}\n};\n");
-	// fbuf_p += snprintf(&fbuf[fbuf_p], DEF_SIZE - fbuf_p, "};\n");
-	defbuf_p += snprintf(&dbuf[defbuf_p], DEF_SIZE - defbuf_p, "#endif\n");
+	append_index(ibuf, sizeof(ibuf), &ibuf_p, "  {0, 0, 0}\n};\n");
+	append_index(dbuf, sizeof(dbuf), &defbuf_p, "#endif\n");
 
 	if (filesize) {
 		if (!arguments.overwrite)
@@ -444,10 +448,10 @@ int main(int argc, char **argv)
 			printf("Cannot open %s\n", arguments.output_file);
 			return 5;
 		}
-		size_t written = write(outptr, buffer, filesize);
-		close(outptr);
+		ssize_t written = write(outptr, buffer, filesize);
+		int close_status = close(outptr);
 
-		if (written != filesize) {
+		if (written != (ssize_t)filesize || close_status < 0) {
 			printf("Error writing output file.\n");
 			if (arguments.overwrite)
 				unlink(tmpfilename);
@@ -464,32 +468,11 @@ int main(int argc, char **argv)
 	}
 
 	if (arguments.prefix) {
-		snprintf(pathbuffer, PATH_SIZE, "%s.%s", arguments.prefix, "h");
-		ofile = fopen(pathbuffer, "w");
-		if (!ofile) {
-			fprintf(stderr, "%s: ", pathbuffer);
-			perror("Open failed");
+		if (!write_index("h", dbuf) || !write_index("c", ibuf))
 			return 5;
-		}
-		fputs(dbuf, ofile);
-		fclose(ofile);
-
-		snprintf(pathbuffer, PATH_SIZE, "%s.%s", arguments.prefix, "c");
-		ofile = fopen(pathbuffer, "w");
-		if (!ofile) {
-			fprintf(stderr, "%s: ", pathbuffer);
-			perror("Open failed");
-			return 5;
-		}
-		fputs(ibuf, ofile);
-		fputs(xbuf, ofile);
-		fputs(fbuf, ofile);
-		fclose(ofile);
 	} else if (addsDir && !argv[arg_index]) {
 		puts(dbuf);
-		puts(xbuf);
 		puts(ibuf);
-		puts(fbuf);
 	}
 	return 0;
 }

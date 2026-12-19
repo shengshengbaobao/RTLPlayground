@@ -1,7 +1,7 @@
 # ZX310S-4T2XT
 
 The following is a documentation for the managed switch marked as
-`ZX310S-4T2XT` and sold by Horaco.
+`ZX310S-4T2XT` and sold by HORACO.
 
 The original software is running UART on 57600 baud rate 8N1.
 
@@ -51,3 +51,5 @@ Bottom
 ## Power supply
 
 Input power is delivered via barell plug, `12V 2A` adapter was provided.
+
+Build HORACO ZX310S-4T2XT with `make MACHINE=HORACO_ZX310S_4T2XT`.

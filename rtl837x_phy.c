@@ -32,10 +32,6 @@ __xdata struct phy_settings phy_settings;
 // SDS-settings for RTL8224 first SerDes which is connected to the RTL837x-SOC.
 // Array contrains register-value, and SDS-CMD, which already encodes (sds_index, page, reg).
 // This array is used in phy_config_8224().
-//
-// Note: Adding `Swapping the RX for N-devices`-setting on the end of the array, didn't work.
-// Setting will apply but still no packets flow.
-// Settings are `0x2000, 0xc10c`,
 __code const uint16_t rtl8224_sds0_setttings[42] = {
 	// SDS_DATA, SDS_CMD
 	0x4480, 0xc842,
@@ -84,31 +80,88 @@ void hardware_reset_external_phys(void) __banked
 		timer_set(&rtl8224_release, RTL8224_RELEASE_TICKS);
 }
 
-void rtl8224_phy_enable(void) __banked
+// Guard each SMI transaction as well as the indirect SerDes command.
+static bool rtl8224_smi_done(void)
+{
+	uint16_t tries = 0xffff;
+	while (SFR_EXEC_STATUS) {
+		if (!--tries) {
+			print_string("RTL8224 SMI timed out\n");
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool rtl8224_read_reg_u16(uint16_t reg)
+{
+	SFR_SMI_REG_U16 = reg;
+	SFR_SMI_PHY = RTL8224_PHY_ID;
+	SFR_SMI_DEV = (uint8_t)PHY_MMD30 << 3 | 2;
+	SFR_EXEC_GO = SFR_EXEC_READ_SMI;
+	return rtl8224_smi_done();
+}
+
+static bool rtl8224_write_reg_u16(uint16_t reg, __xdata uint16_t val)
+{
+	SFR_DATA_U16 = val;
+	SFR_SMI_REG_U16 = reg;
+	SFR_SMI_PHYMASK = bit_mask[RTL8224_PHY_ID];
+	SFR_SMI_DEV = (uint8_t)PHY_MMD30 << 3 | 2;
+	SFR_EXEC_GO = SFR_EXEC_WRITE_SMI;
+	return rtl8224_smi_done();
+}
+
+static bool rtl8224_sds_idle(void)
+{
+	uint16_t tries = 0xffff;
+	do {
+		if (!rtl8224_read_reg_u16(RTL837X_SDS_INDACS_CMD))
+			return false;
+		if (!(SFR_DATA_8 & 0x80))
+			return true;
+	} while (--tries);
+	print_string("RTL8224 SerDes access timed out\n");
+	return false;
+}
+
+static bool rtl8224_sds_write(uint16_t sds_cmd, __xdata uint16_t value)
+{
+	return rtl8224_sds_idle() &&
+	       rtl8224_write_reg_u16(RTL837X_SDS_INDACS_WRITE_DATA, value) &&
+	       rtl8224_write_reg_u16(RTL837X_SDS_INDACS_CMD, sds_cmd) &&
+	       rtl8224_sds_idle();
+}
+
+bool rtl8224_phy_enable(void) __banked
 {
 	uint16_t pval;
 
 	// p001e.0a90:00f3 R02f8-000000f3 R02f4-000000fc P000001.1e000a90:00fc
 	print_string("\r\nrtl8224_phy_enable called\r\n");
-	phy_read(RTL8224_PHY_ID, PHY_MMD30, RTL837X_CFG_PHY_MDI_REVERSE);
+	if (!rtl8224_read_reg_u16(RTL837X_CFG_PHY_MDI_REVERSE))
+		return false;
 	pval = SFR_DATA_U16;
 
 	// PHY Initialization:
 	REG_WRITE(0x2f8, 0, 0, pval >> 8, pval);
 	pval &= 0xfff0;
-	pval |= 0x0c;
+	pval |= MDI_CFG_VALUE(machine.rtl8224_mdi_cfg);
 	REG_WRITE(0x2f4, 0, 0, pval >> 8, pval);
 
-	phy_write(RTL8224_PHY_ID, PHY_MMD30, RTL837X_CFG_PHY_MDI_REVERSE, pval);
+	if (!rtl8224_write_reg_u16(RTL837X_CFG_PHY_MDI_REVERSE, pval))
+		return false;
 	delay(50);
 
 	if (machine_detected.isN) {
 		print_string("  N-settings");
 		// TX_POLARITY_SWAP
-		rtl8224_write_reg_u16(RTL837X_CFG_PHY_TX_POLARITY_SWAP, 0x596A);
+		if (!rtl8224_write_reg_u16(RTL837X_CFG_PHY_TX_POLARITY_SWAP, 0x596A))
+			return false;
 	}
 
 	print_string("\r\nrtl8224_phy_enable done\r\n");
+	return true;
 }
 
 
@@ -161,7 +214,7 @@ void phy_config_8261(uint8_t phy) __banked
 	// Apply Serdes settings
 	uint8_t sds = phy == MAC_SDS1;
 	__code const struct phy_settings_rtl8261be * setting = (__code const struct phy_settings_rtl8261be *)machine.sds_settings[sds].sds_settings_t.ephy.settings;
-	if (setting) {
+	if (setting && !setting->preserve_serdes_polarity) {
 		uint8_t rtl8261_sds_inv = 0x00;
 		if (setting->serdes_hso_inv)
 			rtl8261_sds_inv |= RTL8261_HSO_INV;
@@ -176,13 +229,24 @@ void phy_config_8261(uint8_t phy) __banked
 	phy_write(phy, 0x01, 0x0000, 0x2040);  // P000008.01000000:2040
 	delay(20);
 
+	if (setting) {
+		for (__xdata uint8_t i = 0; i < setting->led_count; i++) {
+			__code const struct rtl8261be_led_mode * __xdata led = &setting->led_modes[i];
+			__xdata uint16_t reg = 0x0015 + 2 * led->index;
+			phy_write(phy, PHY_MMD30, reg, led->speeds);
+			phy_write(phy, PHY_MMD30, reg + 1, led->behavior);
+		}
+	}
+
 	// // r6330:00005555 R6330-00005555 r7b20:000003ed R7b20-000003ed
 	print_string("\r\nphy_config_8261 done\n");
 }
 
 
-void phy_config(uint8_t phy) __banked
+void phy_config_8221b(uint8_t sds) __banked
 {
+	uint8_t phy = sds ? MAC_SDS1 : MAC_SDS0;
+
 	print_string("\r\nphy_config: ");
 	write_char('0' + phy);
 	print_string(", PHY_ID: 0x");
@@ -192,17 +256,6 @@ void phy_config(uint8_t phy) __banked
 	phy_read(phy, PHY_MMD_AN, 03);
 	print_byte(SFR_DATA_8);
 	print_byte(SFR_DATA_0);
-
-#ifdef BOARD_DX_1006N_SDS0_RTL8221B
-	// The DX-1006N RTL8221B on SDS0 skips this reset sequence.
-	if (phy != MAC_SDS0)
-#endif
-	{
-		// Some boards need this reset to establish a link.
-		phy_write(phy, PHY_MMD30, 0x758b, 0x0001);
-		delay(20);
-		phy_write(phy, PHY_MMD30, 0x758b, 0x0005);
-	}
 
 	delay(20);
 	// PHY configuration: External 8221B?
@@ -240,7 +293,7 @@ void phy_config(uint8_t phy) __banked
 
 	//	p081f.d040:ffff P000100.1f00d040:feff
 	// LCR6 (LED Control Register 6, MMD 31.D040), set bits 8/9 to 0b10
-	phy_modify(phy, PHY_MMD30, 0xd040, 0x0300, 0x0200);
+	phy_modify(phy, PHY_MMD31, 0xd040, 0x0300, 0x0200);
 	delay(20);
 
 	//	p081f.a400:ffff P000100.1f00a400:ffff, then: p081f.a400:ffff P000100.1f00a400:bfff
@@ -257,18 +310,12 @@ void phy_config(uint8_t phy) __banked
 }
 
 
-void phy_config_8224(void) __banked
+bool rtl8224_wait_ready(void) __banked
 {
-	uint16_t pval;
-	uint16_t tries;
-
-	print_string("\r\nphy_config_8224 called\r\nRTL8224 ID: ");
-
-	// Tries to access the PHY after a hardware reset and readout the PHYID.
-	// PHY should be accessible within the reset-time-window.
-	// Errors out when time-window passed, or PHYID is wrong after the time-window.
-	while(1) {
-		rtl8224_read_reg_u16(RTL837X_REG_CHIP_ID + 1);
+	print_string("RTL8224 ID: ");
+	for (;;) {
+		if (!rtl8224_read_reg_u16(RTL837X_REG_CHIP_ID + 1))
+			return false;
 		if (SFR_DATA_U16 == 0x8224)
 			break;
 		if (timer_expired(&rtl8224_release)) {
@@ -278,17 +325,31 @@ void phy_config_8224(void) __banked
 				print_short(SFR_DATA_U16);
 				print_string("\r\nInvalid RTL8224 PHY ID!\r\n");
 			}
-			return;
+			return false;
 		}
 	}
 	print_short(SFR_DATA_U16);
-	rtl8224_read_reg_u16(RTL837X_REG_CHIP_ID);
+	if (!rtl8224_read_reg_u16(RTL837X_REG_CHIP_ID))
+		return false;
 	print_byte(SFR_DATA_U16 >> 8);
 	print_byte(SFR_DATA_U16);
 	write_char('\n');
+	return true;
+}
+
+bool phy_config_8224(void) __banked
+{
+	uint16_t pval;
+
+	// Match SDS0 RX polarity before programming the RTL8224 QXGMII mode.
+	if (machine_detected.isN && !(machine.sds_flags[0] & SDS_SKIP_N_POLARITY)) {
+		if (!rtl8224_sds_write(RTL8224_SDS_CMD(0, 6, 2), 0x2000))
+			return false;
+	}
 
 	// p001e.7b20:0bff R02f8-00000bff R02f4-00000bed P000001.1e007b20:0bed
-	phy_read(RTL8224_PHY_ID, PHY_MMD30, 0x7b20);
+	if (!rtl8224_read_reg_u16(RTL837X_REG_SDS_MODES))
+		return false;
 	pval = SFR_DATA_U16;
 
 	REG_WRITE(0x2f8, 0, 0, pval >> 8, pval);
@@ -296,23 +357,16 @@ void phy_config_8224(void) __banked
 	pval |= 0x000d;
 	REG_WRITE(0x2f4, 0, 0, pval >> 8, pval);
 
-	phy_write(RTL8224_PHY_ID, PHY_MMD30, 0x7b20, pval);
+	if (!rtl8224_write_reg_u16(RTL837X_REG_SDS_MODES, pval))
+		return false;
 
-	uint8_t i = 0;
-	while (rtl8224_sds0_setttings[i]) {
-		rtl8224_write_reg_u16(RTL837X_SDS_INDACS_WRITE_DATA, rtl8224_sds0_setttings[i]);
-		i++;
-		rtl8224_write_reg_u16(RTL837X_SDS_INDACS_CMD, rtl8224_sds0_setttings[i]);
-		i++;
-		tries = 0xffff;
-		do {
-			rtl8224_read_reg_u16(0x3f8);
-		} while ((SFR_DATA_8 & 0x80) && --tries);
-		if (SFR_DATA_8 & 0x80)
-			print_string("\r\nRTL8224 SerDes access timed out\r\n");
+	for (uint8_t i = 0; rtl8224_sds0_setttings[i]; i += 2) {
+		if (!rtl8224_sds_write(rtl8224_sds0_setttings[i + 1], rtl8224_sds0_setttings[i]))
+			return false;
 	}
 
 	print_string("\r\nphy_config_8224 done\r\n");
+	return true;
 }
 
 
@@ -650,79 +704,6 @@ void phy_reset(uint8_t port) __banked
 	delay(2);
 	// Re-enable PHY
 	phy_write(port, PHY_MMD31, 0xa610, v & 0xf7ff);
-}
-
-// Read RTL8224 register.
-// Registers names are the same as on the RTL837x.
-// Reading only reads the lower 16-bit part of the 32-bit register.
-// When also needing read the upper 16-bits, use register address + 1.
-// Readed values it return via sfr-data.
-void rtl8224_read_reg_u16(uint16_t reg) __banked
-{
-	//	void phy_read(uint8_t phy_id, uint8_t dev_id, uint16_t reg)
-	// phy_read(RTL8224_PHY_ID, PHY_MMD30, reg);
-
-	SFR_SMI_REG_U16 = reg;		// c2, c2
-
-	SFR_SMI_PHY = RTL8224_PHY_ID;		// a5
-	SFR_SMI_DEV = (uint8_t)PHY_MMD30 << 3 | 2;	// c4
-
-	SFR_EXEC_GO = SFR_EXEC_READ_SMI;
-	do {
-	} while (SFR_EXEC_STATUS != 0);
-}
-
-// Write RTL8224 register.
-// Registers names are the same as on the RTL837x.
-// Writing only the lower 16-bit part of the 32-bit register.
-// When also needing to write the upper 16-bits, use register address + 1.
-void rtl8224_write_reg_u16(uint16_t reg, uint16_t val) __banked
-{
-	SFR_DATA_U16 = val;			    // SFR_A6, SFR_A7
-	SFR_SMI_REG_U16 = reg;			// SFR_C2, SFR_C3
-
-	//void phy_write(uint8_t phy_id, uint8_t dev_id, uint16_t reg, uint16_t v)
-	// phy_write(RTL8224_PHY_ID, PHY_MMD30, reg, val);
-
-	uint16_t phy_mask = bit_mask[RTL8224_PHY_ID];
-
-	SFR_SMI_PHYMASK = phy_mask;		// SFR_C5
-	SFR_SMI_DEV = (phy_mask >> 8) | PHY_MMD30 << 3 | 2; // SFR_C4: bit 2 can also be set for some option
-	SFR_EXEC_GO = SFR_EXEC_WRITE_SMI;
-	do {
-	} while (SFR_EXEC_STATUS != 0);
-}
-
-// // Modify RTL8224 register.
-// // Registers names are the same as on the RTL837x.
-// // Modifies only the lower 16-bit part of the 32-bit register.
-// // When also needing to modifie the upper 16-bits, use register address + 1.
-// void rtl8224_modify_reg_u16(uint16_t reg, uint16_t clear, uint16_t set) __banked
-// {
-// 	phy_read(RTL8224_PHY_ID, PHY_MMD30, reg);
-// 	uint16_t pval = SFR_DATA_U16;
-// 	pval &= ~(clear);
-// 	pval |= set;
-// 	phy_write(RTL8224_PHY_ID, PHY_MMD30, reg, pval);
-// }
-
-
-// Write to the RTL8224 SDS registers.
-void rtl8224_sds_write(uint16_t sds_cmd, __xdata uint16_t value) __banked
-{
-	// Wait for command bit is cleared
-	do {
-		rtl8224_read_reg_u16(RTL837X_SDS_INDACS_CMD);
-	} while (SFR_DATA_8 & 0x80);
-
-	rtl8224_write_reg_u16(RTL837X_SDS_INDACS_WRITE_DATA, value);
-
-	rtl8224_write_reg_u16(RTL837X_SDS_INDACS_CMD, sds_cmd);
-
-	// Wait for command bit is cleared
-	do {
-		rtl8224_read_reg_u16(RTL837X_SDS_INDACS_CMD);
-	} while (SFR_DATA_8 & 0x80);
 }
 
 // Return the max PHY speed.

@@ -4,7 +4,6 @@
  */
 #include "stdint.h"
 #include "fcntl.h"
-#include "arpa/inet.h"
 #include "sys/stat.h"
 #include "unistd.h"
 #include "stdio.h"
@@ -74,19 +73,21 @@ int main(int argc, char **argv)
 
 	memset(buffer, 0, BUFFER_SIZE);
 
-	size_t filesize = 0;
+	if (!arguments.input_file) {
+		fprintf(stderr, "An input image is required (-i FILE)\n");
+		return 5;
+	}
 	inptr = fopen(arguments.input_file, "rb");
 	if (inptr == NULL) {
 		printf("Cannot open input file %s\n", arguments.input_file);
 		return 5;
 	}
 
-	fseek(inptr, 0L, SEEK_END);
-	filesize = ftell(inptr);
+	long filesize = fseek(inptr, 0L, SEEK_END) ? -1 : ftell(inptr);
 	rewind(inptr);
 	printf("Input file size: %ld\n", filesize);
-	if (filesize > BUFFER_SIZE) {
-		printf("File too large.\n");
+	if (filesize < BANK0_SIZE || filesize > BUFFER_SIZE) {
+		fprintf(stderr, "Input image size is outside the supported range\n");
 		return 5;
 	}
 
@@ -102,7 +103,8 @@ int main(int argc, char **argv)
 	 * file after these ranges.
 	 */
 	size_t  bytes_read = fread(buffer, 1, filesize, inptr);
-	if (bytes_read != filesize) {
+	fclose(inptr);
+	if (bytes_read != (size_t)filesize) {
 			printf("Error reading input file.\n");
 			return 5;
 	}
@@ -110,14 +112,15 @@ int main(int argc, char **argv)
 			printf("Expected LJMP at offset 0.\n");
 			return 5;
 	}
-	for (int b = BANK0_SIZE - OFFSET; b < BANK_STRIDE + BANK0_SIZE; b ++) {
+	for (int b = BANK0_SIZE - OFFSET; b < BANK_STRIDE + BANK0_SIZE && b < filesize; b++) {
 		if (buffer[b]) {
 			printf("Error: Bank 0: code segment too large at 0x%x!\n", b);
 			return 5;
 		}
 	}
 	for (int bank = 1; bank <= nbanks; bank++) {
-		for (int b = (bank + 1) * BANK_STRIDE; b < (bank + 1) * BANK_STRIDE + BANK0_SIZE; b ++) {
+		int end = (bank + 1) * BANK_STRIDE;
+		for (int b = end; b < end + BANK0_SIZE && b < filesize; b++) {
 			if (buffer[b]) {
 				printf("Error: Bank %d: code segment too large at 0x%x!\n", bank, b);
 				return 5;
@@ -125,46 +128,37 @@ int main(int argc, char **argv)
 		}
 	}
 
-	rewind(inptr);
-	memset(buffer, 0, BUFFER_SIZE);
-
-	// BANK0-Size
+	// Pack the validated bytes in place. The destination always precedes
+	// the source for the banked segments.
+	memmove(buffer + OFFSET, buffer, BANK0_SIZE - OFFSET);
 	buffer[0] = 0x00;
 	buffer[1] = 0x40;
-
-	// Read bank 0
-	bytes_read = fread(buffer + OFFSET, 1, BANK0_SIZE, inptr);
-	printf("Bank 0: Bytes read: %ld\n", bytes_read);
-
-	if (bytes_read != BANK0_SIZE) {
-		printf("Error reading input file.\n");
-		return 5;
-	}
-	fseek(inptr, BANK_STRIDE, SEEK_CUR);
+	size_t pos = BANK0_SIZE;
 
 	for (int bank = 1; bank <= nbanks; bank++) {
-		bytes_read = fread(buffer + (bank - 1) * BANK_SIZE + BANK0_SIZE, 1, BANK_SIZE, inptr);
-		printf("Bank %d: bytes read: %ld\n", bank, bytes_read);
-		if (bank != nbanks)
-			fseek(inptr, BANK0_SIZE, SEEK_CUR);
+		size_t start = bank * BANK_STRIDE + BANK0_SIZE;
+		size_t available = (size_t)filesize - start;
+		size_t used = available < BANK_SIZE ? available : BANK_SIZE;
+		memmove(buffer + pos, buffer + start, used);
+		pos += used;
 	}
-
-	fclose(inptr);
+	size_t output_size = (nbanks + 1) * BANK_STRIDE;
+	memset(buffer + pos, 0, output_size - pos);
 
 	outptr = creat(argv[arg_index], S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP);
 
-	if (!outptr) {
+	if (outptr < 0) {
 		printf("Cannot open %s\n", argv[arg_index]);
 		return 5;
 	}
 
-	size_t written = write(outptr, buffer, (nbanks + 1) * BANK_STRIDE);
+	ssize_t written = write(outptr, buffer, output_size);
+	int close_status = close(outptr);
 
-	if (written != (nbanks + 1) * BANK_STRIDE) {
+	if (written != (ssize_t)output_size || close_status < 0) {
 		printf("Error writing output file.\n");
 		return 5;
 	}
-	close(outptr);
 
 	return 0;
 }

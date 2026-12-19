@@ -2,7 +2,8 @@
 
 Following is documentation for unmanaged switch marked as `Hi-K0801WS`.
 
-Using SPI clamp in-board is the only method for initial installation.
+Installation requires the SPI clamp, see
+[flashing the ROM directly](../flashing.md#programmer).
 
 ### Label specifications
 
@@ -34,3 +35,12 @@ Bottom
 ## Power supply
 
 Input power is delivered via barell plug, `12V 1A` adapter was provided.
+
+### Build targets
+
+These profiles select the RTL8373 family.
+
+| Product | Build command |
+| --- | --- |
+| Hisource Hi-K0801WS | `make MACHINE=HISOURCE_HI_K0801WS` |
+| MiMC D8S1TX | `make MACHINE=MIMC_D8S1TX` |

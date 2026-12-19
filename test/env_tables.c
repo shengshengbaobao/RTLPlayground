@@ -26,6 +26,15 @@
 #include "rtl837x_sfr.h"
 #include "test/support.h"
 #include "rtl837x_lacp.h"
+#include "rtl837x_igmp.h"
+
+uint8_t igmpEnabled;
+uint8_t igmp_group_read(uint8_t index, struct igmp_group_state *state)
+{
+	(void)index;
+	(void)state;
+	return 0;
+}
 
 /* ---- console: everything lands in out_buf (support.c) ---- */
 void print_byte(uint8_t v)
@@ -89,11 +98,11 @@ uint8_t  vlan_names[VLAN_NAMES_SIZE];
 uint16_t vlan_ptr;
 uint8_t  sfp_pins_last = 0xff;
 uint8_t  sfp_options[2];
+bool     sfp_ddm_inferred[2];
 uint8_t  sfp_speed[2];
 char     sfp_module_vendor[2][17];
 char     sfp_module_model[2][17];
 char     sfp_module_serial[2][17];
-char     hostname[24] = "hosttest";
 char     port_names[9][PORT_NAME_SIZE];
 struct flash_region_t flash_region;
 struct syslog_state syslog_state;

@@ -1,0 +1,5 @@
+#pragma once
+
+#define BOARD_BOOT_SINGLE_IO 1
+#define BOARD_SERIAL_BAUD_RATE 9600
+#define BOARD_CPU_HZ 125000000

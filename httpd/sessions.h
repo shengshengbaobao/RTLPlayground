@@ -13,6 +13,8 @@ extern __xdata uint32_t last_session_use[SESSIONS];
 void session_init(void) __banked;
 /* Sets authenticated if the cookie in session belongs to a live session */
 void session_check(void) __banked;
+/* Invalidate the current session and redirect the browser to the login form. */
+void session_logout(void) __banked;
 /* Starts a session at now and writes its id to outbuf at slen */
 void session_new(void) __banked;
 

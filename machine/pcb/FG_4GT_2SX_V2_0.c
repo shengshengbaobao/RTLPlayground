@@ -59,4 +59,6 @@ __code const struct machine machine = {
 
 MACHINE_CUSTOM_INIT(
 	REG_SET(RTL837X_REG_LED_GLB_IO_EN, 0x7624155b);
+	// The SDS0 cage has its 8B/10B RX pair inverted.
+	sds_modify(0, 0, 0, 0, 0x0200);
 )

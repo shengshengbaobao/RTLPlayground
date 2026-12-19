@@ -28,25 +28,18 @@ __xdata char sfp_module_vendor[2][17];
 __xdata char sfp_module_model[2][17];
 __xdata char sfp_module_serial[2][17];
 __xdata uint8_t sfp_options[2];
+__xdata bool sfp_ddm_inferred[2];
 __xdata uint8_t sfp_buf[16];	/* scratch for one I2C transaction, the controller reads at most 16 bytes */
 __xdata uint8_t sfp_speed[2];
-__xdata uint8_t sfp_quirks[2];
 __xdata struct timer sfp_wake[2];
-__xdata uint8_t sfp_wake_pending[2];
+static __xdata uint8_t sfp_wake_state[2];
 
+#define SFP_DDM_ADDRESS_CHANGE	0x04
 
-__code enum sfp_quirk {
-	SFP_QUIRK_DDM = (1 << 0),
-};
-
-struct sfp_quirk_entry {
-	__code const char *vendor; // Set vendor or model to 0 to act as wildcard
-	__code const char *model;
-	uint8_t quirks;
-};
-
-static __code const struct sfp_quirk_entry sfp_quirk_table[] = {
-	{ "QSFPTEK", "QT-SFP+-T", SFP_QUIRK_DDM },
+enum sfp_wake_state {
+	SFP_WAKE_IDLE,
+	SFP_WAKE_MODULE,
+	SFP_WAKE_DDM,
 };
 
 
@@ -121,27 +114,35 @@ bool sfp_get_info(uint8_t sfp) __banked
 
 
 
-void sfp_apply_quirks(uint8_t sfp) __banked __reentrant
+static bool sfp_probe_ddm(uint8_t sfp) __reentrant
 {
-	sfp_quirks[sfp] = 0;
+	/* Verify the SFP identifier and read A2h bytes 96–111 (live diagnostics). */
+	if (!sfp_read_block(sfp, 0, 1) || sfp_buf[0] != 0x03 || !sfp_read_block(sfp, 224, 16))
+		return false;
 
-	for (uint8_t i = 0; i < sizeof(sfp_quirk_table) / sizeof(*sfp_quirk_table); i++) {
-		if (!sfp_quirk_table[i].vendor || !strcmp(sfp_module_vendor[sfp], sfp_quirk_table[i].vendor)) {
-			if (!sfp_quirk_table[i].model || !strcmp(sfp_module_model[sfp], sfp_quirk_table[i].model)) {
-				sfp_quirks[sfp] |= sfp_quirk_table[i].quirks;
-			}
-		}
-	}
+	uint16_t voltage = ((uint16_t)sfp_buf[2] << 8) | sfp_buf[3];
+	if ((sfp_buf[14] & 1) || voltage == 0 || voltage == 0xffff)
+		return false;
+	/* Without external calibration, Vcc is reported in units of 100 µV. */
+	if (!(sfp_options[sfp] & SFP_DDM_EXTERNAL_CAL) && (voltage < 25000 || voltage > 45000U))
+		return false;
 
-	if (sfp_quirks[sfp] & SFP_QUIRK_DDM) {
-		if (!(sfp_options[sfp] & 0x40)) {
-			// The module reports that DDM is not implemented, but try a dummy read to confirm
-			// 0xff would mean a failed I2C read or an impossible (per spec) voltage greater than 6.5V
-			if (sfp_read_block(sfp, 226, 1) && sfp_buf[0] != 0xff) {
-				sfp_options[sfp] |= 0x40;
-			}
+	/* Validate the A2h voltage alarm thresholds and the SFF-8472 CC_DMI sum. */
+	uint8_t checksum = 0;
+	for (uint8_t offset = 0; offset < 96; offset += 16) {
+		if (!sfp_read_block(sfp, 0x80 | offset, 16))
+			return false;
+		if (offset == 0) {
+			uint16_t high = ((uint16_t)sfp_buf[8] << 8) | sfp_buf[9];
+			uint16_t low = ((uint16_t)sfp_buf[10] << 8) | sfp_buf[11];
+			if (high <= low)
+				return false;
 		}
+		uint8_t length = offset == 80 ? 15 : 16;
+		for (uint8_t i = 0; i < length; i++)
+			checksum += sfp_buf[i];
 	}
+	return checksum == sfp_buf[15];
 }
 
 
@@ -151,10 +152,18 @@ void setup_sfp_gpio(void) __banked
 	for (uint8_t sfp = 0; sfp < 2; sfp++) {
 		if (machine.sds_settings[sfp].usage != SDS_SFP)
 			continue;
-		gpio_input_setup(machine.sds_settings[sfp].sds_settings_t.sfp.pin_detect);
-		gpio_input_setup(machine.sds_settings[sfp].sds_settings_t.sfp.pin_los);
-		gpio_output_setup(machine.sds_settings[sfp].sds_settings_t.sfp.pin_tx_disable, 0);
+		__code const struct sfp_port *pins = &machine.sds_settings[sfp].sds_settings_t.sfp;
+		gpio_input_setup(pins->pin_detect);
+		gpio_input_setup(pins->pin_los);
+		gpio_output_setup(pins->pin_tx_disable, pins->tx_disable_until_ready);
 	}
+}
+
+static void sfp_disable_tx(uint8_t sfp)
+{
+	__code const struct sfp_port *pins = &machine.sds_settings[sfp].sds_settings_t.sfp;
+	if (pins->tx_disable_until_ready)
+		gpio_output(pins->pin_tx_disable, true);
 }
 
 
@@ -190,12 +199,32 @@ static bool sfp_module_read(uint8_t sfp)
 	if (!sfp_get_info(sfp))
 		return false;
 
-	sfp_apply_quirks(sfp);
-	sds_pcs_config(sfp, sfp_rate_to_sds_config(rate), true);
+	uint8_t mode = sfp_rate_to_sds_config(rate);
+	if (mode == 0xff)
+		return false;
+	sds_pcs_config(sfp, mode, true);
+	__code const struct sfp_port *pins = &machine.sds_settings[sfp].sds_settings_t.sfp;
+	if (pins->tx_disable_until_ready) {
+		if (gpio_pin_test(pins->pin_detect)) {
+			sds_pcs_config(sfp, SDS_OFF, false);
+			return false;
+		}
+		gpio_output(pins->pin_tx_disable, false);
+	}
+
+	/* Let diagnostics settle after link setup. The fallback uses direct A2h reads only. */
+	if (!(sfp_options[sfp] & (SFP_DDM_SUPPORTED | SFP_DDM_ADDRESS_CHANGE))) {
+		timer_set(&sfp_wake[sfp], CLOCK_SECOND);
+		sfp_wake_state[sfp] = SFP_WAKE_DDM;
+	}
 
 	return true;
 }
 
+bool sfp_ready(uint8_t sfp) __banked
+{
+	return !(sfp_pins_last & (1 << (sfp << 2))) && sfp_wake_state[sfp] != SFP_WAKE_MODULE;
+}
 
 void handle_sfp(void) __banked
 {
@@ -208,20 +237,27 @@ void handle_sfp(void) __banked
 		if (!gpio_pin_test(machine.sds_settings[sds].sds_settings_t.sfp.pin_detect)) {
 			if (sfp_pins_last & (0x1 << (sds << 2))) {
 				sfp_pins_last &= ~(0x01 << (sds << 2));
+				sfp_options[sds] = 0;
+				sfp_ddm_inferred[sds] = false;
+				sfp_disable_tx(sds);
 				print_string("\n<MODULE INSERTED>  port: "); print_phys_port(port); write_char('\n');
 				timer_set(&sfp_wake[sds], SFP_WAKE_TICKS);
-				sfp_wake_pending[sds] = 1;
-			} else if (sfp_wake_pending[sds] && timer_expired(&sfp_wake[sds])) {
-				sfp_wake_pending[sds] = 0;
-				if (!sfp_module_read(sds)) {
-					print_string("SFP: an I2C read failed, retrying on the next poll\n");
+				sfp_wake_state[sds] = SFP_WAKE_MODULE;
+			} else if (sfp_wake_state[sds] != SFP_WAKE_IDLE && timer_expired(&sfp_wake[sds])) {
+				uint8_t wake_state = sfp_wake_state[sds];
+				sfp_wake_state[sds] = SFP_WAKE_IDLE;
+				if (wake_state == SFP_WAKE_DDM) {
+					sfp_ddm_inferred[sds] = sfp_probe_ddm(sds);
+				} else if (!sfp_module_read(sds)) {
+					print_string("SFP: module setup failed, retrying on the next poll\n");
 					sfp_pins_last |= 0x01 << (sds << 2);
 				}
 			}
 		} else {
 			if (!(sfp_pins_last & (0x1 << (sds << 2)))) {
 				sfp_pins_last |= 0x01 << (sds << 2);
-				sfp_wake_pending[sds] = 0;
+				sfp_wake_state[sds] = SFP_WAKE_IDLE;
+				sfp_disable_tx(sds);
 				print_string("\n<MODULE REMOVED>  port: "); print_phys_port(port); write_char('\n');
 				sds_pcs_config(sds, SDS_OFF, false);
 			}

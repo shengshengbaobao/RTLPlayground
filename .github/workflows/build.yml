@@ -18,23 +18,37 @@ defaults:
     shell: bash
 
 jobs:
-  validate:
-    runs-on: ubuntu-24.04
+  auto_clean:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - name: Delete old Releases and Workflows
+        uses: ophub/delete-releases-workflows@main
+        with:
+          gh_token: ${{secrets.GITHUB_TOKEN}}
+          delete_releases: true
+          releases_keep_latest: 1
+          delete_tags: true
+          delete_workflows: true
+          workflows_keep_day: 1
+
+  validate:
+    needs: auto_clean
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@main
         with:
           path: source
           persist-credentials: false
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@main
         if: github.ref != format('refs/heads/{0}', github.event.repository.default_branch)
         with:
           path: baseline
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
-      - uses: actions/cache@v6
+      - uses: actions/cache@main
         with:
           path: source/toolchain
-          key: release-sdcc-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('source/sdcc/*') }}
+          key: release-sdcc-ubuntu-latest-${{ runner.arch }}-${{ hashFiles('source/sdcc/*') }}
       - name: Install build dependencies
         working-directory: source
         run: bash tools/ci-firmware.sh dependencies
@@ -47,14 +61,14 @@ jobs:
   prepare:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     needs: validate
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       version: ${{ steps.plan.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@main
       - name: Reserve the release version and assign build batches
         id: plan
         run: bash tools/ci-firmware.sh plan
@@ -62,18 +76,18 @@ jobs:
   build:
     name: Build firmware (batch ${{ matrix.batch }})
     needs: prepare
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@main
         with:
           persist-credentials: false
-      - uses: actions/cache/restore@v6
+      - uses: actions/cache/restore@main
         with:
           path: toolchain
-          key: release-sdcc-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('sdcc/*') }}
+          key: release-sdcc-ubuntu-latest-${{ runner.arch }}-${{ hashFiles('sdcc/*') }}
       - name: Install build dependencies
         run: bash tools/ci-firmware.sh dependencies
       - name: Compile and check each firmware image
@@ -81,7 +95,7 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
           MACHINES: ${{ matrix.machines }}
         run: bash tools/ci-firmware.sh build "$VERSION" "$MACHINES"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@main
         with:
           name: firmware-${{ needs.prepare.outputs.version }}-${{ matrix.batch }}
           path: dist/*.bin
@@ -90,14 +104,14 @@ jobs:
 
   release:
     needs: [prepare, build]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@main
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@main
         with:
           pattern: firmware-${{ needs.prepare.outputs.version }}-*
           path: dist

@@ -175,3 +175,5 @@ As probed with `regget` on stock firmware "V1.6".
 | SFP Link ("9")                | Bottom LED in "LED6" stack  | SFP LED0                   |
 | ??                            | D23                         | SFP LED1                   |
 | ??                            | D22                         | SFP LED2                   |
+
+Build keepLINK KP-9000-9XHML-X V2.2 with `make MACHINE=KEEPLINK_KP_9000_9XHML_X_V2_2`.

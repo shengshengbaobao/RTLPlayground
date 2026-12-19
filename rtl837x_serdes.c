@@ -5,6 +5,7 @@
 #include "rtl837x_port.h"
 #include "rtl837x_serdes.h"
 #include "machine.h"
+#include "sfp.h"
 
 extern __xdata uint8_t sfr_data[4];
 extern __code const struct machine machine;
@@ -99,28 +100,7 @@ static __code const struct sds_patch_entry patch_an_3p125g_b[] = {
 	LAST
 };
 
-static __code const struct sds_patch_entry patch_an_1p25g_a[] = {
-	{0x21, 0x10, 0x6480},
-	{0x21, 0x13, 0x0400},
-	{0x21, 0x18, 0x6D02},
-	{0x21, 0x1B, 0x424E},
-	{0x21, 0x1D, 0x0002},
-	{0x36, 0x1C, 0x1390},
-	{0x36, 0x14, 0x003F},
-	{0x36, 0x10, 0x0300},
-	{0x24, 0x04, 0x0080},
-	{0x24, 0x07, 0x1201},
-	{0x24, 0x09, 0x0601},
-	{0x24, 0x0B, 0x232C},
-	{0x24, 0x0C, 0x9217},
-	{0x24, 0x0F, 0x5B50},
-	{0x24, 0x15, 0xE7C1},
-	{0x24, 0x16, 0x0443},
-	{0x24, 0x1D, 0xABB0},
-	LAST
-};
-
-static __code const struct sds_patch_entry patch_an_1p25g_b[] = {
+static __code const struct sds_patch_entry patch_an_1p25g[] = {
 	{0x21, 0x10, 0x6480},
 	{0x21, 0x13, 0x0400},
 	{0x21, 0x18, 0x6D02},
@@ -191,16 +171,7 @@ static __code const struct sds_patch_entry patch_data_mac[] = {
 	LAST
 };
 
-static __code const struct sds_patch_entry patch_data_phy[] = {
-	{0x06, 0x12, 0x5078},
-	{0x06, 0x03, 0xc45c},
-	{0x06, 0x1E, 0x000C},
-	{0x06, 0x1F, 0x2100},
-	LAST
-};
-
-
-void static serdes_off(uint8_t sds) {
+static void serdes_off(uint8_t sds) {
 
 	sds_modify(sds, SDS_PAGE_FRC, SDS_REG_FRC, SDS_FRC_RX_EN_VAL_MASK | SDS_FRC_RX_EN_ON_MASK, SDS_FRC_RX_EN_VAL_MASK | SDS_FRC_RX_EN_ON_MASK);
 	// Delay 20mS
@@ -224,7 +195,7 @@ void static serdes_off(uint8_t sds) {
 	delay(10);
 }
 
-void static serdes_on(uint8_t sds) {
+static void serdes_on(uint8_t sds) {
 
 	sds_modify(sds, SDS_PAGE_FRC, SDS_REG_FRC, SDS_FRC_CMU_EN_ON_MASK | SDS_FRC_CMU_EN_VAL_MASK, SDS_FRC_CMU_EN_ON_MASK);
 	// Delay 20mS
@@ -257,34 +228,8 @@ void static serdes_on(uint8_t sds) {
 	delay(10);
 }
 
-void static serdes_reset_x(uint8_t sds) {
-	uint16_t val;
-	sds_read(sds, SDS_PAGE_FRC, SDS_REG_FRC);
-	val = SFR_DATA_U16;
-
-	if ((val & (SDS_FRC_RX_EN_VAL_MASK | SDS_FRC_RX_EN_ON_MASK)) == SDS_FRC_RX_EN_ON_MASK)
-		return;
-
-	sds_read(sds, SDS_PAGE_CTRL01, SDS_REG_CTRL01_XSG_STS);
-	val = SFR_DATA_U16;
-
-	bool sig_ok = (val & SDS_CTRL01_XSG_STS_SIG_OK) != 0;
-	if (!sig_ok) {
-		print_string("No reset because not active\n");
-		return;
-	}
-	
-	bool sync_ok = (val & SDS_CTRL01_XSG_STS_SYNC_OK) != 0;
-	if (sync_ok == false)
-		goto reset;
-	else {
-		bool link_ok = (val & SDS_CTRL01_XSG_STS_LINK_OK) != 0;
-		if (link_ok == false)
-			goto reset;
-	}
-	return;
-
-reset:
+static void serdes_reset_x(uint8_t sds)
+{
 	print_string("\tReset_x SERDES\n");
 
 	sds_modify(sds, 0x00, 0x00, BITU16(1), BITU16(1));
@@ -298,52 +243,8 @@ reset:
 	delay(4);
 }
 
-void static serdes_reset_r(uint8_t sds) {
-	uint16_t val;
-
-	sds_read(sds, SDS_PAGE_FRC, SDS_REG_FRC);
-	val = SFR_DATA_U16;
-
-	if ((val & (SDS_FRC_RX_EN_VAL_MASK | SDS_FRC_RX_EN_ON_MASK)) == SDS_FRC_RX_EN_ON_MASK)
-		return;
-
-	sds_modify(sds, 0x21, 0x00, BITU16(2), BITU16(2));
-	sds_modify(sds, 0x36, 0x05, ((uint16_t)0xf) << 11, ((uint16_t)0x8) << 11);
-	sds_write_v(sds, 0x1f, 0x02, 0x1f);
-
-	// Get RX status
-	sds_read(sds, 0x1f, 0x15);
-	val = SFR_DATA_U16;
-
-	bool nsq = (val & BITU16(6)) == BITU16(6);
-	if (nsq == false)
-		goto no_reset;
-
-	bool rx_idle = (val & BITU16(7)) == BITU16(7);
-	if (rx_idle == true)
-		goto no_reset;
-
-	sds_read(sds, SDS_PAGE_CTRL05, SDS_REG_CTRL05_10GR_STS);
-	val = SFR_DATA_U16;
-
-	bool sync_ok = (val & SDS_CTRL05_10GR_STS_SYNC_OK) == SDS_CTRL05_10GR_STS_SYNC_OK;
-	if (sync_ok == false)
-		goto reset;
-	else {
-		bool link_ok = (val & SDS_CTRL05_10GR_STS_LINK_OK) == SDS_CTRL05_10GR_STS_LINK_OK;
-		if (link_ok == false)
-			goto reset;
-		bool hi_ber = (val & SDS_CTRL05_10GR_STS_HI_BER) == SDS_CTRL05_10GR_STS_HI_BER;
-		if (hi_ber == true)
-			goto reset;
-	}
-	return;
-
-no_reset:
-	print_string("No reset because not active\n");
-	return;
-
-reset:
+static void serdes_reset_r(uint8_t sds)
+{
 	print_string("\tReset_r SERDES\n");
 
 	sds_modify(sds, SDS_PAGE_FRC, SDS_REG_FRC, SDS_FRC_RX_EN_VAL_MASK | SDS_FRC_RX_EN_ON_MASK, SDS_FRC_RX_EN_VAL_MASK | SDS_FRC_RX_EN_ON_MASK);
@@ -360,16 +261,86 @@ reset:
 	delay(4);
 }
 
-void static serdes_an_patch(uint8_t sds, __xdata enum sds_modes interface) {
-	__code const struct sds_patch_entry *ptr;
+static __xdata uint8_t recovery_pending;
 
-	bool isN = machine_detected.isN;
+static void serdes_recover(uint8_t sds, __xdata enum sds_modes mode, __xdata bool configuring)
+{
+	uint16_t val;
+	__bit baser = mode == SDS_10GBASER || mode == SDS_10G_USXGMII;
+	uint8_t lane = 1 << sds;
+
+	sds_read(sds, SDS_PAGE_FRC, SDS_REG_FRC);
+	val = SFR_DATA_U16;
+	if ((val & (SDS_FRC_RX_EN_VAL_MASK | SDS_FRC_RX_EN_ON_MASK)) == SDS_FRC_RX_EN_ON_MASK)
+		goto clear_pending;
+
+	if (baser) {
+		if (configuring) {
+			// Select the RX status read by subsequent polls.
+			sds_modify(sds, 0x21, 0x00, BITU16(2), BITU16(2));
+			sds_modify(sds, 0x36, 0x05, 0x7800, 0x4000);
+			sds_write_v(sds, 0x1f, 0x02, 0x1f);
+		}
+		sds_read(sds, 0x1f, 0x15);
+		if ((SFR_DATA_U16 & (BITU16(6) | BITU16(7))) != BITU16(6))
+			goto inactive;
+
+		sds_read(sds, SDS_PAGE_CTRL05, SDS_REG_CTRL05_10GR_STS);
+		val = SFR_DATA_U16;
+		if ((val & (SDS_CTRL05_10GR_STS_SYNC_OK | SDS_CTRL05_10GR_STS_LINK_OK |
+			    SDS_CTRL05_10GR_STS_HI_BER)) ==
+		    (SDS_CTRL05_10GR_STS_SYNC_OK | SDS_CTRL05_10GR_STS_LINK_OK))
+			goto clear_pending;
+	} else {
+		sds_read(sds, SDS_PAGE_CTRL01, SDS_REG_CTRL01_XSG_STS);
+		val = SFR_DATA_U16;
+		if (!(val & SDS_CTRL01_XSG_STS_SIG_OK))
+			goto inactive;
+		if ((val & (SDS_CTRL01_XSG_STS_SYNC_OK | SDS_CTRL01_XSG_STS_LINK_OK)) ==
+		    (SDS_CTRL01_XSG_STS_SYNC_OK | SDS_CTRL01_XSG_STS_LINK_OK))
+			goto clear_pending;
+	}
+
+	// Give transient autonegotiation and hotplug states a second sample.
+	if (!configuring && !(recovery_pending & lane)) {
+		recovery_pending |= lane;
+		return;
+	}
+	if (baser)
+		serdes_reset_r(sds);
+	else
+		serdes_reset_x(sds);
+	goto clear_pending;
+
+inactive:
+	if (configuring)
+		print_string("No reset because not active\n");
+
+clear_pending:
+	recovery_pending &= ~lane;
+}
+
+static void serdes_apply_patch(uint8_t sds, __code const struct sds_patch_entry *__xdata patch)
+{
+	uint8_t idx = 0;
+	while (patch[idx].page != 0xff) {
+		sds_write_v(sds, patch[idx].page, patch[idx].reg, patch[idx].value);
+		idx++;
+	}
+	print_byte(idx);
+	write_char('\n');
+}
+
+static void serdes_an_patch(uint8_t sds, __xdata enum sds_modes interface)
+{
+	__code const struct sds_patch_entry *ptr;
+	__bit use_patch_b = machine_detected.isN || (machine.sds_flags[sds] & SDS_USE_AN_PATCH_B);
 
 	switch (interface) {
 		case SDS_10G_QXGMII:
 		case SDS_10GBASER:
 		case SDS_10G_USXGMII:
-			if (!isN) {
+			if (!use_patch_b) {
 				print_string_no_syslog("Patch: patch_an_10p3125g_a: ");
 				ptr = patch_an_10p3125g_a;
 			} else {
@@ -379,7 +350,7 @@ void static serdes_an_patch(uint8_t sds, __xdata enum sds_modes interface) {
 			break;
 		case SDS_2G5_SGMII:
 		case SDS_2500BASEX:
-			if (!isN) {
+			if (!use_patch_b) {
 				print_string_no_syslog("Patch: patch_an_3p125g_a: ");
 				ptr = patch_an_3p125g_a;
 			} else {
@@ -390,16 +361,11 @@ void static serdes_an_patch(uint8_t sds, __xdata enum sds_modes interface) {
 		
 		case SDS_SGMII:
 		case SDS_1000BASEX:
-			if (!isN) {
-				print_string_no_syslog("Patch: patch_an_1p25g_a: ");
-				ptr = patch_an_1p25g_a;
-			} else {
-				print_string_no_syslog("Patch: patch_an_1p25g_b: ");
-				ptr = patch_an_1p25g_b;
-			}
+			print_string_no_syslog("Patch: patch_an_1p25g: ");
+			ptr = patch_an_1p25g;
 			break;
 		case SDS_100FX:
-			if (!isN) {
+			if (!use_patch_b) {
 				print_string_no_syslog("Patch: patch_an_125m_a: ");
 				ptr = patch_an_125m_a;
 			} else {
@@ -411,34 +377,7 @@ void static serdes_an_patch(uint8_t sds, __xdata enum sds_modes interface) {
 			return;
 	}
 
-	// Apply the patch.
-	uint8_t idx = 0;
-	while(1) {
-		if (ptr[idx].page == 0xFF)
-			break;
-		sds_write_v(sds, ptr[idx].page, ptr[idx].reg, ptr[idx].value);
-		idx++;
-	}
-
-	print_byte(idx);
-	write_char('\n');
-}
-
-void static serdes_mac_patch(uint8_t sds) {
-	print_string_no_syslog("Patch: patch_data_mac: ");
-
-	__code const struct sds_patch_entry *ptr = patch_data_mac;
-
-	uint8_t idx = 0;
-	while(1) {
-		if (ptr[idx].page == 0xFF)
-			break;
-		sds_write_v(sds, ptr[idx].page, ptr[idx].reg, ptr[idx].value);
-		idx++;
-	}
-
-	print_byte(idx);
-	write_char('\n');
+	serdes_apply_patch(sds, ptr);
 }
 
 void print_sds_mode(enum sds_modes interface) {
@@ -478,6 +417,7 @@ void print_sds_mode(enum sds_modes interface) {
 }
 
 void sds_pcs_config(uint8_t sds, __xdata enum sds_modes interface, __xdata bool en_inband) __banked {
+	recovery_pending &= ~(1 << sds);
 	print_string("Set SDS: "); print_byte(sds);
     print_string(", mode: ");
 	print_sds_mode(interface);
@@ -520,19 +460,13 @@ void sds_pcs_config(uint8_t sds, __xdata enum sds_modes interface, __xdata bool 
 		return;
 
 	// apply patch
-    serdes_an_patch(sds, interface);
-    serdes_mac_patch(sds);
+	serdes_an_patch(sds, interface);
+	print_string_no_syslog("Patch: patch_data_mac: ");
+	serdes_apply_patch(sds, patch_data_mac);
 
-	// The IK-S3009MT needs its SDS1 calibration reapplied after a mode change.
-	if (sds == 1 && machine.sfp_sds1_recalibrate && machine_detected.isRTL8373) {
-		sds_write_v(sds, 0x21, 0x00, 0x4906);
-		sds_write_v(sds, 0x36, 0x05, 0x4000);
-		sds_write_v(sds, 0x1f, 0x02, 0x001f);
-		if (machine_detected.isN && interface == SDS_10GBASER)
-			sds_modify(sds, 0x06, 0x02, 0x2000, 0x2000);
-		else if (machine_detected.isN && interface == SDS_1000BASEX)
-			sds_modify(sds, 0x00, 0x00, 0x0200, 0x0200);
-	}
+#ifdef BOARD_SERDES_CONFIG
+	machine_serdes_config(sds, interface);
+#endif
 
 	// delay 250mS
 	delay(50);
@@ -564,11 +498,9 @@ void sds_pcs_config(uint8_t sds, __xdata enum sds_modes interface, __xdata bool 
 		case SDS_1000BASEX:
 		case SDS_2500BASEX:
 			sds_modify(sds, SDS_PAGE_CTRL00, SDS_REG_CTRL00_REG02, SDS_CTRL00_REG02_XSG_SP_SDS_FRC_AN | SDS_CTRL00_REG02_XSG_SP_SDS_FRC_AN_EN, en_inband ? SDS_CTRL00_REG02_XSG_SP_SDS_FRC_AN | SDS_CTRL00_REG02_XSG_SP_SDS_FRC_AN_EN : SDS_CTRL00_REG02_XSG_SP_SDS_FRC_AN);
-#ifdef BOARD_DX_1006N_SDS0_RTL8221B
-			// SDS0 is the copper PHY. SDS1 serves the SFP+ cage.
-			if (sds == 0 && (interface == SDS_SGMII || interface == SDS_2G5_SGMII))
+			if ((machine.sds_flags[sds] & SDS_SKIP_SGMII_REG04) &&
+			    (interface == SDS_SGMII || interface == SDS_2G5_SGMII))
 				break;
-#endif
 			sds_modify(sds, SDS_PAGE_CTRL00, SDS_REG_CTRL00_REG04, BITU16(2), BITU16(2));
 			break;
 		case SDS_10G_QXGMII:
@@ -591,13 +523,35 @@ void sds_pcs_config(uint8_t sds, __xdata enum sds_modes interface, __xdata bool 
 	// delay 50mS
 	delay(10);
 
-	switch (interface) {
-    	case SDS_10G_USXGMII:
-		case SDS_10GBASER:
-			serdes_reset_r(sds);
-			break;
-		default:
-			serdes_reset_x(sds);
-			break;
+	serdes_recover(sds, interface, true);
+}
+
+void sds_poll_recovery(void) __banked
+{
+	for (uint8_t sds = 0; sds < 2; sds++) {
+		if (!(machine.sds_flags[sds] & SDS_RECOVER_LINK) ||
+		    PHY_FAILED(sds ? MAC_SDS1 : MAC_SDS0))
+			continue;
+		if (machine.sds_settings[sds].usage == SDS_SFP && !sfp_ready(sds)) {
+			recovery_pending &= ~(1 << sds);
+			continue;
+		}
+
+		reg_read(RTL837X_REG_SDS_MODES);
+		uint8_t mode = sds ? ((SFR_DATA_8 << 3) | (SFR_DATA_0 >> 5)) & 0x1f : SFR_DATA_0 & 0x1f;
+		switch (mode) {
+			case SDS_SGMII:
+			case SDS_1000BASEX:
+			case SDS_2G5_SGMII:
+			case SDS_2500BASEX:
+			case SDS_100FX:
+			case SDS_10G_USXGMII:
+			case SDS_10GBASER:
+				serdes_recover(sds, mode, false);
+				break;
+			default:
+				recovery_pending &= ~(1 << sds);
+				break;
+		}
 	}
 }

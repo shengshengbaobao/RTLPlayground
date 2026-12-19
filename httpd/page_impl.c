@@ -7,6 +7,7 @@
 #include "rtl837x_port.h"
 #include "rtl837x_flash.h"
 #include "rtl837x_pins.h"
+#include "rtl837x_phy.h"
 #include "rtl837x_serdes.h"
 #include "sfp.h"
 #include "uip.h"
@@ -17,13 +18,16 @@
 #include "machine.h"
 #include "rtl837x_stp.h"
 #include "rtl837x_lacp.h"
+#include "rtl837x_igmp.h"
 #include "page_impl.h"
+#ifdef TELNET_CONSOLE
+#include "telnetd.h"
+#endif
 #include "syslog.h"
 #include "ntp.h"
 #include "dhcp.h"
 #include "rtl837x_dhcp_snoop.h"
 #include "ping.h"
-#include "rtl837x_cabletest.h"
 #include "rtl837x_dot1x.h"
 #include "snmp.h"
 
@@ -41,18 +45,11 @@ extern __xdata uint16_t slen;
 extern __xdata uint16_t management_vlan;
 extern __xdata uint16_t session_timeout;
 extern __xdata struct dhcp_state dhcp_state;
-extern __xdata uint16_t cont_len;
-extern __xdata uint32_t cont_addr;
 extern __code const uint8_t * __code const hex;
 extern __xdata uip_ipaddr_t uip_hostaddr, uip_draddr, uip_netmask;
 
 extern __xdata uint8_t sfr_data[4];
 extern __xdata uint8_t vlan_names[VLAN_NAMES_SIZE];
-
-extern __xdata uint8_t cmd_history[CMD_HISTORY_SIZE];
-extern __xdata uint16_t cmd_history_ptr;
-
-extern __xdata struct flash_region_t flash_region;
 
 extern __xdata uint16_t lldp_logical_port_status;
 extern __xdata bool lldp_enabled;
@@ -77,21 +74,6 @@ void json_char_to_html(uint8_t c)
 	if (c < 0x20 || c > 0x7e || c == '"' || c == '\\')
 		c = '.';
 	outbuf[slen++] = c;
-}
-
-void itoa16_html(uint16_t v) /* up to five digits (65535) */
-{
-	uint8_t print_zeros = 0;
-	uint8_t d;
-	d = v / 10000;
-	if (d) { char_to_html('0' + d); print_zeros = 1; }
-	d = (v / 1000) % 10;
-	if (d || print_zeros) { char_to_html('0' + d); print_zeros = 1; }
-	d = (v / 100) % 10;
-	if (d || print_zeros) { char_to_html('0' + d); print_zeros = 1; }
-	d = (v / 10) % 10;
-	if (d || print_zeros) char_to_html('0' + d);
-	char_to_html('0' + (v % 10));
 }
 
 static void hex32_to_html(uint32_t value)
@@ -194,7 +176,7 @@ void send_sfp_info(uint8_t sfp)
 }
 
 
-void sfp_send_data(uint8_t slot, uint8_t reg, uint8_t len)
+static void sfp_send_data(uint8_t slot, __xdata uint8_t reg, __xdata uint8_t len)
 {
 	// maximum supported transfer size is 16 bytes
 	if (len > 16)
@@ -267,6 +249,13 @@ void send_basic_info(void)
 	itoa16_html(syslog_state.server_port);
 	str_code_to_html("\"," JSONQUOTE("session_timeout") ":");
 	itoa16_html(session_timeout);
+#ifdef POE_RTL8238B
+	str_code_to_html(",\"poe\":true");
+#endif
+#ifdef TELNET_CONSOLE
+	str_code_to_html("," JSONQUOTE("telnet") ":");
+	bool_to_json(telnet_enabled);
+#endif
 	slen += strtox(outbuf + slen, dhcp_state.state == DHCP_OFF ? ("," JSONQUOTE("ip_source") ":" JSONQUOTE("static")) : ("," JSONQUOTE("ip_source") ":" JSONQUOTE("dhcp")));
 	slen += strtox(outbuf + slen, "," JSONQUOTE("mac_address") ":\"");
 	byte_to_html(uip_ethaddr.addr[0]); char_to_html(':');
@@ -290,7 +279,7 @@ void send_basic_info(void)
 	str_code_to_html("\"," JSONQUOTE("hw_ver") ":\"");
 	str_code_to_html(machine.machine_name);
 	str_code_to_html("\"," JSONQUOTE("pcb_ver") ":\"");
-	str_code_to_html(MACHINE_PCB_INFO);
+	str_code_to_html(machine_pcb);
 	str_code_to_html("\"," JSONQUOTE("chip_temp") ":\"");
 	temp_to_html();
 	str_code_to_html("\"," JSONQUOTE("flash_size") ":\"");
@@ -483,48 +472,6 @@ void send_ping(void) __reentrant
 	itoa16_html(ping_result.received ?
 		(ping_result.total_ms + ping_result.received / 2) / ping_result.received : 0);
 	char_to_html('}');
-}
-
-void send_cabletest(void)
-{
-	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
-	str_code_to_html("{\"state\":\"");
-	if (ct_state)
-		str_code_to_html("running");
-	else if (!ct_have)
-		str_code_to_html("idle");
-	else if (ct_valid)
-		str_code_to_html("done");
-	else
-		str_code_to_html("timeout");
-	str_code_to_html("\",\"port\":");
-	itoa_html(ct_state || ct_have ? machine.log_to_phys_port[ct_port] : 0);
-	str_code_to_html(",\"supported\":[");
-	__bit first = true;
-	for (uint8_t port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++) {
-		if (!cabletest_supported(port))
-			continue;
-		if (!first)
-			char_to_html(',');
-		first = false;
-		itoa_html(machine.log_to_phys_port[port]);
-	}
-	str_code_to_html("],\"pairs\":[");
-	if (!ct_state && ct_have && ct_valid) {
-		for (uint8_t pair = 0; pair < 4; pair++) {
-			if (pair)
-				char_to_html(',');
-			str_code_to_html("{\"status\":");
-			itoa_html(ct_result[pair]);
-			str_code_to_html(",\"distance_dm\":");
-			if (ct_result[pair] >= CABLE_RESULT_OPEN && ct_result[pair] <= CABLE_RESULT_MISMATCH)
-				itoa16_html(ct_len[pair]);
-			else
-				str_code_to_html("null");
-			char_to_html('}');
-		}
-	}
-	str_code_to_html("]}");
 }
 
 void send_dhcp_bindings(void)
@@ -802,12 +749,10 @@ void send_lag(void)
 		} else {
 			/* Static Members */
 			uint16_t ports = port_lag_members_get(l);
-			for (uint8_t i = 16; i > 0; i--) {
-				if(!!(ports & 0x8000)) {
-					json_add_array_uint_item(machine.log_to_phys_port[i-1]);
-				}
-				ports <<= 1;
-			}	
+			for (uint8_t i = MACHINE_MAX_PORT + 1; i > MACHINE_MIN_PORT; i--) {
+				if (ports & PORT_BIT(i - 1))
+					json_add_array_uint_item(machine.log_to_phys_port[i - 1]);
+			}
 		}
 		char_to_html(']');
 		if(isLACP) {
@@ -1087,6 +1032,47 @@ static uint8_t linkspeed_to_json(uint8_t i)
 	return code;
 }
 
+static void send_copper_port(uint8_t port)
+{
+	int8_t sds = port_to_sds(port);
+	__bit copper_10g = sds >= 0 && machine.sds_settings[sds].usage == SDS_EPHY &&
+		get_phy_max_speed(machine.sds_settings[sds].sds_settings_t.ephy.type) == PHY_SPEED_10G;
+
+	if (copper_10g)
+		str_code_to_html("," JSONQUOTE("copper10G") ":true");
+	str_code_to_html("," JSONQUOTE("isSFP") ":false," JSONQUOTE("enabled") ":");
+	phy_read(port, PHY_MMD31, 0xa610);
+	uint16_t w = SFR_DATA_U16;
+	bool_to_json(SFR_DATA_8 == 0x20);
+	str_code_to_html("," JSONQUOTE("adv") ":[");
+	if (w != 0xffff) {
+		phy_read(port, PHY_MMD_AN, PHY_ANEG_MGBASE_CTRL);
+		w = SFR_DATA_U16;
+		if (copper_10g && (w & 0x1000))
+			json_add_array_string_item(JSONQUOTE("10G"));
+		if (copper_10g && (w & 0x0100))
+			json_add_array_string_item(JSONQUOTE("5G"));
+		if (w & 0x0080)
+			json_add_array_string_item(JSONQUOTE("2.5G"));
+
+		phy_read(port, PHY_MMD31, PHY_MMD31_GBCR);
+		if (SFR_DATA_U16 & 0x0200)
+			json_add_array_string_item(JSONQUOTE("1G"));
+
+		phy_read(port, PHY_MMD_AN, PHY_ANEG_ADV);
+		w = SFR_DATA_U16;
+		if (w & 0x0100)
+			json_add_array_string_item(JSONQUOTE("100M-FD"));
+		if (w & 0x0080)
+			json_add_array_string_item(JSONQUOTE("100M-HD"));
+		if (w & 0x0040)
+			json_add_array_string_item(JSONQUOTE("10M-FD"));
+		if (w & 0x0020)
+			json_add_array_string_item(JSONQUOTE("10M-HD"));
+	}
+	char_to_html(']');
+}
+
 void send_ports(void)
 {
 	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
@@ -1109,9 +1095,12 @@ void send_ports(void)
 			str_code_to_html("," JSONQUOTE("isSFP") ":true," JSONQUOTE("enabled") ":");
 			if (!(sfp_pins_last & (0x1 << (sfp << 2)))) {
 				bool_to_json(1);
+				uint8_t options = sfp_options[sfp];
+				if (sfp_ddm_inferred[sfp])
+					options |= SFP_DDM_SUPPORTED;
 				str_code_to_html("," JSONQUOTE("sfp_options") ":\"0x");
-				byte_to_html(sfp_options[sfp]);
-				if (sfp_options[sfp] & 0x40) {
+				byte_to_html(options);
+				if (options & SFP_DDM_SUPPORTED) {
 					str_code_to_html("\"," JSONQUOTE("sfp_temp") ":\"0x");
 					sfp_send_data(sfp, 224, 2);
 					str_code_to_html("\"," JSONQUOTE("sfp_vcc") ":\"0x");
@@ -1122,7 +1111,7 @@ void send_ports(void)
 					sfp_send_data(sfp, 230, 2);
 					str_code_to_html("\"," JSONQUOTE("sfp_rxpower") ":\"0x");
 					sfp_send_data(sfp, 232, 2);
-					if (sfp_options[sfp] & 0x10) {
+					if (options & SFP_DDM_EXTERNAL_CAL) {
 						str_code_to_html("\"," JSONQUOTE("sfp_temp_cal") ":\"0x");
 						sfp_send_data(sfp, 212, 4);
 						str_code_to_html("\"," JSONQUOTE("sfp_vcc_cal") ":\"0x");
@@ -1150,6 +1139,8 @@ void send_ports(void)
 				} else {
 					bool_to_json(sfp_pins_last & (0x2 << (sfp << 2)));
 				}
+				if (sfp_ddm_inferred[sfp])
+					str_code_to_html("," JSONQUOTE("sfp_ddm_inferred") ":true");
 			} else {
 				bool_to_json(0);
 			}
@@ -1177,33 +1168,7 @@ void send_ports(void)
 			}
 			char_to_html(']');
 		} else {
-			str_code_to_html("," JSONQUOTE("isSFP") ":false," JSONQUOTE("enabled") ":");
-			phy_read(i, PHY_MMD31, 0xa610);
-			bool_to_json(SFR_DATA_8 == 0x20);
-			str_code_to_html("," JSONQUOTE("adv") ":[");
-
-			phy_read(i, PHY_MMD_AN, PHY_ANEG_MGBASE_CTRL);
-			uint16_t w = SFR_DATA_U16;
-			if(!!(w & 0x80))
-				json_add_array_string_item(JSONQUOTE("2.5G"));
-
-			phy_read(i, PHY_MMD31, PHY_MMD31_GBCR);
-			w = SFR_DATA_U16;
-			if(!!(w & 0x0200))
-				json_add_array_string_item(JSONQUOTE("1G"));
-				
-			phy_read(i, PHY_MMD_AN, PHY_ANEG_ADV);
-			w = SFR_DATA_U16;
-			if(!!(w & 0x0100))
-				json_add_array_string_item(JSONQUOTE("100M-FD"));
-			if(!!(w & 0x80))
-				json_add_array_string_item(JSONQUOTE("100M-HD"));
-			if(!!(w & 0x40))
-				json_add_array_string_item(JSONQUOTE("10M-FD"));
-			if(!!(w & 0x20))
-				json_add_array_string_item(JSONQUOTE("10M-HD"));
-
-			char_to_html(']');
+			send_copper_port(i);
 		}
 		str_code_to_html("," JSONQUOTE("mtu") ":\"0x");
 		reg_read_m(RTL8373_REG_MAC_L2_PORT_MAX_LEN + ((uint16_t) i << 8));
@@ -1289,70 +1254,67 @@ void send_traffic(bool include_errors)
 	char_to_html(']');
 }
 
-void send_config(void)
+static void multicast_ports_to_html(__xdata uint16_t ports)
 {
-	static __xdata uint8_t tail[128];
-	__xdata uint8_t * __xdata dst;
-	__xdata uint16_t offset = 0, chunk, i, capacity;
+	char_to_html('[');
+	for (uint8_t port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++)
+		if ((ports & PORT_BIT(port)) && machine.log_to_phys_port[port] != NOP)
+			json_add_array_uint_item(machine.log_to_phys_port[port]);
+	char_to_html(']');
+}
 
-	slen = strtox(outbuf, HTTP_RESPONSE_TXT);
-	capacity = TCP_OUTBUF_SIZE - slen;
+void send_multicast(void)
+{
+	/* MIB order for each port: broadcast RX/TX, multicast RX/TX. */
+	static __code const uint8_t counters[] = {4, 7, 3, 6};
+	static __xdata struct igmp_group_state group;
 
-	/* Read the first response bytes directly into outbuf. Scan the remainder
-	 * into scratch space so HTTP continuation ends at the stored NUL. */
-	while (offset < CONFIG_LEN) {
-		chunk = CONFIG_LEN - offset;
-		if (chunk > sizeof(tail))
-			chunk = sizeof(tail);
-		if (offset < capacity) {
-			dst = outbuf + slen + offset;
-			if (chunk > capacity - offset)
-				chunk = capacity - offset;
-		} else {
-			dst = tail;
+	/* At most 32 group objects (<100 bytes each) and 9 port rows
+	 * (<90 bytes each), plus the JSON envelope and HTTP header. */
+	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
+	str_code_to_html("{\"igmp\":");
+	bool_to_json(igmpEnabled);
+	str_code_to_html(",\"groups\":[");
+	for (__xdata uint8_t i = 0; igmpEnabled && i < IGMP_GROUPS; i++) {
+		if (!igmp_group_read(i, &group))
+			continue;
+		if (outbuf[slen - 1] != '[')
+			char_to_html(',');
+		str_code_to_html("{\"vid\":");
+		itoa16_html(group.vid);
+		str_code_to_html(",\"mac\":\"01:00:5e");
+		for (uint8_t j = 0; j < 3; j++) {
+			char_to_html(':');
+			byte_to_html(group.mac[j]);
 		}
-		flash_region.addr = CONFIG_START + offset;
-		flash_region.len = chunk;
-		flash_read_bulk(dst);
-
-		for (i = 0; i < chunk && dst[i]; i++)
-			;
-		offset += i;
-		if (i < chunk)
-			break;
+		str_code_to_html("\",\"members\":");
+		multicast_ports_to_html(group.members);
+		str_code_to_html(",\"forward\":");
+		multicast_ports_to_html(group.forwarding);
+		char_to_html('}');
 	}
-
-	if (offset > capacity) {
-		cont_len = offset - capacity;
-		cont_addr = CONFIG_START + capacity;
-		offset = capacity;
+	str_code_to_html("],\"activity\":[");
+	for (__xdata uint8_t port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++) {
+		if (machine.log_to_phys_port[port] == NOP)
+			continue;
+		if (outbuf[slen - 1] != '[')
+			char_to_html(',');
+		char_to_html('[');
+		itoa_html(machine.log_to_phys_port[port]);
+		for (__xdata uint8_t i = 0; i < sizeof(counters); i++) {
+			STAT_GET(counters[i], port);
+			str_code_to_html(",\"0x");
+			counter_to_html();
+			char_to_html('"');
+		}
+		char_to_html(']');
 	}
-	slen += offset;
+	str_code_to_html("]}");
 }
 
-void send_cmd_log(void)
+void send_vlanlist(uint16_t start)
 {
-	dbg_string("send_cmd_log called\n");
-	slen = strtox(outbuf, HTTP_RESPONSE_TXT);
-	__xdata uint16_t p = (cmd_history_ptr + 1) & CMD_HISTORY_MASK;
-	__xdata uint8_t found_begin = 0;
-	dbg_string("History ptr: ");
-	dbg_short(cmd_history_ptr); dbg_char('\n');
-	while (p != cmd_history_ptr && slen < TCP_OUTBUF_SIZE) {
-		if (!cmd_history[p] || cmd_history[p] == '\n')
-			found_begin = 1;
-		if (found_begin && cmd_history[p])
-			outbuf[slen++] = cmd_history[p];
-		p = (p + 1) & CMD_HISTORY_MASK;
-	}
-}
-
-
-void send_vlanlist(void)
-{
-	/* Worst case per entry: {"id":4094,"name":"<117-char name>"} = 138 bytes
-	 * (name bound: CMD_BUF_SIZE=128 minus command prefix); +1 for closing ']'.
-	 * At worst case ~18 VLANs fit; typical configs with short names fit many more. */
+	/* Reserve space for a full entry, comma and optional continuation. */
 	__xdata uint16_t i;
 	__xdata uint16_t n;
 	uint8_t first = 1;
@@ -1362,12 +1324,12 @@ void send_vlanlist(void)
 	itoa16_html(management_vlan);
 	str_code_to_html("," JSONQUOTE("vlan") ":[");
 
-	for (i = 1; i < 4095; i++) {
+	for (i = start; i < 4095; i++) {
 		vlan_get(i);
 		if (!(sfr_data[0] & 0x02)) /* bit 1: VLAN table entry valid */
 			continue;
 
-		if (slen + 141 > TCP_OUTBUF_SIZE) /* comma + 138-byte worst-case entry + closing "]}" */
+		if (slen + CMD_BUF_SIZE + 32 > TCP_OUTBUF_SIZE)
 			break;
 
 		if (!first)
@@ -1389,5 +1351,9 @@ void send_vlanlist(void)
 
 	}
 	char_to_html(']');
+	if (i < 4095) {
+		str_code_to_html("," JSONQUOTE("next") ":");
+		itoa16_html(i);
+	}
 	char_to_html('}');
 }

@@ -5,6 +5,8 @@
 | Brand | Type | Managed | PCB | Flash | Chip RTL |
 | --- | --- | --- | --- | --- | --- |
 | DOTX | DX-1009N | No | PCB-SWTG118AS-V1.0-11430 | W25Q40 (512 KiB) | RTL8373 |
+| OEM | ZX-SWTG018AS | No | PCB-SWTG118AS-V1.0-11430 | ZD25WD20J (256 KiB), replaced with 4 MiB in the report | RTL8373 |
+| HORACO | LG-SWTG018AS / HC-ST0910G | No | PCB-SWTG118AS-V1.0-11430 | W25Q40 (512 KiB) | RTL8373 |
 
 ### Label specifications
 
@@ -15,16 +17,17 @@
 
 ### Machine target
 
-Select `MACHINE=DOTX_DX_1009N` for the PCB marked `PCB-SWTG118AS-V1.0-11430`.
+Select the build target that matches the model label. Both use the
+`PCB_SWTG118AS_V1_0_11430.c` board definition.
 
 ```text
 make MACHINE=DOTX_DX_1009N CI=1
+make MACHINE=OEM_ZX_SWTG018AS CI=1
 ```
 
-This target uses the independent board definition
-`machine/pcb/PCB_SWTG118AS_V1_0_11430.c`. The machine description
-The `DOTX_DX_1009N` entry in `machine/machines.json` selects that PCB and
-provides the model name.
+The ZX-SWTG018AS image is 512 KiB and requires a replacement for the
+factory 256 KiB flash. The reporter verified the DX-1009N image on a
+ZX-SWTG018AS with a 4 MiB replacement. [Factory backup and test report](https://github.com/coolsnowwolf/RTLPlayground/issues/12)
 
 ### What works
 

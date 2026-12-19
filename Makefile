@@ -2,6 +2,7 @@ IMAGESIZE = 524288
 DEFAULT_CONFIG_LOCATION = 454656
 CONFIG_LOCATION = 458752
 HTML_LOCATION = 262144
+HTML_LIMIT = $(DEFAULT_CONFIG_LOCATION)
 
 # Startup configuration embedded in the image. Override it to build a specific
 # machine with its own configuration: make MACHINE=<name> CONFIG=<file>
@@ -48,10 +49,7 @@ ifeq ($(GENERIC_PCB_BUILD),1)
 	MACHINE_SRC = machine/pcb/$(PCB).c
 	FRIENDLY_NAME = GENERIC_PCB
 	MACHINE_PCB_NAME = $(PCB)
-	MACHINE_LINK_TARGET := $(shell readlink $(MACHINE_SRC) 2>/dev/null)
-	ifneq ($(MACHINE_LINK_TARGET),)
-		MACHINE_PCB_NAME = $(basename $(notdir $(MACHINE_LINK_TARGET)))
-	endif
+	# A shared source retains the selected PCB identity in the image.
 	MACHINE_PROFILE_HEADER := $(wildcard machine/$(MACHINE_PCB_NAME).h)
 else ifneq ($(strip $(MACHINE)),)
 	MACHINE_DESCRIPTOR = $(MACHINE_REGISTRY)
@@ -97,14 +95,29 @@ endif
 	MACHINE_CC_FLAGS += -DFRIENDLY_NAME='"$(FRIENDLY_NAME)"'
 	# Use the model as a DNS label. A bare PCB build uses its PCB name.
 	HOSTNAME_SOURCE := $(if $(GENERIC_PCB_BUILD),$(MACHINE_PCB_NAME),$(FRIENDLY_NAME))
-	DEFAULT_HOSTNAME := $(shell printf '%s\n' '$(HOSTNAME_SOURCE)' | LC_ALL=C sed -E 's/^[[:alpha:]]+ +//; s/[^a-zA-Z0-9-]+/-/g; s/^-+//' | cut -c1-23 | sed -E 's/-+$$//')
+	DEFAULT_HOSTNAME := $(shell printf '%s\n' '$(HOSTNAME_SOURCE)' | LC_ALL=C sed -E 's/^[^ ]+ +//; s/[^a-zA-Z0-9-]+/-/g; s/^-+//' | cut -c1-23 | sed -E 's/-+$$//')
 	MACHINE_CC_FLAGS += -DDEFAULT_HOSTNAME='"$(DEFAULT_HOSTNAME)"'
 ifneq ($(MACHINE_PCB_NAME),)
 	MACHINE_CC_FLAGS += -DMACHINE_PCB_NAME=$(MACHINE_PCB_NAME)
 endif
-ifneq ($(filter $(MACHINE_PCB_NAME),DOTX_DX_1006N 2M_PCB38_V1_1),)
-	MACHINE_CC_FLAGS += -DBOARD_DX_1006N_SDS0_RTL8221B
+# Products sharing a PCB may have different front panels. For a bare PCB,
+# blink SYS only when all registered products have a separate power LED.
+SEPARATE_SYS_LED := $(shell jq -r --arg target "$(MACHINE)" --arg pcb "$(PCB)" \
+	'[.[] | select(if $$pcb == "" then .machine == $$target else .pcb == $$pcb end)] | \
+	length > 0 and all(.separate_sys_led == true)' $(MACHINE_REGISTRY))
+ifeq ($(SEPARATE_SYS_LED),true)
+	MACHINE_CC_FLAGS += -DSEPARATE_SYS_LED
 endif
+# PCB hooks are shared by aliases and by direct PCB builds.
+MACHINE_BOARD_HEADER := $(wildcard machine/pcb/$(basename $(notdir $(realpath $(MACHINE_SRC)))).h)
+ifneq ($(MACHINE_BOARD_HEADER),)
+	MACHINE_CC_FLAGS += -DMACHINE_BOARD_HEADER='"$(MACHINE_BOARD_HEADER)"'
+endif
+MACHINE_PORT_FLAGS := $(shell python3 tools/port_map.py $(MACHINE_SRC) $(MACHINE_CHIPSET))
+ifeq ($(strip $(MACHINE_PORT_FLAGS)),)
+$(error Invalid port map in $(MACHINE_SRC))
+endif
+MACHINE_CC_FLAGS += $(MACHINE_PORT_FLAGS)
 ifneq ($(MACHINE_PROFILE_HEADER),)
 	MACHINE_CC_FLAGS += -DMACHINE_PROFILE_HEADER='"$(MACHINE_PROFILE_HEADER)"'
 endif
@@ -116,6 +129,20 @@ ifneq ($(HEALTH),)
 endif
 ifneq ($(DEBUG),)
 	CC_FLAGS += -DDEBUG
+endif
+ifeq ($(TELNET),1)
+	CC_FLAGS += -DTELNET_CONSOLE
+endif
+ifneq ($(strip $(PSE_IMAGE)),)
+# A bare PCB can be shared with a non-PoE variant. Require an explicit
+# machine capability before reserving flash space or compiling a driver.
+override PSE_PROFILE := $(shell jq -er --arg machine "$(MACHINE)" '.[] | select(.machine == $$machine) | .pse_profile // empty' $(MACHINE_REGISTRY))
+ifeq ($(strip $(PSE_PROFILE)),)
+$(error PSE_IMAGE requires a machine with a PSE profile)
+endif
+include machine/poe/$(PSE_PROFILE).mk
+HTML_LIMIT := $(PSE_LOCATION)
+CC_FLAGS += $(PSE_FLAGS)
 endif
 
 ifeq ($(CI),1)
@@ -167,7 +194,7 @@ all:
 	@echo "       See machine/machines.json and machine/pcb/*.c for supported targets." >&2
 	@false
 else
-all: $(VERSION_HEADER) $(BUILDDIR)/rtlplayground.img $(CONFIG) $(CONFIG_STAMP) | tools
+all: $(VERSION_HEADER) $(BUILDDIR)/rtlplayground.img $(CONFIG) $(CONFIG_STAMP) $(PSE_IMAGE) | tools
 	@set -eu; \
 	version=$$(sed -n 's/^#define VERSION_SW "\(.*\)"$$/\1/p' "$(VERSION_HEADER)"); \
 	stem="$$version-$(MACHINE)"; \
@@ -182,7 +209,11 @@ all: $(VERSION_HEADER) $(BUILDDIR)/rtlplayground.img $(CONFIG) $(CONFIG_STAMP) |
 	"$(TOOLS_BUILDDIR)/imagebuilder" -i "$(BUILDDIR)/rtlplayground.img" "$$tmp"; \
 	"$(TOOLS_BUILDDIR)/fileadder" -a $(DEFAULT_CONFIG_LOCATION) -s $(IMAGESIZE) -l $(CONFIG_LOCATION) -d "$(CONFIG)" "$$tmp"; \
 	"$(TOOLS_BUILDDIR)/fileadder" -a $(CONFIG_LOCATION) -s $(IMAGESIZE) -l $(IMAGESIZE) -d "$(CONFIG)" "$$tmp"; \
-	"$(TOOLS_BUILDDIR)/fileadder" -a $(HTML_LOCATION) -s $(IMAGESIZE) -l $(DEFAULT_CONFIG_LOCATION) -z -d "$(HTML_MIN)" -b BANK1 "$$tmp"; \
+	"$(TOOLS_BUILDDIR)/fileadder" -a $(HTML_LOCATION) -s $(IMAGESIZE) -l $(HTML_LIMIT) -z -d "$(HTML_MIN)" -b BANK1 "$$tmp"; \
+	if [ -n "$(PSE_IMAGE)" ]; then \
+		printf '%s  %s\n' '$(PSE_SHA256)' '$(PSE_IMAGE)' | sha256sum --check --status || { echo 'ERROR: PSE image does not match the selected machine profile.' >&2; exit 1; }; \
+		"$(TOOLS_BUILDDIR)/fileadder" -n -a $(PSE_LOCATION) -s $(IMAGESIZE) -l $(PSE_LIMIT) -d "$(PSE_IMAGE)" "$$tmp"; \
+	fi; \
 	"$(TOOLS_BUILDDIR)/crc_calculator" -u "$$tmp"; \
 	chmod 0644 "$$tmp"; \
 	mv -f "$$tmp" "$$out"; \
@@ -220,7 +251,6 @@ ifneq ($(strip $(MACHINE_SRC)),)
 $(MACHINE_SRC):
 	@echo "ERROR: selected machine has no PCB source (expected $(MACHINE_SRC))." >&2
 	@echo "       See machine/machines.json and machine/pcb/*.c for supported machines." >&2
-	@echo "       Example: make MACHINE=KP_9000_6XHML_X2" >&2
 	@false
 endif
 endif
@@ -287,6 +317,7 @@ SRCS += \
 SRCS += \
 	httpd/httpd.c \
 	httpd/page_impl.c \
+	httpd/page_maintenance.c \
 	httpd/page_acl.c \
 	httpd/html_out.c \
 	httpd/sessions.c \
@@ -298,6 +329,16 @@ SRCS += \
 	uip/uip-fw.c \
 	uip/uip-neighbor.c \
 	uip/uip-split.c
+
+ifneq ($(HEALTH),)
+SRCS += health.c
+endif
+ifeq ($(TELNET),1)
+SRCS += telnetd.c
+endif
+ifneq ($(strip $(PSE_IMAGE)),)
+SRCS += $(PSE_DRIVER)
+endif
 
 OBJS = ${SRCS:%.c=$(BUILDDIR)/%.rel}
 MACHINE_OBJ = $(BUILDDIR)/$(MACHINE_SRC:.c=.rel)
@@ -328,7 +369,7 @@ $(HTML_MIN_STAMP): $(HTML) $(WEB_SCRIPTS) $(HTML_MIN_LIST) tools/minify.py tools
 	@touch $@
 
 html_data.c html_data.h &: $(HTML_MIN_STAMP) | tools
-	"$(TOOLS_BUILDDIR)/fileadder" -a $(HTML_LOCATION) -s $(IMAGESIZE) -l $(DEFAULT_CONFIG_LOCATION) -b BANK1 -z -d $(HTML_MIN) -p html_data
+	"$(TOOLS_BUILDDIR)/fileadder" -a $(HTML_LOCATION) -s $(IMAGESIZE) -l $(HTML_LIMIT) -b BANK1 -z -d $(HTML_MIN) -p html_data
 
 $(VERSION_HEADER): FORCE $(MACHINE_DESCRIPTOR) $(MACHINE_SRC) $(CONFIG)
 	@test -n "$(GIT_VERSION)" || { echo "ERROR: Could not determine the source Git hash." >&2; exit 1; }
@@ -413,6 +454,7 @@ MACHINE_DEFS := $(shell jq -er 'if type == "array" then .[].machine else error("
 .PHONY: machine_check
 machine_check: SHELL := /bin/bash
 machine_check: $(SDCC) $(MACHINE_REGISTRY)
+	@python3 tools/machine_catalog.py
 	@mkdir -p $(BUILDDIR)/tmp
 	@set -eo pipefail; \
 	test -n "$(MACHINE_DEFS)" || { echo "ERROR: No machine entries found in $(MACHINE_REGISTRY)." >&2; exit 1; }; \
@@ -427,9 +469,14 @@ machine_check: $(SDCC) $(MACHINE_REGISTRY)
 	CHIPSET_SOURCE=machine/pcb/$${PCB}.c; \
 	CHIPSET=$$(sed -n 's/^#define MACHINE_CHIPSET //p' $$CHIPSET_SOURCE 2>/dev/null | head -n 1); \
 	test -n "$$CHIPSET" || { echo "ERROR: $$CHIPSET_SOURCE has no MACHINE_CHIPSET definition." >&2; exit 1; }; \
-	$(CC) $(CC_FLAGS) -DMACHINE_CHIPSET=$$CHIPSET "-DFRIENDLY_NAME=\"$$FRIENDLY_NAME\"" -DMACHINE_PCB_NAME=$${PCB} -MMD -o $(BUILDDIR)/tmp/machine_check -c $$CHIPSET_SOURCE; \
+	BOARD_HEADER=$$(realpath "$$CHIPSET_SOURCE"); BOARD_HEADER=$${BOARD_HEADER%.c}.h; \
+	EXTRA=(); \
+	if [ -f "$$BOARD_HEADER" ]; then EXTRA+=("-DMACHINE_BOARD_HEADER=\"$$BOARD_HEADER\""); fi; \
+	if [ -n "$$PROFILE" ]; then EXTRA+=("-DMACHINE_PROFILE_HEADER=\"$$PROFILE\""); fi; \
+	PORT_FLAGS=$$(python3 tools/port_map.py "$$CHIPSET_SOURCE" "$$CHIPSET"); \
+	$(CC) $(CC_FLAGS) "$${EXTRA[@]}" $$PORT_FLAGS -DMACHINE_CHIPSET=$$CHIPSET "-DFRIENDLY_NAME=\"$$FRIENDLY_NAME\"" -DMACHINE_PCB_NAME=$${PCB} -MMD -o $(BUILDDIR)/tmp/machine_check -c $$CHIPSET_SOURCE; \
 	if ! grep -q 'MACHINE_CUSTOM_INIT(' $$CHIPSET_SOURCE; then \
-		$(CC) $(CC_FLAGS) -DMACHINE_CHIPSET=$$CHIPSET "-DFRIENDLY_NAME=\"$$FRIENDLY_NAME\"" -DMACHINE_PCB_NAME=$${PCB} -MMD -o $(BUILDDIR)/tmp/machine_check -c $(MACHINE_INIT_DEFAULT); \
+		$(CC) $(CC_FLAGS) "$${EXTRA[@]}" $$PORT_FLAGS -DMACHINE_CHIPSET=$$CHIPSET "-DFRIENDLY_NAME=\"$$FRIENDLY_NAME\"" -DMACHINE_PCB_NAME=$${PCB} -MMD -o $(BUILDDIR)/tmp/machine_check -c $(MACHINE_INIT_DEFAULT); \
 	fi; \
 	done
 	@rm -rf $(BUILDDIR)/tmp

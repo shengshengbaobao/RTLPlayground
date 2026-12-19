@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>童话小交换机</title>
 <style>
+.password-field{position:relative}
+#pwd{width:100%;padding:11px 4.8em 11px 14px;font-size:15px;color:var(--fg);background:var(--panel2);border:2px solid var(--c1);border-radius:999px;outline:none;font-family:var(--fb);transition:box-shadow .15s ease,border-color .15s ease}
+#pwd:focus{border-color:var(--c4);box-shadow:0 0 0 5px rgba(233,169,127,.18)}
+#pwd-toggle{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);width:auto!important;margin:0!important;padding:5px 10px!important;font:600 12px var(--fb)!important;letter-spacing:0!important;border-radius:999px!important;background:transparent!important;box-shadow:none!important;color:var(--ac)!important;min-height:0!important;line-height:1.2!important}
+#pwd-toggle:hover{filter:none!important;transform:translateY(-50%)!important;text-decoration:underline}
 :root{--glow1:rgba(255,247,235,.95);--glow2:rgba(238,224,232,.75);--glow3:rgba(222,236,226,.72);--glow4:linear-gradient(158deg,#fbf5e8 0%,#f7eee2 40%,#f3ece6 68%,#f0efe4 100%);
   --bg:#f6f0e4;--panel:#fffcf5;--panel2:#f8f0e2;--bd:#e7dbc6;--fg:#4b4642;--fg2:#8b8279;
   --ac:#e09a6c;--acfg:#ffffff;--bad:#c9806f;
@@ -167,11 +172,11 @@ var selectedTheme;
 try { selectedTheme = localStorage.getItem("theme"); } catch (e) {}
 if (selectedTheme === "sel-dark") selectedTheme = "dark";
 if (selectedTheme === "sel-light") selectedTheme = "light";
-if (selectedTheme !== "dark" && selectedTheme !== "light") selectedTheme = "auto";
+if (selectedTheme !== "dark" && selectedTheme !== "light" && selectedTheme !== "night" && selectedTheme !== "oat") selectedTheme = "auto";
 var systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
 function applyTheme() {
   document.documentElement.dataset.theme = selectedTheme === "auto"
-    ? (systemTheme.matches ? "dark" : "light") : selectedTheme;
+    ? (systemTheme.matches ? "night" : "oat") : selectedTheme;
 }
 systemTheme.addEventListener("change", applyTheme);
 applyTheme();
@@ -194,10 +199,13 @@ applyTheme();
     <h1 id="hn">童话小交换机</h1>
   </div>
   <p class="sub" id="sub">RTLPlayground 管理界面</p>
-  <form method="post" action="login">
+  <form method="post" action="/login">
     <label for="pwd" id="lp">密码</label>
-    <input id="pwd" name="pwd" type="password" autocomplete="current-password" autofocus required
-           oninput="document.getElementById('err').textContent=''">
+    <div class="password-field">
+      <input id="pwd" name="pwd" type="password" autocomplete="current-password" autofocus required
+             oninput="document.getElementById('err').textContent=''">
+      <button type="button" id="pwd-toggle" aria-controls="pwd" aria-label="Show password">Show</button>
+    </div>
     <button type="submit" id="lb">登录</button>
     <div id="err"></div>
   </form>
@@ -206,8 +214,8 @@ applyTheme();
 <script>
 (function(){
   var L={
-    en:["Fairy Switch","RTLPlayground control panel","Password","Enter","Oops, wrong password. Try again."],
-    zh:["童话小交换机","RTLPlayground 管理界面","密码","登录","密码不对，再试一次吧。"]
+    en:["Fairy Switch","RTLPlayground control panel","Password","Enter","Oops, wrong password. Try again.","Show","Hide","Show password","Hide password"],
+    zh:["童话小交换机","RTLPlayground 管理界面","密码","登录","密码不对，再试一次吧。","显示","隐藏","显示密码","隐藏密码"]
   };
   var T={
     en:["🍬 Come in and say hi","🌿 A little house full of stars","🎈 Every port has a story"],
@@ -228,7 +236,15 @@ applyTheme();
   document.getElementById("sub").textContent=s[1];
   document.getElementById("lp").textContent=s[2];
   document.getElementById("lb").textContent=s[3];
-  if(document.referrer.endsWith("login.html"))document.getElementById("err").textContent=s[4];
+  if(location.search==="?error=1")document.getElementById("err").textContent=s[4];
+  var password=document.getElementById("pwd"), toggle=document.getElementById("pwd-toggle");
+  function showPassword(visible) {
+    password.type=visible?"text":"password";
+    toggle.textContent=s[visible?6:5];
+    toggle.setAttribute("aria-label",s[visible?8:7]);
+  }
+  showPassword(false);
+  toggle.addEventListener("click",function(){showPassword(password.type==="password");});
   document.getElementById("tip").textContent=T[l][Math.floor(Math.random()*T[l].length)];
 })();
 </script>

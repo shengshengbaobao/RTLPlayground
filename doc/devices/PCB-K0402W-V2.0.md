@@ -1,12 +1,18 @@
-Hisource Hi-K0402WS V2
+Hisource Hi-K0402WS V2.0
 
 RTL8372-based 4×2.5G + 2×SFP+ unmanaged switch.
 
-Using SPI clamp in-board is the only method for initial installation.
+Installation requires the SPI clamp, see
+[flashing the ROM directly](../flashing.md#programmer).
+
+### Brands
+
+- **Hisource Hi-K0402WS V2.0** — Build with `make MACHINE=HISOURCE_HI_K0402WS_V2_0`.
+- **EarthViewse DQ-SH1204** — Shares the `PCB-K0402W-V2.0` / `DIP-K0402WS-V2.0` PCB with the Hisource Hi-K0402WS V2.0. Build with `make MACHINE=EARTHVIEWSE_DQ_SH1204`. Verified on hardware: all four 2.5GBASE-T RJ45 ports, port LEDs, WebUI, and saving configuration to flash; both SFP+ ports have not yet been tested on this variant.
 
 ### Label specifications
 
-- **Manufacturer**: HISOURCE
+- **Manufacturer**: Hisource
 - **Model**: Hi-K0402WS V2
 - **Ports**:
   - 4 × RJ45: 10/100/1000/2500 Mbps

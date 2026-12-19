@@ -95,18 +95,28 @@ export function initDot1x() {
         }).then(dot1xLoad).catch(function() {});
     }
 
-    var editingServer = false, editingGuest = false;
-    ["x_server", "x_sport"].forEach(function(id) {
-        $(id).addEventListener("input", function() { editingServer = true; });
+    var form = $("x_form"), settings = $("x_settings"), secret = $("x_secret"), enabled = $("x_en");
+    var current, applying = false, edited = new Set();
+    form.addEventListener("input", function(event) {
+        edited.add(event.target.id);
     });
-    $("x_guest").addEventListener("input", function() { editingGuest = true; });
+
+    function renderSettings(s) {
+        current = s;
+        if (!edited.has("x_guest")) $("x_guest").value = s.guest;
+        if (!edited.has("x_server")) $("x_server").value = s.server === "0.0.0.0" ? "" : s.server;
+        if (!edited.has("x_sport")) $("x_sport").value = s.serverPort;
+        secret.placeholder = t(s.secretSet ? "x_secret_set" : "x_secret_none");
+        settings.disabled = false;
+    }
 
     function dot1xLoad() {
-        if (curTab !== "dot1x") return;
+        if (curTab !== "dot1x" || applying) return;
         return getJSON("/dot1x.json").then(function(s) {
-            if (curTab !== "dot1x") return;
-            if (!$("x_en").disabled) $("x_en").checked = !!s.on;
-            if (!editingGuest) $("x_guest").value = s.guest;
+            if (curTab !== "dot1x" || applying) return;
+            if (!current || !enabled.disabled) enabled.checked = s.on;
+            if (!current) enabled.disabled = false;
+            renderSettings(s);
             var tb = $("x_table").tBodies[0];
             s.ports.sort(function(a, b) { return a.portNum - b.portNum; });
             var ports = s.ports.map(function(p) { return p.portNum; }).join(",");
@@ -147,43 +157,50 @@ export function initDot1x() {
                 cells[5].textContent = p.state ? (p.identity ? p.identity + (p.viaMab ? " " + t("x_by_mac") : "") + " (" + p.state + ")" : p.state) : "-";
                 cells[6].textContent = p.state ? p.ok + " / " + p.fail : "-";
             });
-            if (!editingServer) {
-                $("x_server").value = s.server === "0.0.0.0" ? "" : s.server;
-                $("x_sport").value = s.serverPort || 1812;
-            }
-            $("x_secret").placeholder = t(s.secretSet ? "x_secret_set" : "x_secret_none");
         });
     }
-    $("x_server_apply").addEventListener("click", function() {
-        var ip = $("x_server").value.trim(),
-            port = $("x_sport").value || 1812,
-            sec = $("x_secret").value;
-        var cmds = [];
+    enabled.addEventListener("change", function() {
+        xApply(this, "dot1x " + (this.checked ? "on" : "off"));
+    });
+    form.addEventListener("submit", function(event) {
+        event.preventDefault();
+        if (settings.disabled) return;
+        var guest = Number($("x_guest").value),
+            ip = $("x_server").value.trim(),
+            port = Number($("x_sport").value || 1812),
+            sec = secret.value,
+            server = current.server === "0.0.0.0" ? "" : current.server,
+            setServer = ip !== server || port !== current.serverPort;
         if (sec && !/^[!-~]{1,32}$/.test(sec)) {
             toast(t("x_secret_err"), "err");
             return;
         }
-        if (ip && (!unicastIp(ip) || !Number.isInteger(+port) || +port < 1 || +port > 65535)) {
+        if (setServer && !unicastIp(ip)) {
             toast(t("sy_ip_err"), "err");
             return;
         }
-        if (ip) cmds.push("dot1x server " + ip + " " + port);
+        var cmds = [];
+        if (guest !== current.guest) cmds.push("dot1x guest " + guest);
+        if (setServer) cmds.push("dot1x server " + ip + " " + port);
         if (sec) cmds.push("dot1x secret " + sec);
-        if (!cmds.length) return;
-        postCmds(cmds).then(function() {
-            $("x_secret").value = "";
-            editingServer = false;
+        if (!cmds.length) {
+            edited.clear();
+            renderSettings(current);
+            return;
+        }
+        applying = true;
+        settings.disabled = true;
+        postCmds(cmds, null).then(function() {
+            secret.value = "";
+            edited.clear();
+        }).catch(function(error) {
+            toast(redactSecrets(error.message), "err");
+        }).finally(function() {
+            applying = false;
             return dot1xLoad();
-        }).catch(function() {});
-    });
-    $("x_en").addEventListener("change", function() {
-        xApply(this, "dot1x " + (this.checked ? "on" : "off"));
-    });
-    $("x_guest_apply").addEventListener("click", function() {
-        postCmd("dot1x guest " + ($("x_guest").value || 0)).then(function() {
-            editingGuest = false;
-            return dot1xLoad();
-        }).catch(function() {});
+        }).catch(function() {
+            toast(t("feature_load_error"), "err");
+        });
     });
     var dot1xPoller = new Poller(dot1xLoad);
     return {

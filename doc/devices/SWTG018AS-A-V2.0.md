@@ -12,7 +12,7 @@ yellow. The SFP+ port has a single green link/activity LED.
 Build the 512 KiB image for this model.
 
 ```sh
-make MACHINE=LIANGUO_LG_SG8T1
+make MACHINE=LIANGUO_LG_SG8T1_WEB
 ```
 
 Firmware build and image checks passed. Hardware testing is pending.

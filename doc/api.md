@@ -4,23 +4,27 @@ The switch firmware implements a JSON API which underpins the webUI.
 Port numbers referred to throughout the API are physical port numbers
 and should reflect the physical numbers visible on the switch.
 
-The following endpoints are supported:
- * /bandwidth.json
- * /counters.json?port=<PORTNUM>
- * /eee.json
- * /information.json
- * /isolation.json
- * /l2.json
- * /lag.json
- * /lldp.json
- * /mirror.json
- * /ports.json
- * /stp.json
- * /stpcnt.json
- * /storm.json
- * /traffic.json
- * /vlan.json?vid=<VLANID>
- * /vlanlist.json
+Use an authenticated session for the API. The Web interface uses HTTP, so
+restrict access to a trusted network. Unless a device profile supplies an
+optional feature, its corresponding endpoint may be unavailable.
+
+The following read endpoints are available.
+
+- `/information.json`, `/ports.json`, `/sfp.json`, `/traffic.json` and
+  `/counters.json?port=<PORTNUM>`
+- `/vlanlist.json`, `/vlan.json?vid=<VLANID>`, `/l2.json`, `/isolation.json`,
+  `/mirror.json`, `/lag.json`, `/stp.json`, `/stpcnt.json` and `/lldp.json`
+- `/eee.json`, `/bandwidth.json`, `/storm.json`, `/multicast.json`,
+  `/dot1x.json` and `/dhcp_bindings.json`
+- `/acl.json`, `/aclrule.json?idx=<1-64>`, `/aclrange.json?kind=<0-2>`,
+  `/aclmeter.json?idx=<0-63>`, `/aclfield.json` and `/aclcounter.json`
+- `/ping.json` and `/cabletest.json` for the most recent test status
+- `/poe.json` on RTL8238B builds, `/config`, `/snmp_config` and `/cmd_log`
+
+`/config` and `/snmp_config` can contain sensitive configuration. Some GET
+endpoints change device state. `/l2_del.json` deletes an L2 entry,
+`/cmd_log_clear` clears command history and `/reset` schedules a reboot.
+Avoid issuing these as read-only probes.
 
 
 
@@ -47,79 +51,76 @@ Array of port properties
 | `port` | The physical port number
 | `iLimited` | Apply ingress (inbound) limit
 | `iBW` | The ingress rate limit applied
-| `iAction` | Action to preform on limit exceedence, "drop" - drop frame "fc" - use TCP flow control
+| `iAction` | Action to preform on limit exceedence, "drop" - drop frames, "fc" - use Ethernet flow control
 | `eLimited` | Apply egress (outbound) limit
 | `eBW` | The egress rate limit applied
 
 ## counters
 GET parameter `port=<PORTNUM>`
-Array of counters for the specified port
+Array of 55 hexadecimal counter words for the specified port. Each word is a
+64-bit value or a pair of 32-bit values. The current Web interface labels
+indices 0 through 51.
 ```json
     ["0x22cc9","0x51b02","0x2d4","0x1f","0x164","0x262","0x17b","0x0","0x6","0x0","0x0","0x0","0x0","0x0","0x17b","0x0","0x0","0x0","0x0","0x0","0x2b1","0x1f40000002a","0x7800000008","0x1620000004e","0x8400000008","0x5000000a4","0x0","0x0","0x0","0x3dd","0x45700000000","0x3dd","0x45700000000","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x0","0x3dd","0x3dd","0x457","0x0","0x0","0x0","0x0","0x0","0x0","0x0"]
 ```
-| Index | Description
-| ----|--------------------
-| 0 | Interface-in Octets (64-bit)
-| 1 | Interface-out Octets (64-bit)
-| 2 | Interface-in Unicast Pkts (64-bit)
-| 3 | Interface-in Multicast Pkts (64-bit)
-| 4 | Interface-in Broadcast Pkts (64-bit)
-| 5 | Interface-out Unicast Pkts (64-bit)
-| 6 | Interface-out Multicast Pkts (64-bit)
-| 7 | Interface-out Broadcast Pkts (64-bit)
-| 8 | Upper 32-bits: Interface out discards; lower 32-bits: 802.1d Tp Port in discards
-| 9 | Upper 32-bits: 802.3 Single collision frames; lower 32-bits: 802.3 Multi collision frames
-| 10 | Upper 32-bits: 802.3 Deferred transmissions; lower 32-bits: 802.3 Late collisions
-| 11 | Upper 32-bits: 802.3 Excessive collisions; lower 32-bits: 802.3 Symbol errors
-| 12 | Upper 32-bits: 802.3 Control in unknown opcodes; lower 32-bits: 802.3 In Pause frames
-| 13 | Upper 32-bits: 802.3 Out Pause frames; lower 32-bits: Ether drop events
-| 14 | Upper 32-bits: TX Ether Broadcast Pkts; lower 32-bits: TX Ether Multicast Pkts
-| 15 | Upper 32-bits: TX Ether CRC Align errors; lower 32-bits: RX Ether CRC Align errors
-| 16 | Upper 32-bits: TX Ether Undersized Pkts; lower 32-bits: RX Ether Undersized Pkts
-| 17 | Upper 32-bits: TX Ether Oversized Pkts; lower 32-bits: RX Ether Oversized Pkts
-| 18 | Upper 32-bits: TX Ether Fragments; lower 32-bits: RX Ether fragments
-| 19 | Upper 32-bits: TX Ether Jabbers; lower 32-bits: RX Ether Jabbers
-| 20 | Upper 32-bits: TX Ether Collisions; lower 32-bits: TX Ether Pkts 64 Octets
-| 21 | Upper 32-bits: RX Ether Pkts 64 Octets; lower 32-bits: TX Ether 65-127 Octets
-| 22 | Upper 32-bits: RX Ether 65-127 Octets; lower 32-bits: TX Ether Pkts 128-255 Octets
-| 23 | Upper 32-bits: RX Ether Pkts 128-255 Octets; lower 32-bits: TX Ether Pkts 256-511 Octets
-| 24 | Upper 32-bits: RX Ether Pkts 256-511 Octets; lower 32-bits: TX Ether Pkts 512-1023 Octets
-| 25 | Upper 32-bits: RX Ether Pkts 512-1023 Octets; lower 32-bits: TX Ether Pkts 1024-1518 Octets
-| 26 | Upper 32-bits: RX Ether Pkts 1024-1518 Octets; lower 32-bits: unlabeled counter
-| 27 | Upper 32-bits: RX Ether Undersized Drop Pkts; lower 32-bits: TX Ether Pkts >1518 Octets
-| 28 | Upper 32-bits: RX Ether Pkts >1518 Octets; lower 32-bits: TX Ether Pkts too large
-| 29 | Upper 32-bits: RX Ether Pkts too large; lower 32-bits: TX Ether Flexible Octets Set 1
-| 30 | Upper 32-bits: RX Ether Flexible Octets Set 1; lower 32-bits: TX Ether Flexible Octets CRC Set 1
-| 31 | Upper 32-bits: RX Ether Flexible Octets CRC Set 1; lower 32-bits: TX Ether Flexible Octets Set 0
-| 32 | Upper 32-bits: RX Ether Flexible Octets Set 0; lower 32-bits: TX Ether Flexible Octets CRC Set 0
-| 33 | Upper 32-bits: RX Ether Flexible Octets CRC Set 0; lower 32-bits: Length Field Errors
-| 34 | Upper 32-bits: False Carriers; lower 32-bits: Undersized Octets
-| 35 | Upper 32-bits: Framing Errors; lower 32-bits: unlabeled counter
-| 36 | Upper 32-bits: RX MAC Discards; lower 32-bits: RX MAC IPG Short Drop
-| 37 | Upper 32-bits: unlabeled counter; lower 32-bits: 802.1d TP Learned Entry Discards
-| 38 | Egress Queue 7 Dropped Pkts
-| 39 | Egress Queue 6 Dropped Pkts
-| 40 | Egress Queue 5 Dropped Pkts
-| 41 | Egress Queue 4 Dropped Pkts
-| 42 | Egress Queue 3 Dropped Pkts
-| 43 | Egress Queue 2 Dropped Pkts
-| 44 | Egress Queue 1 Dropped Pkts
-| 45 | Egress Queue 0 Dropped Pkts
-| 46 | Egress Queue 7 Out Pkts
-| 47 | Egress Queue 6 Out Pkts
-| 48 | Egress Queue 5 Out Pkts
-| 49 | Egress Queue 4 Out Pkts
-| 50 | Egress Queue 3 Out Pkts
-| 51 | Egress Queue 2 Out Pkts
-| 52 | Egress Queue 1 Out Pkts
-| 52 | Egress Queue 1 Out Pkts
-| 53 | Egress Queue 0 Out Pkts
-| 54 | TX Good Counter (64-bit)
-| 55 | RX Good Counter (64-bit)
-| 56 | Upper 32-bits: RX Error Counter; lower 32-bits: TX Error Counter
-| 57 | TX Good Counter PHY (64-bit)
-| 58 | RX Good Counter PHY (64-bit)
-| 59 | Upper 32-bits: RX Error Counter PHY; lower 32-bits: TX Error Counter PHY
+| Index | Description |
+| --- | --- |
+| 0 | Interface in Octets (64-bit) |
+| 1 | Interface out Octets (64-bit) |
+| 2 | Interface in Unicast Pkts (64-bit) |
+| 3 | Interface in Multicast Pkts (64-bit) |
+| 4 | Interface in Broadcast Pkts (64-bit) |
+| 5 | Interface out Unicast Pkts (64-bit) |
+| 6 | Interface out Multicast Pkts (64-bit) |
+| 7 | Interface out Broadcast Pkts (64-bit) |
+| 8 | Upper 32 bits Interface out discards, lower 32 bits 802.1d Tp Port in discards |
+| 9 | Upper 32 bits 802.3 Single collision frames, lower 32 bits 802.3 Multi collision frames |
+| 10 | Upper 32 bits 802.3 Deferred transmissions, lower 32 bits 802.3 Late collisions |
+| 11 | Upper 32 bits 802.3 Excessive collisions, lower 32 bits 802.3 Symbol errors |
+| 12 | Upper 32 bits 802.3 Control in unknown opcodes, lower 32 bits 802.3 In Pause frames |
+| 13 | Upper 32 bits 802.3 Out Pause frames, lower 32 bits Ether drop events |
+| 14 | Upper 32 bits TX Ether Broadcast Pkts, lower 32 bits TX Ether Multicast Pkts |
+| 15 | Upper 32 bits TX Ether CRC Align errors, lower 32 bits RX Ether CRC Align errors |
+| 16 | Upper 32 bits TX Ether Undersized Pkts, lower 32 bits RX Ether Undersized Pkts |
+| 17 | Upper 32 bits TX Ether Oversized Pkts, lower 32 bits RX Ether Oversized Pkts |
+| 18 | Upper 32 bits TX Ether Fragments, lower 32 bits RX Ether fragments |
+| 19 | Upper 32 bits TX Ether Jabbers, lower 32 bits RX Ether Jabbers |
+| 20 | Upper 32 bits TX Ether Collisions, lower 32 bits TX Ether Pkts 64 Octets |
+| 21 | Upper 32 bits RX Ether Pkts 64 Octets, lower 32 bits TX Ether 65-127 Octets |
+| 22 | Upper 32 bits RX Ether 65-127 Octets, lower 32 bits TX Ether Pkts 128-255 Octets |
+| 23 | Upper 32 bits RX Ether Pkts 128-255 Octets, lower 32 bits TX Ether Pkts 256-511 Octets |
+| 24 | Upper 32 bits RX Ether Pkts 256-511 Octets, lower 32 bits TX Ether Pkts 512-1023 Octets |
+| 25 | Upper 32 bits RX Ether Pkts 512-1023 Octets, lower 32 bits TX Ether Pkts 1024-1518 Octets |
+| 26 | Upper 32 bits RX Ether Pkts 1024-1518 Octets, lower 32 bits unlabeled |
+| 27 | Upper 32 bits RX Ether Undersized Drop Pkts, lower 32 bits TX Ether Pkts >1518 Octets |
+| 28 | Upper 32 bits RX Ether Pkts >1518 Octets, lower 32 bits TX Ether Pkts too large |
+| 29 | Upper 32 bits RX Ether Pkts too large, lower 32 bits TX Ether Flexible Octets Set 1 |
+| 30 | Upper 32 bits RX Ether Flexible Octets Set 1, lower 32 bits TX Ether Flexible Octets CRC Set 1 |
+| 31 | Upper 32 bits RX Ether Flexible Octets CRC Set 1, lower 32 bits TX Ether Flexible Octets Set 0 |
+| 32 | Upper 32 bits RX Ether Flexible Octets Set 0, lower 32 bits TX Ether Flexible Octets CRC Set 0 |
+| 33 | Upper 32 bits RX Ether Flexible Octets CRC Set 0, lower 32 bits Length Field Errors |
+| 34 | Upper 32 bits False Carriers, lower 32 bits Undersized Octets |
+| 35 | Upper 32 bits Framing Errors, lower 32 bits unlabeled |
+| 36 | Upper 32 bits RX MAC Discards, lower 32 bits RX MAC IPG Short Drop |
+| 37 | Upper 32 bits unlabeled, lower 32 bits 802.1d TP Learned Entry Discards |
+| 38 | Upper 32 bits Egress Queue 7 Dropped Pkts, lower 32 bits Egress Queue 6 Dropped Pkts |
+| 39 | Upper 32 bits Egress Queue 5 Dropped Pkts, lower 32 bits Egress Queue 4 Dropped Pkts |
+| 40 | Upper 32 bits Egress Queue 3 Dropped Pkts, lower 32 bits Egress Queue 2 Dropped Pkts |
+| 41 | Upper 32 bits Egress Queue 1 Dropped Pkts, lower 32 bits Egress Queue 0 Dropped Pkts |
+| 42 | Upper 32 bits Egress Queue 7 Out Pkts, lower 32 bits Egress Queue 6 Out Pkts |
+| 43 | Upper 32 bits Egress Queue 5 Out Pkts, lower 32 bits Egress Queue 4 Out Pkts |
+| 44 | Upper 32 bits Egress Queue 3 Out Pkts, lower 32 bits Egress Queue 2 Out Pkts |
+| 45 | Upper 32 bits Egress Queue 1 Out Pkts, lower 32 bits Egress Queue 0 Out Pkts |
+| 46 | TX Good Counter (64-bit) |
+| 47 | RX Good Counter (64-bit) |
+| 48 | Upper 32 bits RX Error Counter, lower 32 bits TX Error Counter |
+| 49 | TX Good Counter PHY (64-bit) |
+| 50 | RX Good Counter PHY (64-bit) |
+| 51 | Upper 32 bits RX Error Counter PHY, lower 32 bits TX Error Counter PHY |
+| 52 | Returned by the API, not labeled by the current Web interface |
+| 53 | Returned by the API, not labeled by the current Web interface |
+| 54 | Returned by the API, not labeled by the current Web interface |
+
 
 ## eee
 ```json
@@ -152,7 +153,7 @@ Array of ports EEE configuration and status
     "hostname":"RTLPlayground",
     "sw_ver":"20261105-r1-af3957e",
     "build_date":"2026-11-05 13:29:46",
-    "hw_ver":"Hi-Source HI-k0801WS",
+    "hw_ver":"Hisource Hi-K0801WS",
     "pcb_ver": "PCB_K0801W_V2_0",
     "chip_temp":"47.3 C",
     "flash_size":"2 MB",
@@ -171,8 +172,8 @@ Array of ports EEE configuration and status
 | `hostname` | Configured hostname
 | `sw_ver` | Firmware build version
 | `build_date` | Firmware build date
-| `hw_ver` | Hardware description
-| `pcb_ver` | The PCB configuration used to build the firmware
+| `hw_ver` | Product display name from `friendly_name`
+| `pcb_ver` | PCB definition and optional wiring suffix selected by the build
 | `chip_temp` | Temperature of the chipset
 | `flash_size` | Size of the firmware flash
 | `sfp_slot_0` | Descriptor of the module in the first SFP slot
@@ -323,6 +324,13 @@ Object representing static and LACP lags
 | `adv` | List of advertised link modes
 | `mtu` | Maximum Transmission Unit
 
+## poe
+
+Builds that advertise `poe: true` in `/information.json` provide PoE state
+for ports 1–8. Each entry includes `port`. A successful controller read adds
+`admin` (enabled), `on` (supplying power), `class` (255 if unknown),
+`v` (volts) and `ma` (milliamps).
+
 ## stp
 ```json
 {
@@ -414,7 +422,6 @@ Object representing static and LACP lags
 | Property | Description
 |----------|------------
 | `port` | Physical port number
-| `name` | User entered name
 | `link` | Current link mode
 | `full_duplex` | Duplex of the active link, omitted while the link or its duplex is unresolved |
 | `txG` | Number of transmitted good frames

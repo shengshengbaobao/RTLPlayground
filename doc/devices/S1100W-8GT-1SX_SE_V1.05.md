@@ -73,3 +73,5 @@ The 8 copper ports support PoE powered by a DC 52V 2.5A input. Power management 
 * Chip 2 (I2C address 0x2A): 2.5G Ports 5–8
 
 Note: The current implementation does not yet support PoE management. Consequently, PoE currently operates in standalone mode without software control.
+
+Build Hasivo S1100WP-8GT-1SX-SE with `make MACHINE=HASIVO_S1100WP_8GT_1SX_SE`.

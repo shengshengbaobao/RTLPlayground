@@ -11,7 +11,8 @@ However, there are several differences:
 - Like earlier versions of the K0402W(S) board, there is no UART
 
 All ports and LEDs are supported.
-Installation is possible using a flash programmer.
+Installation requires the SPI clamp, see
+[flashing the ROM directly](../flashing.md#programmer).
 The BoyaMicro 25Q16BSSIG flash chip is supported by flashprog with chip name "B.25D16AS/BY25Q16BS/BY25Q16ES".
 
 ## PCB pictures
@@ -21,3 +22,5 @@ The board is marked `PCB-K0501W-V2.0 DIP-K0501WS-V2.0`.
 <img src="photos/PCB-K0501W-V2.0/pcb-top.jpg" width="300" />
 
 <img src="photos/PCB-K0501W-V2.0/pcb-bottom.jpg" width="300" />
+
+Build Davuaz Da-K6501W with `make MACHINE=DAVUAZ_DA_K6501W`.
